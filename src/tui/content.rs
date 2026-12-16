@@ -1,0 +1,305 @@
+use ratatui::style::Modifier;
+use ratatui::text::{Line, Span};
+
+use super::app::{App, PreviewCache};
+use super::highlight::{json_line, with_placeholders, yaml_document};
+use super::pane::{Focus, RequestTab, ResponseTab};
+use super::theme::{bold, fg, BLUE, GREEN, MAGENTA, MUTED, RED, SUBTLE, TEXT, YELLOW};
+use crate::http::{ResolvedRequest, RunOutput};
+
+pub enum Content<'a> {
+    Styled(Vec<Line<'static>>),
+    Json(&'a [String]),
+    Plain(&'a [String]),
+}
+
+impl Content<'_> {
+    pub fn len(&self) -> usize {
+        match self {
+            Content::Styled(lines) => lines.len(),
+            Content::Json(lines) | Content::Plain(lines) => lines.len(),
+        }
+    }
+
+    pub fn line(&self, index: usize) -> Line<'static> {
+        match self {
+            Content::Styled(lines) => lines[index].clone(),
+            Content::Json(lines) => Line::from(json_line(&lines[index])),
+            Content::Plain(lines) => Line::styled(lines[index].clone(), fg(TEXT)),
+        }
+    }
+
+    pub fn text(&self, index: usize) -> String {
+        match self {
+            Content::Styled(lines) => lines[index]
+                .spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect(),
+            Content::Json(lines) | Content::Plain(lines) => lines[index].clone(),
+        }
+    }
+
+    pub fn full_text(&self) -> String {
+        (0..self.len())
+            .map(|i| self.text(i))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+impl App {
+    pub fn content(&self, focus: Focus) -> Content<'_> {
+        match focus {
+            Focus::Response => self.response_content(),
+            _ => self.request_content(),
+        }
+    }
+
+    pub fn result(&self) -> Option<&RunOutput> {
+        self.selected
+            .as_ref()
+            .and_then(|path| self.results.get(path))
+    }
+
+    fn request_content(&self) -> Content<'_> {
+        let Some(path) = &self.selected else {
+            return Content::Styled(welcome_lines(self.workspace.order.is_empty()));
+        };
+        match self.request.tab {
+            RequestTab::Source => {
+                let Some(loaded) = self.workspace.requests.get(path) else {
+                    return Content::Styled(Vec::new());
+                };
+                let vars = self.vars_for(Some(path));
+                let mut lines = Vec::new();
+                if let Err(error) = &loaded.def {
+                    lines.extend(error_lines("invalid request", error));
+                    lines.push(Line::default());
+                }
+                lines.extend(yaml_document(&loaded.source, Some(&vars)));
+                Content::Styled(lines)
+            }
+            RequestTab::Preview => Content::Styled(self.preview_lines(path)),
+        }
+    }
+
+    fn preview_lines(&self, path: &std::path::Path) -> Vec<Line<'static>> {
+        if let Some(cache) = self.preview.borrow().as_ref() {
+            if cache.path == path && cache.generation == self.generation {
+                return cache.lines.clone();
+            }
+        }
+        let (resolved, missing) = self.job(path).preview(&self.state.vars);
+        let vars = self.vars_for(Some(path));
+        let mut lines = Vec::new();
+        if let Some(description) = self
+            .workspace
+            .request(path)
+            .and_then(|d| d.description.clone())
+        {
+            lines.extend(
+                description
+                    .lines()
+                    .map(|l| Line::styled(l.to_string(), fg(MUTED).add_modifier(Modifier::ITALIC))),
+            );
+            lines.push(Line::default());
+        }
+        if !missing.is_empty() {
+            lines.push(Line::styled(
+                format!("missing vars: {}", missing.join(", ")),
+                bold(RED),
+            ));
+            lines.push(Line::default());
+        }
+        match resolved {
+            Ok(request) => lines.extend(request_lines(&request, Some(&vars))),
+            Err(error) => lines.extend(error_lines("cannot resolve request", &error)),
+        }
+        lines.push(Line::default());
+        lines.push(Line::styled(
+            "scripts are not applied in the preview",
+            fg(MUTED).add_modifier(Modifier::ITALIC),
+        ));
+        *self.preview.borrow_mut() = Some(PreviewCache {
+            path: path.to_path_buf(),
+            generation: self.generation,
+            lines: lines.clone(),
+        });
+        lines
+    }
+
+    fn response_content(&self) -> Content<'_> {
+        let is_running = self
+            .selected
+            .as_ref()
+            .is_some_and(|p| self.running.contains(p));
+        let Some(output) = self.result() else {
+            let text = if is_running {
+                format!("{} sending…", self.spinner())
+            } else if self.selected.is_some() {
+                "press <CR> or r to send this request".to_string()
+            } else {
+                String::new()
+            };
+            return Content::Styled(vec![Line::styled(text, fg(MUTED))]);
+        };
+        match self.response.tab {
+            ResponseTab::Body => match &output.response {
+                Some(response) if response.is_json() => Content::Json(&response.lines),
+                Some(response) => Content::Plain(&response.lines),
+                None => Content::Styled(
+                    output
+                        .error
+                        .as_deref()
+                        .map(|e| error_lines("request failed", e))
+                        .unwrap_or_default(),
+                ),
+            },
+            ResponseTab::Headers => Content::Styled(
+                output
+                    .response
+                    .as_ref()
+                    .map(|r| header_lines(&r.headers))
+                    .unwrap_or_default(),
+            ),
+            ResponseTab::Tests => Content::Styled(test_lines(output)),
+            ResponseTab::Console => Content::Styled(console_lines(output)),
+            ResponseTab::Sent => Content::Styled(
+                output
+                    .sent
+                    .as_ref()
+                    .map(|request| request_lines(request, None))
+                    .unwrap_or_default(),
+            ),
+        }
+    }
+}
+
+fn welcome_lines(empty: bool) -> Vec<Line<'static>> {
+    let mut lines = vec![
+        Line::styled("lazypost", bold(BLUE)),
+        Line::styled("requests are YAML files, scripts are Rhai", fg(SUBTLE)),
+        Line::default(),
+    ];
+    if empty {
+        lines.push(Line::styled("this folder has no requests yet", fg(YELLOW)));
+        lines.push(Line::styled(
+            "press a to create one, or run `lazypost init` for examples",
+            fg(SUBTLE),
+        ));
+    } else {
+        lines.push(Line::styled(
+            "pick a request in the explorer, ? shows every key",
+            fg(SUBTLE),
+        ));
+    }
+    lines
+}
+
+pub fn error_lines(title: &str, error: &str) -> Vec<Line<'static>> {
+    let mut lines = vec![Line::styled(title.to_string(), bold(RED))];
+    lines.extend(
+        error
+            .split('\n')
+            .map(|part| Line::styled(format!("  {part}"), fg(RED))),
+    );
+    lines
+}
+
+fn section(title: &str) -> Line<'static> {
+    Line::styled(title.to_string(), bold(MAGENTA))
+}
+
+fn header_lines(headers: &[(String, String)]) -> Vec<Line<'static>> {
+    headers
+        .iter()
+        .map(|(name, value)| {
+            Line::from(vec![
+                Span::styled(name.clone(), fg(BLUE)),
+                Span::styled(": ", fg(SUBTLE)),
+                Span::styled(value.clone(), fg(TEXT)),
+            ])
+        })
+        .collect()
+}
+
+fn request_lines(
+    request: &ResolvedRequest,
+    vars: Option<&crate::vars::Vars>,
+) -> Vec<Line<'static>> {
+    let mut first = vec![
+        Span::styled(
+            request.method.clone(),
+            bold(super::theme::method(&request.method)),
+        ),
+        Span::raw(" "),
+    ];
+    first.extend(with_placeholders(&request.url, fg(TEXT), vars));
+    let mut lines = vec![Line::from(first), Line::default(), section("Headers")];
+    lines.extend(header_lines(&request.headers));
+    let body = request.body_text();
+    if !body.is_empty() {
+        lines.push(Line::default());
+        lines.push(section("Body"));
+        for text in body.lines() {
+            lines.push(Line::from(with_placeholders(text, fg(TEXT), vars)));
+        }
+    }
+    lines
+}
+
+fn test_lines(output: &RunOutput) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    if let Some(error) = &output.error {
+        lines.extend(error_lines("error", error));
+        lines.push(Line::default());
+    }
+    if !output.missing.is_empty() {
+        lines.push(Line::styled(
+            format!("missing vars: {}", output.missing.join(", ")),
+            fg(YELLOW),
+        ));
+        lines.push(Line::default());
+    }
+    if output.tests.is_empty() {
+        lines.push(Line::styled(
+            "no tests, call test(name, condition) in a post script",
+            fg(MUTED),
+        ));
+    }
+    for test in &output.tests {
+        let (mark, color) = if test.passed {
+            ("✓ ", GREEN)
+        } else {
+            ("✗ ", RED)
+        };
+        let mut spans = vec![
+            Span::styled(mark, bold(color)),
+            Span::styled(test.name.clone(), fg(TEXT)),
+        ];
+        if let Some(message) = &test.message {
+            spans.push(Span::styled(format!(": {message}"), fg(RED)));
+        }
+        lines.push(Line::from(spans));
+    }
+    lines
+}
+
+fn console_lines(output: &RunOutput) -> Vec<Line<'static>> {
+    if output.logs.is_empty() {
+        return vec![Line::styled(
+            "no logs, call log(value) in a script",
+            fg(MUTED),
+        )];
+    }
+    output
+        .logs
+        .iter()
+        .flat_map(|log| {
+            log.lines()
+                .map(|l| Line::styled(l.to_string(), fg(TEXT)))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}

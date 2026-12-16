@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub use config::{WorkspaceConfig, CONFIG_FILE};
 pub use env::{Environment, ENVS_DIR};
-pub use request::{ApiKeyLocation, Auth, Body, Options, RequestDef};
+pub use request::{file_stem, ApiKeyLocation, Auth, Body, Options, RequestDef};
 pub use scaffold::{request_template, scaffold};
 pub use state::State;
 pub use tree::{fingerprint, LoadedRequest, Node};

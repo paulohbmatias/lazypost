@@ -1,0 +1,146 @@
+use std::fs;
+
+use crate::tui::app::App;
+use crate::tui::mode::Overlay;
+
+impl App {
+    pub fn execute_command(&mut self, line: &str) {
+        let line = line.trim();
+        let (command, argument) = match line.split_once(char::is_whitespace) {
+            Some((command, argument)) => (command, argument.trim()),
+            None => (line, ""),
+        };
+        match command {
+            "" => {}
+            "q" | "q!" | "qa" | "qa!" | "quit" | "wq" | "x" => self.should_quit = true,
+            "w" | "write" => self.notify("files are saved by your editor, e opens the request"),
+            "e" | "edit" => self.edit_command(argument),
+            "r" | "run" => self.run_current(),
+            "ra" | "runall" => self.run_all(),
+            "env" => self.env_command(argument),
+            "set" => self.set_command(argument),
+            "unset" => self.unset_command(argument),
+            "vars" => self.overlay = Some(Overlay::Variables { cursor: 0 }),
+            "new" => self.create_request(argument),
+            "delete" => self.prompt_delete(),
+            "curl" => self.copy_curl(),
+            "save" => self.save_command(argument),
+            "wrap" => self.toggle_wrap(),
+            "reload" => self.reload(true),
+            "clearcookies" => {
+                self.worker.clear_cookies();
+                self.notify("cookies cleared");
+            }
+            "clearvars" => {
+                self.state.vars.clear();
+                self.save_state();
+                self.notify("runtime variables cleared");
+            }
+            "h" | "help" => self.overlay = Some(Overlay::Help { scroll: 0 }),
+            other => match other.parse::<usize>() {
+                Ok(line_number) => self.goto_line(line_number),
+                Err(_) => self.fail(format!("unknown command: {other}")),
+            },
+        }
+    }
+
+    fn edit_command(&mut self, argument: &str) {
+        if argument.is_empty() {
+            self.edit_current();
+        } else {
+            self.pending_edit = Some(self.workspace.root.join(argument));
+        }
+    }
+
+    fn env_command(&mut self, argument: &str) {
+        match argument {
+            "" => self.open_environment_picker(),
+            "none" | "-" => self.set_environment(None),
+            name => self.set_environment(Some(name.to_string())),
+        }
+    }
+
+    fn set_command(&mut self, argument: &str) {
+        let Some((key, value)) = argument
+            .split_once(char::is_whitespace)
+            .or_else(|| argument.split_once('='))
+        else {
+            self.fail("usage: :set NAME VALUE");
+            return;
+        };
+        self.state
+            .vars
+            .insert(key.trim().to_string(), value.trim().to_string());
+        self.save_state();
+        self.notify(format!("{} set", key.trim()));
+    }
+
+    fn unset_command(&mut self, argument: &str) {
+        if self.state.vars.shift_remove(argument).is_some() {
+            self.save_state();
+            self.notify(format!("{argument} removed"));
+        } else {
+            self.fail(format!("no runtime variable named {argument}"));
+        }
+    }
+
+    fn save_command(&mut self, argument: &str) {
+        if argument.is_empty() {
+            self.fail("usage: :save PATH");
+            return;
+        }
+        let Some(body) = self
+            .result()
+            .and_then(|r| r.response.as_ref())
+            .map(|r| r.body.clone())
+        else {
+            self.fail("no response to save");
+            return;
+        };
+        match fs::write(argument, body) {
+            Ok(()) => self.notify(format!("saved {argument}")),
+            Err(error) => self.fail(format!("could not save: {error}")),
+        }
+    }
+
+    fn goto_line(&mut self, line_number: usize) {
+        let focus = self.focus;
+        let len = self.content(focus).len();
+        let wrap = self.wrap;
+        let target = line_number.saturating_sub(1);
+        match focus {
+            crate::tui::pane::Focus::Tree => {
+                let rows = self.rows().len();
+                self.tree.move_to(target, rows);
+                self.sync_selection();
+            }
+            crate::tui::pane::Focus::Request => self.request.viewport.show_line(target, len, wrap),
+            crate::tui::pane::Focus::Response => {
+                self.response.viewport.show_line(target, len, wrap)
+            }
+        }
+    }
+}
+
+pub const COMMANDS: &[(&str, &str)] = &[
+    (":q", "quit"),
+    (":run, :r", "send the current request"),
+    (":runall, :ra", "run the whole collection"),
+    (":env [name|none]", "switch environment"),
+    (":set NAME VALUE", "set a runtime variable"),
+    (":unset NAME", "remove a runtime variable"),
+    (":vars", "list variables"),
+    (":new PATH", "create a request file"),
+    (
+        ":e [PATH]",
+        "edit the request, or any file in the workspace",
+    ),
+    (":delete", "delete the request under the cursor"),
+    (":curl", "copy the request as curl"),
+    (":save PATH", "save the response body to a file"),
+    (":wrap", "toggle line wrap"),
+    (":reload", "reload the workspace"),
+    (":clearvars", "remove all runtime variables"),
+    (":clearcookies", "forget cookies"),
+    (":N", "go to line N"),
+];

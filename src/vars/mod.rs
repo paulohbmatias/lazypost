@@ -3,7 +3,7 @@ mod template;
 
 use indexmap::IndexMap;
 
-pub use template::{placeholders, Placeholder};
+pub use template::placeholders;
 
 pub type VarMap = IndexMap<String, String>;
 

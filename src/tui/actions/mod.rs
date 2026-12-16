@@ -1,0 +1,81 @@
+mod action;
+mod commands;
+mod navigation;
+mod pickers;
+mod requests;
+mod search;
+mod yank;
+
+pub use action::Action;
+pub use commands::COMMANDS;
+
+use super::app::App;
+use super::mode::{Mode, Overlay};
+use crate::workspace::CONFIG_FILE;
+
+impl App {
+    pub fn perform(&mut self, action: Action, count: usize) {
+        match action {
+            Action::Move(motion) => self.move_cursor(motion, count),
+            Action::Prefix(prefix) => {
+                self.keys.pending = Some(prefix);
+                self.keys.restore_count(count);
+            }
+            Action::FocusNext => self.cycle_focus(1),
+            Action::FocusPrevious => self.cycle_focus(-1),
+            Action::FocusLeft => self.focus_explorer(),
+            Action::FocusRight => self.focus_detail(self.detail_focus),
+            Action::FocusUp => self.focus_detail(super::pane::Focus::Request),
+            Action::FocusDown => self.focus_detail(super::pane::Focus::Response),
+            Action::CommandLine => self.enter_line_mode(Mode::Command, ""),
+            Action::Search => self.start_search(),
+            Action::SearchNext => self.search_jump(true, count, false),
+            Action::SearchPrevious => self.search_jump(false, count, false),
+            Action::ClearSearch => self.search.query.clear(),
+            Action::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
+            Action::Quit => self.should_quit = true,
+            Action::Run => self.run_current(),
+            Action::RunFolder => self.run_folder(),
+            Action::RunAll => self.run_all(),
+            Action::Edit => self.edit_current(),
+            Action::NewRequest => self.prompt_new_request(),
+            Action::DeleteRequest => self.prompt_delete(),
+            Action::Activate => self.activate(),
+            Action::Expand => self.expand(),
+            Action::Collapse => self.collapse(),
+            Action::ToggleFolder => self.fold(None),
+            Action::OpenFolder => self.fold(Some(false)),
+            Action::CloseFolder => self.fold(Some(true)),
+            Action::CollapseAll => self.fold_all(true),
+            Action::ExpandAll => self.fold_all(false),
+            Action::NextTab => self.cycle_tab(count as isize),
+            Action::PreviousTab => self.cycle_tab(-(count as isize)),
+            Action::ToggleWrap => self.toggle_wrap(),
+            Action::ToggleExplorer => self.toggle_explorer(),
+            Action::FindRequest => self.open_request_picker(),
+            Action::SelectEnvironment => self.open_environment_picker(),
+            Action::ShowVariables => self.overlay = Some(Overlay::Variables { cursor: 0 }),
+            Action::ShowRunner => self.show_runner(),
+            Action::Reload => self.reload(true),
+            Action::CopyContent => self.copy_content(),
+            Action::CopyCurl => self.copy_curl(),
+            Action::CopyUrl => self.copy_url(),
+            Action::CopyPath => self.copy_path(),
+            Action::EditConfig => self.pending_edit = Some(self.workspace.root.join(CONFIG_FILE)),
+            Action::EditEnvironment => self.edit_environment(),
+        }
+    }
+
+    pub fn enter_line_mode(&mut self, mode: Mode, initial: &str) {
+        self.line = super::input::LineInput::with_text(initial);
+        self.mode = mode;
+    }
+
+    fn show_runner(&mut self) {
+        if self.runner.is_some() {
+            self.overlay = Some(Overlay::Runner);
+        } else {
+            self.notify("nothing has been run yet, <leader>R runs the collection");
+        }
+    }
+}

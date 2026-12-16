@@ -1,5 +1,25 @@
+mod actions;
+mod app;
+mod clipboard;
+mod content;
+mod editor;
+mod highlight;
+mod input;
+mod mode;
+mod pane;
+mod picker;
+mod render;
+mod runner;
+mod terminal;
+mod theme;
+mod tree;
+mod worker;
+
 use std::path::PathBuf;
 
-pub fn run(_root: PathBuf) -> anyhow::Result<()> {
-    Ok(())
+use anyhow::Result;
+
+pub fn run(root: PathBuf) -> Result<()> {
+    let mut app = app::App::new(&root);
+    terminal::run(&mut app)
 }

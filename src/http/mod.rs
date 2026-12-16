@@ -7,4 +7,4 @@ mod template;
 
 pub use pipeline::{Job, RunOutput};
 pub use resolve::{Part, ResolvedBody, ResolvedRequest};
-pub use response::{format_size, HttpResponse};
+pub use response::format_size;
