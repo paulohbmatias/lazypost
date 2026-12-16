@@ -213,3 +213,60 @@ fn replace_if_changed(target: &mut VarMap, value: Option<&Dynamic>) {
         *target = updated;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::script::ScriptRunner;
+    use crate::vars::Vars;
+
+    fn template(yaml: &str) -> RequestTemplate {
+        RequestTemplate::new(
+            &RequestDef::parse(yaml).unwrap(),
+            &WorkspaceConfig::default(),
+        )
+        .unwrap()
+    }
+
+    fn run_pre(template: &mut RequestTemplate, code: &str) {
+        let runner = ScriptRunner::new(Vars::default());
+        let scope = runner
+            .run(code, vec![("request", template.to_script_value())])
+            .unwrap();
+        template.apply_script_value(scope.get("request").unwrap());
+    }
+
+    #[test]
+    fn pre_script_edits_headers_and_json_body() {
+        let mut t = template("url: x\nheaders:\n  A: '1'\nbody:\n  json:\n    a: 1\n");
+        run_pre(
+            &mut t,
+            r#"request.headers["X-Trace"] = "t"; request.body = #{ b: 2 }; request.method = "PUT";"#,
+        );
+        assert_eq!(t.method, "PUT");
+        assert_eq!(t.headers.get("X-Trace").map(String::as_str), Some("t"));
+        assert_eq!(t.body, BodyTemplate::Json(json!({ "b": 2 })));
+    }
+
+    #[test]
+    fn untouched_body_keeps_its_structure() {
+        let mut t = template("url: x\nbody:\n  form:\n    a: 1\n");
+        run_pre(&mut t, r#"let unused = request.body;"#);
+        assert!(matches!(t.body, BodyTemplate::Form(_)));
+        run_pre(&mut t, r#"request.body = "a=2";"#);
+        assert_eq!(t.body, BodyTemplate::Raw("a=2".into()));
+        assert_eq!(
+            t.headers.get(CONTENT_TYPE).map(String::as_str),
+            Some(FORM_CONTENT_TYPE)
+        );
+    }
+
+    #[test]
+    fn unit_comparisons_work_in_assertions() {
+        let runner = ScriptRunner::new(Vars::default());
+        runner
+            .run(r#"let m = #{ id: 1 }; test("has id", || assert(m.id != (), "missing")); test("no x", m.x == ());"#, vec![])
+            .unwrap();
+        assert!(runner.finish().tests.iter().all(|t| t.passed));
+    }
+}

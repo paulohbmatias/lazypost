@@ -3,7 +3,6 @@ name = "lazypost"
 version = "0.1.0"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Rhai scripts and LazyVim-style keys"
-license = "MIT"
 readme = "README.md"
 
 [dependencies]

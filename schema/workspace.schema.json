@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/paulohbmatias/lazypost/schema/workspace.schema.json",
+  "title": "lazypost workspace (lazypost.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string" },
+    "default_env": { "type": "string" },
+    "vars": { "$ref": "request.schema.json#/$defs/stringMap" },
+    "headers": { "$ref": "request.schema.json#/$defs/stringMap" },
+    "auth": { "$ref": "request.schema.json#/$defs/auth" },
+    "scripts": { "$ref": "request.schema.json#/$defs/scripts" },
+    "options": { "$ref": "request.schema.json#/$defs/options" }
+  }
+}

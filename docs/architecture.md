@@ -1,0 +1,59 @@
+# Architecture
+
+lazypost is a single binary with no async runtime. HTTP requests run on worker threads and
+report back to the interface through a channel.
+
+```
+src/
+├── main.rs            argument parsing and dispatch
+├── cli/               headless commands: run, init, curl
+├── workspace/         loading files: config, requests, environments, state, tree, scaffold
+├── vars/              variable layers, {{placeholder}} parsing, dynamic values
+├── script/            Rhai engine, script API, value conversion
+├── http/              the request pipeline
+│   ├── template.rs    request definition → editable template (what pre scripts see)
+│   ├── resolve.rs     template + variables → concrete request
+│   ├── client.rs      sending with reqwest
+│   ├── response.rs    response model
+│   └── pipeline.rs    Job: pre scripts → resolve → send → post scripts → RunOutput
+├── export/            curl export
+└── tui/
+    ├── app.rs         application state
+    ├── mode.rs        modes, overlays, notices, pending keys
+    ├── pane.rs        focus, tabs, motions, viewports
+    ├── tree.rs        explorer rows and folding
+    ├── content.rs     what each pane shows, shared by rendering, search and copy
+    ├── actions/       Action enum and everything an action can do
+    ├── input/         key handling per mode, keymaps, line editor
+    ├── render/        drawing: layout, explorer, panes, status line, popups
+    ├── highlight/     JSON, YAML, Rhai and search highlighting
+    ├── worker.rs      background execution of jobs and batches
+    ├── runner.rs      collection run progress
+    ├── picker.rs      fuzzy finder
+    ├── editor.rs      launching $EDITOR
+    └── terminal.rs    event loop and terminal suspension
+```
+
+## Data flow of a request
+
+1. `workspace` parses the YAML into a `RequestDef`.
+2. The interface builds a `Job` with the definition, the workspace config and the variable
+   layers, and hands it to the `Worker`.
+3. `Job::execute` builds a `RequestTemplate`, lets pre scripts edit it, resolves variables
+   with a `Resolver`, sends it, runs post scripts and returns a `RunOutput` with the
+   response, tests, logs and variable changes.
+4. The interface stores the output, applies the variable changes to `State` and saves it.
+
+## Keys
+
+Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to an
+`Action`. The same tables drive key handling, the which-key popup and the help screen, and
+`App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
+Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
+fold folders in the explorer but scroll in the panes.
+
+## Tests
+
+`cargo test` covers variable resolution, scripting, curl export, fuzzy matching, search,
+line editing and the interface. Interface tests render into ratatui's `TestBackend`, press
+real keys and assert on the screen; the live ones start a small HTTP server on localhost.

@@ -1,0 +1,47 @@
+# Command line
+
+```
+lazypost [DIR]                open the interface
+lazypost run [DIR] [OPTIONS]  run requests headlessly
+lazypost init [DIR]           create an example workspace
+lazypost curl FILE [-e ENV]   print a request as a curl command
+```
+
+Without `DIR`, lazypost uses the nearest folder (current or parent) with a
+`lazypost.yaml`, or the current folder.
+
+## run
+
+| Option | |
+|---|---|
+| `-e, --env NAME` | environment, defaults to the saved one or `default_env` |
+| `-r, --request TEXT` | only run requests whose path or name contains `TEXT`, repeatable |
+| `--var KEY=VALUE` | set a runtime variable, repeatable |
+| `-v, --verbose` | print script logs |
+| `--state` | read and write `.lazypost/state.yaml`, off by default so runs are reproducible |
+| `--bail` | stop at the first failing request |
+
+Requests run in explorer order and share cookies and runtime variables, so a login request
+can feed the next ones.
+
+```
+$ lazypost run -e prod -r auth
+lazypost Shop API env: prod
+✓ POST    Login  200 OK 212 ms
+    ✓ token stored
+✓ GET     Who am I  200 OK 98 ms
+    ✓ authenticated
+
+2 requests, 0 failed · tests 2 passed, 0 failed · 318 ms
+```
+
+Exit codes: `0` when every request succeeded and every test passed, `1` when something
+failed, `2` for usage or workspace errors. Colors are disabled when the output is not a
+terminal or when `NO_COLOR` is set.
+
+## In CI
+
+```yaml
+- run: cargo install --git https://github.com/paulohbmatias/lazypost
+- run: lazypost run api-tests -e staging --var api_key=${{ secrets.API_KEY }}
+```

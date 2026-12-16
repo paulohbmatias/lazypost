@@ -11,6 +11,8 @@ mod picker;
 mod render;
 mod runner;
 mod terminal;
+#[cfg(test)]
+mod tests;
 mod theme;
 mod tree;
 mod worker;

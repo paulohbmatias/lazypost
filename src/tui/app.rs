@@ -91,6 +91,9 @@ impl App {
             clipboard: Clipboard::default(),
             last_scan: Instant::now(),
         };
+        if let Some(first) = app.rows().iter().position(|row| !row.is_dir) {
+            app.tree.cursor = first;
+        }
         app.sync_selection();
         app.report_workspace_errors();
         app

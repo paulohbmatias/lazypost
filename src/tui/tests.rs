@@ -1,0 +1,325 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::Terminal;
+
+use super::app::App;
+use super::mode::Overlay;
+use super::pane::{Focus, RequestTab};
+use super::render;
+use crate::workspace::scaffold;
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+struct Harness {
+    app: App,
+    terminal: Terminal<TestBackend>,
+    root: PathBuf,
+}
+
+impl Harness {
+    fn new() -> Harness {
+        let id = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("lazypost-test-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        scaffold(&root).unwrap();
+        Harness {
+            app: App::new(&root),
+            terminal: Terminal::new(TestBackend::new(120, 36)).unwrap(),
+            root,
+        }
+    }
+
+    fn keys(&mut self, keys: &str) -> &mut Harness {
+        for c in keys.chars() {
+            self.press(KeyCode::Char(c), KeyModifiers::NONE);
+        }
+        self
+    }
+
+    fn press(&mut self, code: KeyCode, modifiers: KeyModifiers) -> &mut Harness {
+        self.app.handle_key(KeyEvent::new(code, modifiers));
+        self
+    }
+
+    fn screen(&mut self) -> String {
+        let app = &self.app;
+        self.terminal
+            .draw(|frame| render::draw(frame, app))
+            .unwrap();
+        let buffer = self.terminal.backend().buffer();
+        (0..buffer.area.height)
+            .map(|y| {
+                (0..buffer.area.width)
+                    .map(|x| buffer[(x, y)].symbol())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn selected(&self) -> String {
+        self.app
+            .workspace
+            .relative(self.app.selected.as_ref().unwrap())
+    }
+}
+
+impl Drop for Harness {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn renders_explorer_and_selected_request() {
+    let mut h = Harness::new();
+    let screen = h.screen();
+    if std::env::var_os("LAZYPOST_PRINT").is_some() {
+        println!("{screen}");
+    }
+    assert!(screen.contains("httpbin demo"));
+    assert!(screen.contains("▾ 01-basics"));
+    assert!(screen.contains("POST Post form"));
+    assert!(screen.contains("NORMAL"));
+    assert!(screen.contains(" dev "));
+    assert_eq!(h.selected(), "01-basics/form.yaml");
+}
+
+#[test]
+fn vim_motions_move_through_the_tree() {
+    let mut h = Harness::new();
+    h.keys("j");
+    assert_eq!(h.selected(), "01-basics/get.yaml");
+    h.keys("G");
+    assert_eq!(h.selected(), "03-misc/teapot.yaml");
+    h.keys("gg");
+    assert_eq!(h.app.tree.cursor, 0);
+    h.keys("3j");
+    assert_eq!(h.selected(), "01-basics/post-json.yaml");
+}
+
+#[test]
+fn folders_fold_and_unfold() {
+    let mut h = Harness::new();
+    let before = h.app.rows().len();
+    h.keys("gg").keys("h");
+    assert_eq!(h.app.rows().len(), before - 3);
+    h.keys("zR");
+    assert_eq!(h.app.rows().len(), before);
+    h.keys("zM");
+    assert_eq!(h.app.rows().len(), 3);
+}
+
+#[test]
+fn leader_shows_which_key_and_runs_actions() {
+    let mut h = Harness::new();
+    h.keys(" ");
+    let screen = h.screen();
+    if std::env::var_os("LAZYPOST_PRINT").is_some() {
+        println!("{screen}");
+    }
+    assert!(screen.contains("<leader> leader"));
+    assert!(screen.contains("select environment"));
+    h.keys("s");
+    assert!(matches!(h.app.overlay, Some(Overlay::Picker(_))));
+    h.keys("prod").press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(h.app.env_name(), Some("prod"));
+}
+
+#[test]
+fn fuzzy_finder_selects_request() {
+    let mut h = Harness::new();
+    h.keys("  ").keys("teapot");
+    let screen = h.screen();
+    assert!(screen.contains("Find request"));
+    assert!(screen.contains("I'm a teapot"));
+    h.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(h.selected(), "03-misc/teapot.yaml");
+    assert_eq!(h.app.focus, Focus::Request);
+}
+
+#[test]
+fn preview_resolves_variables() {
+    let mut h = Harness::new();
+    h.keys("j")
+        .press(KeyCode::Char('l'), KeyModifiers::CONTROL)
+        .keys("L");
+    assert_eq!(h.app.request.tab, RequestTab::Preview);
+    let screen = h.screen();
+    if std::env::var_os("LAZYPOST_PRINT").is_some() {
+        println!("{screen}");
+    }
+    assert!(screen.contains("GET https://httpbin.org/get?page=1&trace="));
+}
+
+#[test]
+fn command_line_sets_variables_and_search_highlights() {
+    let mut h = Harness::new();
+    h.keys(":set token abc")
+        .press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(
+        h.app.state.vars.get("token").map(String::as_str),
+        Some("abc")
+    );
+    h.keys("/login").press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(h.selected(), "02-auth/01-login.yaml");
+    h.keys(":nope").press(KeyCode::Enter, KeyModifiers::NONE);
+    assert!(h.screen().contains("unknown command: nope"));
+}
+
+#[test]
+fn help_lists_every_keymap() {
+    let mut h = Harness::new();
+    h.keys("?");
+    let screen = h.screen();
+    assert!(screen.contains("Help"));
+    assert!(screen.contains("Global"));
+    h.keys("q");
+    assert!(h.app.overlay.is_none());
+    assert!(!h.app.should_quit);
+}
+
+#[test]
+fn new_request_is_created_from_template() {
+    let mut h = Harness::new();
+    h.keys("a");
+    assert_eq!(h.app.line.text(), "01-basics/");
+    h.keys("create-user")
+        .press(KeyCode::Enter, KeyModifiers::NONE);
+    let path = h.root.join("01-basics/create-user.yaml");
+    assert!(path.exists());
+    assert_eq!(h.app.pending_edit.as_ref(), Some(&path));
+    assert_eq!(h.app.workspace.request_name(&path), "Create user");
+}
+
+mod live {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::tui::pane::ResponseTab;
+
+    fn serve() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut request_line = String::new();
+                reader.read_line(&mut request_line).unwrap();
+                let mut length = 0;
+                loop {
+                    let mut header = String::new();
+                    reader.read_line(&mut header).unwrap();
+                    if header.trim().is_empty() {
+                        break;
+                    }
+                    if let Some(value) = header.to_ascii_lowercase().strip_prefix("content-length:")
+                    {
+                        length = value.trim().parse().unwrap();
+                    }
+                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                let mut parts = request_line.split_whitespace();
+                let payload = serde_json::json!({
+                    "method": parts.next(),
+                    "path": parts.next(),
+                    "body": String::from_utf8_lossy(&body),
+                })
+                .to_string();
+                let response = format!(
+                    "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+                    payload.len()
+                );
+                let _ = reader.into_inner().write_all(response.as_bytes());
+            }
+        });
+        port
+    }
+
+    fn live_harness() -> Harness {
+        let port = serve();
+        let h = Harness::new();
+        std::fs::write(
+            h.root.join("envs/dev.yaml"),
+            format!("base_url: http://127.0.0.1:{port}\nuser: maria\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            h.root.join("01-basics/form.yaml"),
+            r#"name: Create
+method: POST
+url: "{{base_url}}/users"
+body:
+  json:
+    user: "{{user}}"
+scripts:
+  post: |
+    test("created", response.status == 201);
+    set("created_path", response.json.path);
+    log("done");
+"#,
+        )
+        .unwrap();
+        let mut h = h;
+        h.app = App::new(&h.root);
+        h
+    }
+
+    fn wait_until(h: &mut Harness, done: impl Fn(&App) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done(&h.app) {
+            assert!(Instant::now() < deadline, "timed out");
+            std::thread::sleep(Duration::from_millis(20));
+            h.app.process_worker_events();
+        }
+    }
+
+    #[test]
+    fn sends_request_and_shows_response() {
+        let mut h = live_harness();
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(&mut h, |app| {
+            app.running.is_empty() && !app.results.is_empty()
+        });
+        let screen = h.screen();
+        if std::env::var_os("LAZYPOST_PRINT").is_some() {
+            println!("{screen}");
+        }
+        assert!(screen.contains("201 Created"));
+        assert!(screen.contains(r#""path": "/users""#));
+        assert!(screen.contains("✓ 2/2"));
+        assert_eq!(
+            h.app.state.vars.get("created_path").map(String::as_str),
+            Some("/users")
+        );
+        h.press(KeyCode::Char('j'), KeyModifiers::CONTROL)
+            .keys("gtgt");
+        assert_eq!(h.app.response.tab, ResponseTab::Tests);
+        assert!(h.screen().contains("✓ created"));
+        h.keys("gt");
+        assert!(h.screen().contains("done"));
+    }
+
+    #[test]
+    fn runs_collection_in_runner() {
+        let mut h = live_harness();
+        h.keys(" R");
+        assert!(matches!(h.app.overlay, Some(Overlay::Runner)));
+        wait_until(&mut h, |app| {
+            app.runner.as_ref().is_some_and(|r| !r.is_running())
+        });
+        let screen = h.screen();
+        if std::env::var_os("LAZYPOST_PRINT").is_some() {
+            println!("{screen}");
+        }
+        assert!(screen.contains("Run · httpbin demo"));
+        assert!(screen.contains("Create"));
+        assert!(screen.contains("tests"));
+    }
+}

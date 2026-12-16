@@ -1,0 +1,128 @@
+# lazypost
+
+Postman in the terminal. Requests are plain YAML files you keep in git, scripts are
+[Rhai](https://rhai.rs), and the whole interface is driven by the keyboard with
+LazyVim-style motions: `hjkl`, counts, `gg`/`G`, `<C-d>`/`<C-u>`, a `<space>` leader with a
+which-key popup, a Telescope-like fuzzy finder and a `:` command line.
+
+```
+╭ httpbin demo ──────────────────╮╭ Request ─────────────────────────────── YAML   Preview  ╮
+│▾ 01-basics                     ││name: Create                                              │
+│  POST Create               201 ││method: POST                                              │
+│  GET  Get with query           ││url: "{{base_url}}/users"                                 │
+│  POST Post JSON                ││body:                                                     │
+│▾ 02-auth                       ││  json:                                                   │
+│  POST Login                    ││    user: "{{user}}"                                      │
+│  GET  Who am I                 │╰ 01-basics/create.yaml ───────────────────────────────────╯
+│▾ 03-misc                       │╭ Response ─────────────── Body   Headers   Tests   Console ╮
+│  GET  I'm a teapot             ││{                                                         │
+│                                ││  "id": 42,                                               │
+│                                ││  "user": "maria"                                         │
+╰────────────────────────────────╯╰  201 Created   38 ms  63 B  application/json  ✓ 2/2 ─────╯
+ NORMAL   dev  httpbin demo 01-basics/create.yaml                           1 vars  ? help
+```
+
+## Highlights
+
+- **Files are the source of truth.** One request per YAML file, folders become the tree.
+  Edit them in your own `$EDITOR` (`e` opens the current one) or in another window: the
+  workspace reloads by itself when files change.
+- **Variables everywhere.** `{{name}}` works in the URL, query, headers, auth and body,
+  resolved from the collection, the active environment, runtime values set by scripts and
+  request-local `vars`. Dynamic values like `{{$uuid}}` and `{{$env.TOKEN}}` are built in.
+  Unknown variables are underlined in red before you send anything.
+- **Scripts.** `pre` scripts can rewrite the request, `post` scripts inspect the response,
+  record tests and chain requests by saving values (`set("token", response.json.token)`).
+- **Collection runner.** Run a folder or the whole collection inside the TUI, or headless
+  with `lazypost run` for CI, with a non-zero exit code when a test fails.
+- **Batteries included.** Cookies, redirects, timeouts, bearer/basic/API key auth, JSON,
+  form, multipart, raw, file and GraphQL bodies, copy as curl, response search.
+
+## Install
+
+Requires a recent stable Rust toolchain.
+
+```sh
+cargo install --git https://github.com/paulohbmatias/lazypost
+```
+
+Or from a clone:
+
+```sh
+cargo install --path .
+```
+
+## Quick start
+
+```sh
+lazypost init my-api
+lazypost my-api
+```
+
+`init` creates a small collection against [httpbin.org](https://httpbin.org) that shows
+every feature: environments, query and body variables, a login that stores a token in a
+post script and a request that uses it.
+
+Inside the app: move with `j`/`k`, send with `<CR>`, read the response with `<C-j>`,
+switch tabs with `H`/`L`, find any request with `<space><space>` and press `?` for every key.
+
+## Workspace layout
+
+```
+my-api/
+├── lazypost.yaml            shared name, vars, headers, auth, scripts and options
+├── envs/
+│   ├── dev.yaml             one file per environment: plain key: value pairs
+│   ├── prod.yaml
+│   └── prod.local.yaml      merged into prod, keep secrets here and out of git
+├── users/
+│   ├── list.yaml            one request per file
+│   └── create.yaml
+└── .lazypost/state.yaml     selected environment and runtime variables (git-ignored)
+```
+
+A request:
+
+```yaml
+name: Create user
+method: POST
+url: "{{base_url}}/users"
+headers:
+  X-Request-Id: "{{$uuid}}"
+auth:
+  bearer: "{{token}}"
+body:
+  json:
+    name: "{{user}}"
+    roles: [admin]
+scripts:
+  post: |
+    test("created", response.status == 201);
+    set("user_id", response.json.id);
+```
+
+## Documentation
+
+| Topic | |
+|---|---|
+| [Request and workspace format](docs/format.md) | every YAML field, bodies, auth, options |
+| [Variables](docs/variables.md) | layers, precedence, dynamic values, environments |
+| [Scripting](docs/scripting.md) | the Rhai API for pre and post scripts, tests |
+| [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
+| [Command line](docs/cli.md) | `run`, `init`, `curl`, CI usage |
+| [Architecture](docs/architecture.md) | how the code is organised |
+
+Editor completion for the YAML files is available through the JSON schemas in
+[`schema/`](schema), see [format.md](docs/format.md#editor-completion).
+
+## Development
+
+```sh
+cargo test
+cargo clippy
+cargo run -- init demo
+cargo run -- demo
+```
+
+The interface tests render the app into an in-memory terminal and drive it with real key
+events, including requests sent to a local HTTP server, so they need no network.

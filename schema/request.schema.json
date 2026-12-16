@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/paulohbmatias/lazypost/schema/request.schema.json",
+  "title": "lazypost request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "name": { "type": "string", "description": "Name shown in the explorer. Defaults to the file name." },
+    "method": {
+      "type": "string",
+      "default": "GET",
+      "examples": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+    },
+    "url": { "type": "string", "description": "Request URL. Supports {{variables}}." },
+    "description": { "type": "string" },
+    "vars": { "$ref": "#/$defs/stringMap", "description": "Variables that only exist for this request." },
+    "query": { "$ref": "#/$defs/stringMap" },
+    "headers": { "$ref": "#/$defs/stringMap" },
+    "auth": { "$ref": "#/$defs/auth" },
+    "body": { "$ref": "#/$defs/body" },
+    "scripts": { "$ref": "#/$defs/scripts" },
+    "options": { "$ref": "#/$defs/options" }
+  },
+  "$defs": {
+    "scalar": { "type": ["string", "number", "boolean", "null"] },
+    "stringMap": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scalar" } },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bearer": { "type": "string" },
+        "basic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["username"],
+          "properties": { "username": { "type": "string" }, "password": { "type": "string" } }
+        },
+        "apikey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "value"],
+          "properties": {
+            "name": { "type": "string" },
+            "value": { "type": "string" },
+            "in": { "enum": ["header", "query"], "default": "header" }
+          }
+        },
+        "none": { "type": "boolean", "description": "Disable the auth inherited from lazypost.yaml." }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "json": { "description": "Any YAML value, sent as JSON." },
+        "raw": { "type": "string" },
+        "form": { "$ref": "#/$defs/stringMap" },
+        "multipart": { "$ref": "#/$defs/stringMap", "description": "Values starting with @ are files." },
+        "file": { "type": "string", "description": "Path of a file sent as the body." },
+        "graphql": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string" },
+            "variables": {},
+            "operation_name": { "type": "string" }
+          }
+        },
+        "content_type": { "type": "string" }
+      }
+    },
+    "scripts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pre": { "type": "string", "description": "Rhai script run before the request is resolved." },
+        "post": { "type": "string", "description": "Rhai script run after the response arrives." }
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeout": { "type": "number", "description": "Seconds. Default 30." },
+        "follow_redirects": { "type": "boolean", "default": true },
+        "insecure": { "type": "boolean", "default": false, "description": "Accept invalid TLS certificates." }
+      }
+    }
+  }
+}
