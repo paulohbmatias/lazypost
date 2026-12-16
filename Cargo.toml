@@ -1,0 +1,39 @@
+[package]
+name = "lazypost"
+version = "0.1.0"
+edition = "2021"
+description = "Postman in the terminal: YAML requests, Rhai scripts and LazyVim-style keys"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+anyhow = "1"
+arboard = { version = "3", default-features = false }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+indexmap = { version = "2", features = ["serde"] }
+rand = "0.8"
+ratatui = "0.29"
+reqwest = { version = "0.12", default-features = false, features = [
+    "blocking",
+    "rustls-tls",
+    "rustls-tls-native-roots",
+    "cookies",
+    "multipart",
+    "gzip",
+    "brotli",
+    "deflate",
+] }
+rhai = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+unicode-width = "0.2"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
