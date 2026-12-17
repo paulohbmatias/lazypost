@@ -38,8 +38,12 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   run unchanged.
 - **Collection runner.** Run a folder or the whole collection inside the TUI, or headless
   with `lazypost run` for CI, with a non-zero exit code when a test fails.
-- **Batteries included.** Cookies, redirects, timeouts, bearer/basic/API key auth, JSON,
-  form, multipart, raw, file and GraphQL bodies, copy as curl, response search.
+- **Postman and curl in and out.** Import Postman collections, environments, globals and
+  curl commands (from a file or the clipboard), export to Postman v2.1 and curl. The round
+  trip is lossless and checked against the official Postman schema.
+- **Batteries included.** Cookies, redirects, timeouts, every Postman auth type (bearer,
+  basic, API key, OAuth 1 and 2, AWS Signature, Digest, JWT, Hawk, Akamai EdgeGrid, ASAP),
+  JSON, form, multipart, raw, file and GraphQL bodies, response search.
 
 ## Install
 
@@ -53,6 +57,14 @@ Or from a clone:
 
 ```sh
 cargo install --path .
+```
+
+## Coming from Postman
+
+```sh
+lazypost import "My API.postman_collection.json" --into my-api
+lazypost import "Staging.postman_environment.json" --into my-api
+lazypost my-api
 ```
 
 ## Quick start
@@ -74,11 +86,13 @@ switch tabs with `H`/`L`, find any request with `<space><space>` and press `?` f
 ```
 my-api/
 ├── lazypost.yaml            shared name, vars, headers, auth, scripts and options
+├── globals.yaml             optional global variables
 ├── envs/
 │   ├── dev.yaml             one file per environment: plain key: value pairs
 │   ├── prod.yaml
 │   └── prod.local.yaml      merged into prod, keep secrets here and out of git
 ├── users/
+│   ├── folder.yaml          optional: folder name, vars, auth and scripts
 │   ├── list.yaml            one request per file
 │   └── create.yaml
 └── .lazypost/state.yaml     selected environment and runtime variables (git-ignored)
@@ -112,7 +126,8 @@ scripts:
 | [Variables](docs/variables.md) | layers, precedence, dynamic values, environments |
 | [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
-| [Command line](docs/cli.md) | `run`, `init`, `curl`, CI usage |
+| [Import and export](docs/import-export.md) | Postman collections and environments, curl |
+| [Command line](docs/cli.md) | `run`, `init`, `import`, `export`, CI usage |
 | [Architecture](docs/architecture.md) | how the code is organised |
 
 Editor completion for the YAML files is available through the JSON schemas in

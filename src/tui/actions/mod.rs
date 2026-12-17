@@ -4,6 +4,7 @@ mod navigation;
 mod pickers;
 mod requests;
 mod search;
+mod transfer;
 mod yank;
 
 pub use action::Action;
@@ -59,6 +60,9 @@ impl App {
             Action::Reload => self.reload(true),
             Action::CopyContent => self.copy_content(),
             Action::CopyCurl => self.copy_curl(),
+            Action::CopyPostman => self.copy_postman(),
+            Action::ImportClipboard => self.import_clipboard(),
+            Action::ExportPostman => self.export_command(""),
             Action::CopyUrl => self.copy_url(),
             Action::CopyPath => self.copy_path(),
             Action::EditConfig => self.pending_edit = Some(self.workspace.root.join(CONFIG_FILE)),

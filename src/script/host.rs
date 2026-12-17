@@ -32,7 +32,10 @@ pub struct Host {
 
 impl Host {
     pub fn new(vars: Vars) -> Host {
-        Host { vars, ..Host::default() }
+        Host {
+            vars,
+            ..Host::default()
+        }
     }
 
     pub fn set(&mut self, name: &str, value: String, persist: bool) {
@@ -64,7 +67,11 @@ impl Host {
     }
 
     pub fn test(&mut self, name: &str, passed: bool, message: Option<String>) {
-        self.tests.push(TestResult { name: name.to_string(), passed, message });
+        self.tests.push(TestResult {
+            name: name.to_string(),
+            passed,
+            message,
+        });
     }
 
     pub fn sleep_for(&mut self, millis: f64) -> Duration {

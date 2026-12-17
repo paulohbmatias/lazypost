@@ -1,4 +1,4 @@
-use crate::export::to_curl;
+use crate::interop::curl::to_curl;
 use crate::tui::app::App;
 use crate::tui::pane::{Focus, ResponseTab};
 

@@ -24,19 +24,30 @@ fn request() -> Value {
         "name": "Get user",
         "method": "GET",
         "url": "https://api.test/users/7",
-        "query": {},
-        "headers": { "Accept": "application/json" },
+        "query": [],
+        "headers": [{ "key": "Accept", "value": "application/json" }],
         "body": null
     })
 }
 
 fn new_runner() -> ScriptRunner {
-    ScriptRunner::new(Vars::default(), Services { request_name: "Get user".into(), ..Services::default() }).unwrap()
+    ScriptRunner::new(
+        Vars::default(),
+        Services {
+            request_name: "Get user".into(),
+            ..Services::default()
+        },
+    )
+    .unwrap()
 }
 
 fn run_test_script(code: &str) -> (Result<Value, String>, Vec<TestResult>, Vec<String>) {
     let runner = new_runner();
-    let result = runner.run(Event::Test, code, json!({ "request": request(), "response": response() }));
+    let result = runner.run(
+        Event::Test,
+        code,
+        json!({ "request": request(), "response": response() }),
+    );
     let host = runner.finish();
     (result, host.tests, host.logs)
 }
@@ -46,13 +57,21 @@ fn assert_all_pass(code: &str) {
     assert!(result.is_ok(), "script failed: {result:?}");
     assert!(!tests.is_empty(), "no tests ran");
     for test in &tests {
-        assert!(test.passed, "test '{}' failed: {:?}\nlogs: {logs:?}", test.name, test.message);
+        assert!(
+            test.passed,
+            "test '{}' failed: {:?}\nlogs: {logs:?}",
+            test.name, test.message
+        );
     }
 }
 
 fn failures(code: &str) -> Vec<String> {
     let (_, tests, _) = run_test_script(code);
-    tests.into_iter().filter(|t| !t.passed).map(|t| t.message.unwrap_or_default()).collect()
+    tests
+        .into_iter()
+        .filter(|t| !t.passed)
+        .map(|t| t.message.unwrap_or_default())
+        .collect()
 }
 
 #[test]
@@ -116,9 +135,21 @@ fn failing_assertions_explain_themselves() {
         "#,
     );
     assert_eq!(messages.len(), 5);
-    assert!(messages[0].contains("status code 404 but got 200"), "{}", messages[0]);
-    assert!(messages[1].contains("expected 'Ana' to equal 'Bia'"), "{}", messages[1]);
-    assert!(messages[2].contains("length of 3 but got 2"), "{}", messages[2]);
+    assert!(
+        messages[0].contains("status code 404 but got 200"),
+        "{}",
+        messages[0]
+    );
+    assert!(
+        messages[1].contains("expected 'Ana' to equal 'Bia'"),
+        "{}",
+        messages[1]
+    );
+    assert!(
+        messages[2].contains("length of 3 but got 2"),
+        "{}",
+        messages[2]
+    );
     assert_eq!(messages[3], "boom");
     assert!(messages[4].contains("property 'id'"), "{}", messages[4]);
 }
@@ -149,7 +180,11 @@ fn variables_scopes_and_changes() {
         .unwrap();
     let host = runner.finish();
     assert!(host.tests.iter().all(|t| t.passed), "{:?}", host.tests);
-    let changes: Vec<_> = host.changes.iter().map(|(k, v)| (k.as_str(), v.as_deref())).collect();
+    let changes: Vec<_> = host
+        .changes
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_deref()))
+        .collect();
     assert_eq!(
         changes,
         vec![
@@ -243,7 +278,9 @@ fn async_tests_promises_and_timers() {
         pm.test("awaited at top level", () => pm.expect(later).to.equal("top level await"));
         "#,
     );
-    let messages = failures(r#"pm.test("rejects", async () => { await Promise.reject(new Error("nope")); });"#);
+    let messages = failures(
+        r#"pm.test("rejects", async () => { await Promise.reject(new Error("nope")); });"#,
+    );
     assert_eq!(messages, vec!["nope".to_string()]);
 }
 
@@ -266,7 +303,9 @@ fn errors_outside_tests_fail_the_script() {
 fn infinite_loops_are_interrupted() {
     let runner = new_runner();
     runner.set_timeout(std::time::Duration::from_millis(200));
-    let error = runner.run(Event::Test, "while (true) {}", json!({})).unwrap_err();
+    let error = runner
+        .run(Event::Test, "while (true) {}", json!({}))
+        .unwrap_err();
     assert!(error.contains("timed out"), "{error}");
 }
 
@@ -274,14 +313,24 @@ fn infinite_loops_are_interrupted() {
 fn execution_control() {
     let runner = new_runner();
     runner
-        .run(Event::PreRequest, r#"pm.execution.setNextRequest("Login"); pm.execution.skipRequest();"#, json!({ "request": request() }))
+        .run(
+            Event::PreRequest,
+            r#"pm.execution.setNextRequest("Login"); pm.execution.skipRequest();"#,
+            json!({ "request": request() }),
+        )
         .unwrap();
     assert!(runner.skip_requested());
     let host = runner.finish();
     assert_eq!(host.next_request, Some(NextRequest::Named("Login".into())));
 
     let runner = new_runner();
-    runner.run(Event::Test, "postman.setNextRequest(null);", json!({ "response": response() })).unwrap();
+    runner
+        .run(
+            Event::Test,
+            "postman.setNextRequest(null);",
+            json!({ "response": response() }),
+        )
+        .unwrap();
     assert_eq!(runner.finish().next_request, Some(NextRequest::Stop));
 }
 
@@ -308,10 +357,13 @@ fn pre_request_mutations_come_back() {
         )
         .unwrap();
     assert!(runner.finish().tests.iter().all(|t| t.passed));
-    assert_eq!(request["headers"]["accept"], "text/plain");
-    assert!(request["headers"].get("Accept").is_none());
-    assert_eq!(request["headers"]["X-Signature"].as_str().unwrap().len(), 64);
-    assert_eq!(request["query"]["q"], "a b");
+    assert_eq!(
+        request["headers"][0],
+        json!({ "key": "accept", "value": "text/plain" })
+    );
+    assert_eq!(request["headers"][1]["key"], "X-Signature");
+    assert_eq!(request["headers"][1]["value"].as_str().unwrap().len(), 64);
+    assert_eq!(request["query"], json!([{ "key": "q", "value": "a b" }]));
     assert_eq!(request["body"], "{\"hello\":\"world\"}");
 }
 
@@ -351,5 +403,8 @@ fn send_request_uses_the_host() {
         .unwrap();
     let host = runner.finish();
     assert!(host.tests.iter().all(|t| t.passed), "{:?}", host.tests);
-    assert_eq!(host.changes, vec![("token".to_string(), Some("t-1".to_string()))]);
+    assert_eq!(
+        host.changes,
+        vec![("token".to_string(), Some("t-1".to_string()))]
+    );
 }

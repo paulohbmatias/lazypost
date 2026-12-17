@@ -195,6 +195,43 @@ fn new_request_is_created_from_template() {
     assert_eq!(h.app.workspace.request_name(&path), "Create user");
 }
 
+#[test]
+fn imports_and_exports_postman_from_the_command_line() {
+    let mut h = Harness::new();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/full.postman_collection.json");
+    h.keys(&format!(":import {}", fixture.display()))
+        .press(KeyCode::Enter, KeyModifiers::NONE);
+    let screen = h.screen();
+    assert!(screen.contains("Store API"), "{screen}");
+    assert!(
+        screen.contains("imported collection 'Store API' with 8 requests as a folder"),
+        "{screen}"
+    );
+    assert_eq!(
+        h.app
+            .selected
+            .as_ref()
+            .map(|p| h.app.workspace.request_name(p))
+            .as_deref(),
+        Some("Login")
+    );
+    h.keys(":export out/demo.json")
+        .press(KeyCode::Enter, KeyModifiers::NONE);
+    let exported: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(h.root.join("out/demo.json")).unwrap())
+            .unwrap();
+    let basics = &exported["item"][0];
+    assert_eq!(basics["name"], "01-basics");
+    assert!(basics["item"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["name"] == "Store API"));
+    assert!(h.root.join("01-basics/store-api/folder.yaml").exists());
+    assert!(h.root.join("out/dev.postman_environment.json").exists());
+}
+
 mod live {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;

@@ -129,7 +129,9 @@ impl ScriptRunner {
         self.register(ctx, &host).map_err(|e| e.to_string())?;
         let globals = ctx.globals();
         globals.set("__host", host).map_err(|e| e.to_string())?;
-        globals.set("__bindings", bindings.to_string()).map_err(|e| e.to_string())?;
+        globals
+            .set("__bindings", bindings.to_string())
+            .map_err(|e| e.to_string())?;
         Module::evaluate(ctx.clone(), "lazypost", PRELUDE)
             .and_then(|promise| promise.finish::<()>())
             .catch(ctx)
@@ -138,36 +140,62 @@ impl ScriptRunner {
 
     fn register<'js>(&self, ctx: &Ctx<'js>, object: &Object<'js>) -> rquickjs::Result<()> {
         let h = self.host.clone();
-        object.set("get", Function::new(ctx.clone(), move |name: String| h.borrow().vars.get(&name).map(str::to_string))?)?;
-        let h = self.host.clone();
         object.set(
-            "set",
-            Function::new(ctx.clone(), move |name: String, value: String, persist: bool| {
-                h.borrow_mut().set(&name, value, persist)
+            "get",
+            Function::new(ctx.clone(), move |name: String| {
+                h.borrow().vars.get(&name).map(str::to_string)
             })?,
         )?;
         let h = self.host.clone();
-        object.set("unset", Function::new(ctx.clone(), move |name: String| h.borrow_mut().unset(&name))?)?;
+        object.set(
+            "set",
+            Function::new(
+                ctx.clone(),
+                move |name: String, value: String, persist: bool| {
+                    h.borrow_mut().set(&name, value, persist)
+                },
+            )?,
+        )?;
         let h = self.host.clone();
-        object.set("clear", Function::new(ctx.clone(), move || h.borrow_mut().clear())?)?;
+        object.set(
+            "unset",
+            Function::new(ctx.clone(), move |name: String| h.borrow_mut().unset(&name))?,
+        )?;
+        let h = self.host.clone();
+        object.set(
+            "clear",
+            Function::new(ctx.clone(), move || h.borrow_mut().clear())?,
+        )?;
         let h = self.host.clone();
         object.set(
             "all",
-            Function::new(ctx.clone(), move || serde_json::to_string(&h.borrow().vars.resolved()).unwrap_or_default())?,
+            Function::new(ctx.clone(), move || {
+                serde_json::to_string(&h.borrow().vars.resolved()).unwrap_or_default()
+            })?,
         )?;
         let h = self.host.clone();
         object.set(
             "interpolate",
-            Function::new(ctx.clone(), move |text: String| h.borrow().vars.interpolate(&text, &mut Vec::new()))?,
+            Function::new(ctx.clone(), move |text: String| {
+                h.borrow().vars.interpolate(&text, &mut Vec::new())
+            })?,
         )?;
         let h = self.host.clone();
-        object.set("log", Function::new(ctx.clone(), move |level: String, text: String| h.borrow_mut().log(&level, &text))?)?;
+        object.set(
+            "log",
+            Function::new(ctx.clone(), move |level: String, text: String| {
+                h.borrow_mut().log(&level, &text)
+            })?,
+        )?;
         let h = self.host.clone();
         object.set(
             "test",
-            Function::new(ctx.clone(), move |name: String, passed: bool, message: Option<String>| {
-                h.borrow_mut().test(&name, passed, message)
-            })?,
+            Function::new(
+                ctx.clone(),
+                move |name: String, passed: bool, message: Option<String>| {
+                    h.borrow_mut().test(&name, passed, message)
+                },
+            )?,
         )?;
         let h = self.host.clone();
         object.set(
@@ -181,11 +209,15 @@ impl ScriptRunner {
         object.set(
             "next",
             Function::new(ctx.clone(), move |name: Option<String>| {
-                h.borrow_mut().next_request = Some(name.map(NextRequest::Named).unwrap_or(NextRequest::Stop));
+                h.borrow_mut().next_request =
+                    Some(name.map(NextRequest::Named).unwrap_or(NextRequest::Stop));
             })?,
         )?;
         let h = self.host.clone();
-        object.set("skip", Function::new(ctx.clone(), move || h.borrow_mut().skip_request = true)?)?;
+        object.set(
+            "skip",
+            Function::new(ctx.clone(), move || h.borrow_mut().skip_request = true)?,
+        )?;
         let services = self.services.clone();
         let deadline = self.deadline.clone();
         let timeout = self.timeout.get();
@@ -201,9 +233,20 @@ impl ScriptRunner {
                 result.to_string()
             })?,
         )?;
-        object.set("uuid", Function::new(ctx.clone(), || uuid::Uuid::new_v4().to_string())?)?;
-        object.set("env", Function::new(ctx.clone(), |name: String| std::env::var(name).ok())?)?;
-        object.set("module", Function::new(ctx.clone(), |name: String| modules::source(&name).map(str::to_string))?)?;
+        object.set(
+            "uuid",
+            Function::new(ctx.clone(), || uuid::Uuid::new_v4().to_string())?,
+        )?;
+        object.set(
+            "env",
+            Function::new(ctx.clone(), |name: String| std::env::var(name).ok())?,
+        )?;
+        object.set(
+            "module",
+            Function::new(ctx.clone(), |name: String| {
+                modules::source(&name).map(str::to_string)
+            })?,
+        )?;
         Ok(())
     }
 }
@@ -213,7 +256,9 @@ fn wrap(code: &str) -> String {
 }
 
 fn evaluate<'js, T: rquickjs::FromJs<'js>>(ctx: &Ctx<'js>, code: &str) -> Result<T, String> {
-    ctx.eval::<T, _>(code).catch(ctx).map_err(|error| describe(&error))
+    ctx.eval::<T, _>(code)
+        .catch(ctx)
+        .map_err(|error| describe(&error))
 }
 
 fn describe(error: &CaughtError) -> String {
@@ -224,7 +269,9 @@ fn describe(error: &CaughtError) -> String {
     if message.contains("interrupted") {
         return "script timed out".to_string();
     }
-    let name: String = exception.get("name").unwrap_or_else(|_| "Error".to_string());
+    let name: String = exception
+        .get("name")
+        .unwrap_or_else(|_| "Error".to_string());
     let location = exception
         .stack()
         .and_then(|stack| user_location(&stack))

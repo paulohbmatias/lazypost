@@ -1,5 +1,5 @@
+use super::faker;
 use chrono::{SecondsFormat, Utc};
-use rand::Rng;
 
 pub fn resolve(name: &str) -> Option<String> {
     if let Some(var) = name.strip_prefix("env.") {
@@ -10,8 +10,7 @@ pub fn resolve(name: &str) -> Option<String> {
         "timestamp" => Utc::now().timestamp().to_string(),
         "timestampMs" => Utc::now().timestamp_millis().to_string(),
         "isoTimestamp" => Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
-        "randomInt" => rand::thread_rng().gen_range(0..1000).to_string(),
-        _ => return None,
+        _ => return faker::generate(name),
     };
     Some(value)
 }

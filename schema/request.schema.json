@@ -4,89 +4,314 @@
   "title": "lazypost request",
   "type": "object",
   "additionalProperties": false,
-  "required": ["url"],
+  "required": [
+    "url"
+  ],
   "properties": {
-    "name": { "type": "string", "description": "Name shown in the explorer. Defaults to the file name." },
+    "name": {
+      "type": "string",
+      "description": "Name shown in the explorer. Defaults to the file name."
+    },
     "method": {
       "type": "string",
       "default": "GET",
-      "examples": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+      "examples": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "HEAD",
+        "OPTIONS"
+      ]
     },
-    "url": { "type": "string", "description": "Request URL. Supports {{variables}}." },
-    "description": { "type": "string" },
-    "vars": { "$ref": "#/$defs/stringMap", "description": "Variables that only exist for this request." },
-    "query": { "$ref": "#/$defs/stringMap" },
-    "headers": { "$ref": "#/$defs/stringMap" },
-    "auth": { "$ref": "#/$defs/auth" },
-    "body": { "$ref": "#/$defs/body" },
-    "scripts": { "$ref": "#/$defs/scripts" },
-    "options": { "$ref": "#/$defs/options" }
+    "url": {
+      "type": "string",
+      "description": "Request URL. Supports {{variables}}."
+    },
+    "description": {
+      "type": "string"
+    },
+    "vars": {
+      "$ref": "#/$defs/keyValues"
+    },
+    "path_vars": {
+      "$ref": "#/$defs/keyValues",
+      "description": "Values for :name segments in the URL path, as in Postman."
+    },
+    "query": {
+      "$ref": "#/$defs/keyValues"
+    },
+    "headers": {
+      "$ref": "#/$defs/keyValues"
+    },
+    "auth": {
+      "$ref": "#/$defs/auth"
+    },
+    "body": {
+      "$ref": "#/$defs/body"
+    },
+    "scripts": {
+      "$ref": "#/$defs/scripts"
+    },
+    "options": {
+      "$ref": "#/$defs/options"
+    },
+    "postman": {
+      "description": "Postman fields lazypost keeps for a lossless export: ids, saved responses, extra settings."
+    }
   },
   "$defs": {
-    "scalar": { "type": ["string", "number", "boolean", "null"] },
-    "stringMap": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scalar" } },
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ]
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/scalar"
+      }
+    },
     "auth": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "bearer": { "type": "string" },
+        "bearer": {
+          "type": "string"
+        },
         "basic": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["username"],
-          "properties": { "username": { "type": "string" }, "password": { "type": "string" } }
+          "required": [
+            "username"
+          ],
+          "properties": {
+            "username": {
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            }
+          }
         },
         "apikey": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["name", "value"],
+          "required": [
+            "name",
+            "value"
+          ],
           "properties": {
-            "name": { "type": "string" },
-            "value": { "type": "string" },
-            "in": { "enum": ["header", "query"], "default": "header" }
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "in": {
+              "enum": [
+                "header",
+                "query"
+              ],
+              "default": "header"
+            }
           }
         },
-        "none": { "type": "boolean", "description": "Disable the auth inherited from lazypost.yaml." }
+        "none": {
+          "type": "boolean",
+          "description": "Disable the auth inherited from folders and lazypost.yaml."
+        },
+        "oauth2": {
+          "type": "object",
+          "description": "accessToken, addTokenTo (header|queryParams), headerPrefix",
+          "additionalProperties": {}
+        },
+        "digest": {
+          "type": "object",
+          "description": "username, password, and optional realm, nonce, algorithm, qop, opaque",
+          "additionalProperties": {}
+        },
+        "awsv4": {
+          "type": "object",
+          "description": "accessKey, secretKey, region, service, sessionToken",
+          "additionalProperties": {}
+        },
+        "jwt": {
+          "type": "object",
+          "description": "algorithm, secret or privateKey, payload, header, addTokenTo, headerPrefix, queryParamKey",
+          "additionalProperties": {}
+        },
+        "oauth1": {
+          "type": "object",
+          "description": "consumerKey, consumerSecret, token, tokenSecret, signatureMethod, addParamsToHeader, ...",
+          "additionalProperties": {}
+        },
+        "hawk": {
+          "type": "object",
+          "description": "authId, authKey, algorithm, user, nonce, extraData, app, delegation",
+          "additionalProperties": {}
+        },
+        "edgegrid": {
+          "type": "object",
+          "description": "accessToken, clientToken, clientSecret, baseURL, headersToSign, maxBodySize",
+          "additionalProperties": {}
+        },
+        "ntlm": {
+          "type": "object",
+          "description": "username, password, domain, workstation (kept for export, not sent yet)",
+          "additionalProperties": {}
+        },
+        "asap": {
+          "type": "object",
+          "description": "alg, kid, iss, aud, sub, privateKey, claims, exp",
+          "additionalProperties": {}
+        },
+        "postman": {
+          "description": "Auth types lazypost does not know, kept for export."
+        }
       }
     },
     "body": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "json": { "description": "Any YAML value, sent as JSON." },
-        "raw": { "type": "string" },
-        "form": { "$ref": "#/$defs/stringMap" },
-        "multipart": { "$ref": "#/$defs/stringMap", "description": "Values starting with @ are files." },
-        "file": { "type": "string", "description": "Path of a file sent as the body." },
+        "json": {
+          "description": "Any YAML value, sent as JSON."
+        },
+        "raw": {
+          "type": "string"
+        },
+        "form": {
+          "$ref": "#/$defs/keyValues"
+        },
+        "multipart": {
+          "$ref": "#/$defs/keyValues",
+          "description": "Values starting with @ are files in the map form; in the list form use type: file."
+        },
+        "file": {
+          "type": "string",
+          "description": "Path of a file sent as the body."
+        },
         "graphql": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["query"],
+          "required": [
+            "query"
+          ],
           "properties": {
-            "query": { "type": "string" },
-            "variables": {},
-            "operation_name": { "type": "string" }
+            "query": {
+              "type": "string"
+            },
+            "variables": {
+              "description": "An object, or JSON text as Postman stores it."
+            },
+            "operation_name": {
+              "type": "string"
+            }
           }
         },
-        "content_type": { "type": "string" }
+        "content_type": {
+          "type": "string"
+        },
+        "language": {
+          "enum": [
+            "json",
+            "text",
+            "javascript",
+            "html",
+            "xml"
+          ],
+          "description": "Language of a raw body; sets the default Content-Type like Postman."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "Keep the body but do not send it."
+        },
+        "postman": {
+          "description": "Postman body fields lazypost keeps for a lossless export."
+        }
       }
     },
     "scripts": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "pre": { "type": "string", "description": "JavaScript run before the request is resolved, with the Postman pm API (pre-request script)." },
-        "post": { "type": "string", "description": "JavaScript run after the response arrives, with the Postman pm API (tests script)." }
+        "pre": {
+          "type": "string",
+          "description": "JavaScript run before the request is resolved, with the Postman pm API (pre-request script)."
+        },
+        "post": {
+          "type": "string",
+          "description": "JavaScript run after the response arrives, with the Postman pm API (tests script)."
+        }
       }
     },
     "options": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "timeout": { "type": "number", "description": "Seconds. Default 30." },
-        "follow_redirects": { "type": "boolean", "default": true },
-        "insecure": { "type": "boolean", "default": false, "description": "Accept invalid TLS certificates." }
+        "timeout": {
+          "type": "number",
+          "description": "Seconds. Default 30."
+        },
+        "follow_redirects": {
+          "type": "boolean",
+          "default": true
+        },
+        "insecure": {
+          "type": "boolean",
+          "default": false,
+          "description": "Accept invalid TLS certificates."
+        }
       }
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {},
+        "disabled": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Postman item type: file for multipart files, number/boolean/any for typed variables."
+        },
+        "content_type": {
+          "type": "string",
+          "description": "Content type of a multipart part."
+        },
+        "postman": {
+          "description": "Postman fields lazypost keeps for a lossless export."
+        }
+      }
+    },
+    "keyValues": {
+      "description": "A map of name: value, or a list of entries when you need duplicates, disabled items or descriptions.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stringMap"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      ]
     }
   }
 }

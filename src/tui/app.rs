@@ -14,7 +14,7 @@ use super::tree::{Row, TreeState};
 use super::worker::Worker;
 use crate::http::{Job, RunOutput};
 use crate::vars::{VarMap, Vars};
-use crate::workspace::{fingerprint, to_var_map, State, Workspace};
+use crate::workspace::{fingerprint, State, Workspace};
 
 const SCAN_INTERVAL: Duration = Duration::from_millis(1000);
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -140,35 +140,11 @@ impl App {
     }
 
     pub fn base_layers(&self) -> Vec<(String, VarMap)> {
-        let env = self
-            .env_name()
-            .and_then(|name| self.workspace.environment(name))
-            .map(|env| env.vars.clone())
-            .unwrap_or_default();
-        let env_label = format!("env:{}", self.env_name().unwrap_or("none"));
-        vec![
-            (
-                "collection".to_string(),
-                to_var_map(&self.workspace.config.vars),
-            ),
-            (env_label, env),
-        ]
+        self.workspace.base_layers(self.env_name())
     }
 
     pub fn job(&self, path: &Path) -> Job {
-        Job {
-            path: path.to_path_buf(),
-            name: self.workspace.request_name(path),
-            environment: self.env_name().map(str::to_string),
-            def: self
-                .workspace
-                .requests
-                .get(path)
-                .map(|loaded| loaded.def.clone())
-                .unwrap_or_else(|| Err("request not found".into())),
-            config: self.workspace.config.clone(),
-            layers: self.base_layers(),
-        }
+        Job::new(&self.workspace, path, self.env_name())
     }
 
     pub fn vars_for(&self, path: Option<&Path>) -> Vars {

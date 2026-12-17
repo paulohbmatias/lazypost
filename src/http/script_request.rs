@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{json, Value as Json};
 
 use super::client;
-use super::resolve::{Part, ResolvedBody, ResolvedRequest};
+use super::resolve::{Part, PartValue, ResolvedBody, ResolvedRequest};
 use crate::script::SendFn;
 use crate::workspace::Options;
 
@@ -23,7 +23,14 @@ impl Payload {
     fn into_request(self, options: Options) -> ResolvedRequest {
         let body = match (self.form, self.body) {
             (Some(fields), _) => ResolvedBody::Multipart(
-                fields.into_iter().map(|(name, value)| (name, Part::Text(value))).collect(),
+                fields
+                    .into_iter()
+                    .map(|(name, value)| Part {
+                        name,
+                        value: PartValue::Text(value),
+                        content_type: None,
+                    })
+                    .collect(),
             ),
             (None, Some(text)) => ResolvedBody::Bytes(text.into_bytes()),
             (None, None) => ResolvedBody::Empty,
@@ -34,6 +41,7 @@ impl Payload {
             headers: self.headers,
             body,
             options,
+            digest: None,
         }
     }
 }

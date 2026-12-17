@@ -6,14 +6,24 @@ use serde_json::{json, Value as Json};
 use url::Url;
 
 use super::headers::{self, AUTHORIZATION, CONTENT_TYPE};
-use super::template::{BodyTemplate, RequestTemplate};
-use crate::vars::Vars;
-use crate::workspace::{ApiKeyLocation, Auth, Options};
+use super::template::{pairs_to_json, BodyTemplate, RequestTemplate};
+use crate::auth;
+use crate::vars::{VarMap, Vars};
+use crate::workspace::{
+    scalar_to_string, ApiKeyLocation, Auth, AuthParams, Options, PARAM_AUTH_TYPES,
+};
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Part {
+pub enum PartValue {
     Text(String),
     File(PathBuf),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub value: PartValue,
+    pub content_type: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,7 +31,12 @@ pub enum ResolvedBody {
     Empty,
     Bytes(Vec<u8>),
     File(PathBuf),
-    Multipart(Vec<(String, Part)>),
+    Multipart(Vec<Part>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Digest {
+    pub params: auth::Params,
 }
 
 #[derive(Debug, Clone)]
@@ -31,6 +46,7 @@ pub struct ResolvedRequest {
     pub headers: Vec<(String, String)>,
     pub body: ResolvedBody,
     pub options: Options,
+    pub digest: Option<Digest>,
 }
 
 pub struct Resolver<'a> {
@@ -56,33 +72,35 @@ impl<'a> Resolver<'a> {
 
     pub fn resolve(&mut self, template: &RequestTemplate) -> Result<ResolvedRequest, String> {
         let method = self.text(&template.method).trim().to_uppercase();
-        let mut url = self.url(&template.url)?;
+        let mut url = self.url(&template.url, &template.path_vars)?;
         if !template.query.is_empty() {
             let pairs: Vec<(String, String)> = template
                 .query
                 .iter()
                 .map(|(k, v)| (self.text(k), self.text(v)))
                 .collect();
-            url.query_pairs_mut().extend_pairs(pairs);
+            append_query(&mut url, &pairs);
         }
         let mut headers: Vec<(String, String)> = template
             .headers
             .iter()
             .map(|(k, v)| (self.text(k), self.text(v)))
             .collect();
-        if let Some(auth) = &template.auth {
-            self.apply_auth(auth, &mut headers, &mut url);
-        }
         if let Some(content_type) = template.body.default_content_type() {
             headers::ensure(&mut headers, CONTENT_TYPE, content_type);
         }
         let body = self.body(&template.body);
+        let mut digest = None;
+        if let Some(auth) = &template.auth {
+            digest = self.apply_auth(auth, &method, &mut headers, &mut url, &body)?;
+        }
         Ok(ResolvedRequest {
             method,
             url: url.to_string(),
             headers,
             body,
             options: template.options.clone(),
+            digest,
         })
     }
 
@@ -90,8 +108,9 @@ impl<'a> Resolver<'a> {
         self.vars.interpolate(text, &mut self.missing)
     }
 
-    fn url(&mut self, template: &str) -> Result<Url, String> {
-        let text = self.text(template).trim().to_string();
+    fn url(&mut self, template: &str, path_vars: &VarMap) -> Result<Url, String> {
+        let with_path = substitute_path_vars(template, path_vars);
+        let text = self.text(&with_path).trim().to_string();
         let text = if text.contains("://") {
             text
         } else {
@@ -100,32 +119,60 @@ impl<'a> Resolver<'a> {
         Url::parse(&text).map_err(|e| format!("invalid URL '{text}': {e}"))
     }
 
-    fn apply_auth(&mut self, auth: &Auth, headers: &mut Vec<(String, String)>, url: &mut Url) {
-        if headers::contains(headers, AUTHORIZATION) {
-            return;
-        }
+    fn params(&mut self, params: &AuthParams) -> auth::Params {
+        params
+            .iter()
+            .map(|(key, value)| (key.clone(), self.text(&scalar_to_string(value))))
+            .collect()
+    }
+
+    fn apply_auth(
+        &mut self,
+        auth: &Auth,
+        method: &str,
+        headers: &mut Vec<(String, String)>,
+        url: &mut Url,
+        body: &ResolvedBody,
+    ) -> Result<Option<Digest>, String> {
         if let Some(token) = &auth.bearer {
             let token = self.text(token);
-            headers.push((AUTHORIZATION.into(), format!("Bearer {token}")));
+            headers::ensure(headers, AUTHORIZATION, &format!("Bearer {token}"));
         } else if let Some(basic) = &auth.basic {
             let credentials = format!(
                 "{}:{}",
                 self.text(&basic.username),
                 self.text(&basic.password)
             );
-            headers.push((
-                AUTHORIZATION.into(),
-                format!("Basic {}", STANDARD.encode(credentials)),
-            ));
+            let value = format!("Basic {}", STANDARD.encode(credentials));
+            headers::ensure(headers, AUTHORIZATION, &value);
         } else if let Some(key) = &auth.apikey {
             let (name, value) = (self.text(&key.name), self.text(&key.value));
             match key.location {
-                ApiKeyLocation::Header => headers.push((name, value)),
-                ApiKeyLocation::Query => {
-                    url.query_pairs_mut().append_pair(&name, &value);
-                }
+                ApiKeyLocation::Header => headers::ensure(headers, &name, &value),
+                ApiKeyLocation::Query => append_query(url, &[(name, value)]),
             }
+        } else if let Some(kind) = auth.kind().filter(|kind| PARAM_AUTH_TYPES.contains(kind)) {
+            let params = auth
+                .params(kind)
+                .map(|p| self.params(p))
+                .unwrap_or_default();
+            if kind == "digest" && !params.contains_key("nonce") {
+                return Ok(Some(Digest { params }));
+            }
+            let bytes = match body {
+                ResolvedBody::Bytes(bytes) => Some(bytes.as_slice()),
+                ResolvedBody::Empty => Some(&[][..]),
+                _ => None,
+            };
+            let mut request = auth::Signable {
+                method,
+                url,
+                headers,
+                body: bytes,
+            };
+            auth::sign(kind, &params, &mut request)?;
         }
+        Ok(None)
     }
 
     fn body(&mut self, body: &BodyTemplate) -> ResolvedBody {
@@ -135,9 +182,9 @@ impl<'a> Resolver<'a> {
                 let value = self.json(value);
                 ResolvedBody::Bytes(serde_json::to_vec(&value).unwrap_or_default())
             }
-            BodyTemplate::Raw(text) => ResolvedBody::Bytes(self.text(text).into_bytes()),
-            BodyTemplate::Form(map) => {
-                let pairs: Vec<(String, String)> = map
+            BodyTemplate::Raw { text, .. } => ResolvedBody::Bytes(self.text(text).into_bytes()),
+            BodyTemplate::Form(pairs) => {
+                let pairs: Vec<(String, String)> = pairs
                     .iter()
                     .map(|(k, v)| (self.text(k), self.text(v)))
                     .collect();
@@ -146,15 +193,20 @@ impl<'a> Resolver<'a> {
                     .finish();
                 ResolvedBody::Bytes(encoded.into_bytes())
             }
-            BodyTemplate::Multipart(map) => ResolvedBody::Multipart(
-                map.iter()
-                    .map(|(k, v)| {
-                        let value = self.text(v);
-                        let part = match value.strip_prefix('@') {
-                            Some(path) => Part::File(self.base_dir.join(path)),
-                            None => Part::Text(value),
-                        };
-                        (self.text(k), part)
+            BodyTemplate::Multipart(parts) => ResolvedBody::Multipart(
+                parts
+                    .iter()
+                    .map(|part| {
+                        let value = self.text(&part.value);
+                        Part {
+                            name: self.text(&part.name),
+                            value: if part.file {
+                                PartValue::File(self.base_dir.join(value))
+                            } else {
+                                PartValue::Text(value)
+                            },
+                            content_type: part.content_type.as_ref().map(|ct| self.text(ct)),
+                        }
                     })
                     .collect(),
             ),
@@ -193,9 +245,9 @@ impl ResolvedRequest {
             ResolvedBody::File(path) => format!("<file {}>", path.display()),
             ResolvedBody::Multipart(parts) => parts
                 .iter()
-                .map(|(name, part)| match part {
-                    Part::Text(value) => format!("{name}: {value}"),
-                    Part::File(path) => format!("{name}: <file {}>", path.display()),
+                .map(|part| match &part.value {
+                    PartValue::Text(value) => format!("{}: {value}", part.name),
+                    PartValue::File(path) => format!("{}: <file {}>", part.name, path.display()),
                 })
                 .collect::<Vec<_>>()
                 .join("\n"),
@@ -207,9 +259,104 @@ impl ResolvedRequest {
             "name": name,
             "method": self.method,
             "url": self.url,
-            "query": {},
-            "headers": headers::to_object(&self.headers),
+            "query": [],
+            "headers": pairs_to_json(&self.headers),
             "body": self.body_text(),
         })
+    }
+}
+
+pub fn encode_query_part(text: &str, extra: &[char]) -> String {
+    let mut encoded = String::with_capacity(text.len());
+    for ch in text.chars() {
+        let reserved = matches!(ch, ' ' | '"' | '#' | '\'' | '<' | '>') || extra.contains(&ch);
+        if ch.is_ascii_control() || !ch.is_ascii() || reserved {
+            let mut buffer = [0u8; 4];
+            for byte in ch.encode_utf8(&mut buffer).bytes() {
+                encoded.push_str(&format!("%{byte:02X}"));
+            }
+        } else {
+            encoded.push(ch);
+        }
+    }
+    encoded
+}
+
+pub fn encode_query(pairs: &[(String, String)]) -> String {
+    pairs
+        .iter()
+        .map(|(key, value)| {
+            format!(
+                "{}={}",
+                encode_query_part(key, &['&', '=']),
+                encode_query_part(value, &['&'])
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+fn append_query(url: &mut Url, pairs: &[(String, String)]) {
+    let encoded = encode_query(pairs);
+    let query = match url.query() {
+        Some(existing) if !existing.is_empty() => format!("{existing}&{encoded}"),
+        _ => encoded,
+    };
+    url.set_query(Some(&query));
+}
+
+pub fn substitute_path_vars(url: &str, vars: &VarMap) -> String {
+    if vars.is_empty() {
+        return url.to_string();
+    }
+    let (base, rest) = match url.find(['?', '#']) {
+        Some(index) => url.split_at(index),
+        None => (url, ""),
+    };
+    let segments: Vec<String> = base
+        .split('/')
+        .map(|segment| {
+            segment
+                .strip_prefix(':')
+                .and_then(|name| vars.get(name))
+                .cloned()
+                .unwrap_or_else(|| segment.to_string())
+        })
+        .collect();
+    format!("{}{rest}", segments.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_variables_replace_whole_segments() {
+        let vars: VarMap = [("id".to_string(), "42".to_string())].into_iter().collect();
+        assert_eq!(
+            substitute_path_vars("{{base}}/users/:id/posts?x=:id", &vars),
+            "{{base}}/users/42/posts?x=:id"
+        );
+        assert_eq!(
+            substitute_path_vars("http://h:8080/:idx", &vars),
+            "http://h:8080/:idx"
+        );
+    }
+
+    #[test]
+    fn query_keeps_duplicates_and_spaces() {
+        let mut url = Url::parse("https://a.test/x?keep=1").unwrap();
+        append_query(
+            &mut url,
+            &[
+                ("id".into(), "1".into()),
+                ("id".into(), "a b&c".into()),
+                ("pct".into(), "%2F+=".into()),
+            ],
+        );
+        assert_eq!(
+            url.as_str(),
+            "https://a.test/x?keep=1&id=1&id=a%20b%26c&pct=%2F+="
+        );
     }
 }

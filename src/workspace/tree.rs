@@ -4,9 +4,10 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use super::config::CONFIG_FILE;
+use super::config::{FolderConfig, CONFIG_FILE, FOLDER_FILE, GLOBALS_FILE};
 use super::env::{is_yaml, ENVS_DIR};
 use super::request::{file_stem, RequestDef};
+use super::yaml::parse_document;
 
 const IGNORED_ROOT_DIRS: &[&str] = &[ENVS_DIR, "target", "node_modules"];
 
@@ -24,48 +25,58 @@ pub struct LoadedRequest {
     pub def: Result<RequestDef, String>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct LoadedFolder {
+    pub config: FolderConfig,
+    pub error: Option<String>,
+}
+
 #[derive(Default)]
 pub struct Scan {
     pub nodes: Vec<Node>,
     pub requests: BTreeMap<PathBuf, LoadedRequest>,
+    pub folders: BTreeMap<PathBuf, LoadedFolder>,
     pub order: Vec<PathBuf>,
 }
 
 pub fn scan(root: &Path) -> Scan {
     let mut scan = Scan::default();
-    scan.nodes = scan_dir(root, true, &mut scan.requests, &mut scan.order);
+    scan.nodes = scan_dir(root, true, &mut scan);
     scan
 }
 
-fn scan_dir(
-    dir: &Path,
-    is_root: bool,
-    requests: &mut BTreeMap<PathBuf, LoadedRequest>,
-    order: &mut Vec<PathBuf>,
-) -> Vec<Node> {
+fn scan_dir(dir: &Path, is_root: bool, scan: &mut Scan) -> Vec<Node> {
     let mut nodes = Vec::new();
     for (is_dir, name, path) in sorted_entries(dir) {
         if is_dir {
             if is_root && IGNORED_ROOT_DIRS.contains(&name.as_str()) {
                 continue;
             }
-            let children = scan_dir(&path, false, requests, order);
-            if !children.is_empty() {
+            let folder = load_folder(&path);
+            let children = scan_dir(&path, false, scan);
+            if !children.is_empty() || folder.is_some() {
+                let display = folder
+                    .as_ref()
+                    .and_then(|f| f.config.name.clone())
+                    .unwrap_or(name);
+                if let Some(folder) = folder {
+                    scan.folders.insert(path.clone(), folder);
+                }
                 nodes.push(Node {
-                    name,
+                    name: display,
                     path,
                     is_dir: true,
                     children,
                 });
             }
-        } else if is_yaml(&path) && !(is_root && name.eq_ignore_ascii_case(CONFIG_FILE)) {
+        } else if is_yaml(&path) && !is_reserved(&name, is_root) {
             let request = load_request(&path);
             let name = match &request.def {
                 Ok(def) => def.display_name(&path),
                 Err(_) => file_stem(&path),
             };
-            order.push(path.clone());
-            requests.insert(path.clone(), request);
+            scan.order.push(path.clone());
+            scan.requests.insert(path.clone(), request);
             nodes.push(Node {
                 name,
                 path,
@@ -75,6 +86,26 @@ fn scan_dir(
         }
     }
     nodes
+}
+
+fn is_reserved(name: &str, is_root: bool) -> bool {
+    name.eq_ignore_ascii_case(FOLDER_FILE)
+        || (is_root
+            && (name.eq_ignore_ascii_case(CONFIG_FILE) || name.eq_ignore_ascii_case(GLOBALS_FILE)))
+}
+
+fn load_folder(dir: &Path) -> Option<LoadedFolder> {
+    let text = fs::read_to_string(dir.join(FOLDER_FILE)).ok()?;
+    Some(match parse_document::<FolderConfig>(&text) {
+        Ok(config) => LoadedFolder {
+            config,
+            error: None,
+        },
+        Err(e) => LoadedFolder {
+            config: FolderConfig::default(),
+            error: Some(format!("{}: {e}", dir.join(FOLDER_FILE).display())),
+        },
+    })
 }
 
 fn load_request(path: &Path) -> LoadedRequest {
@@ -105,10 +136,20 @@ fn sorted_entries(dir: &Path) -> Vec<(bool, String, PathBuf)> {
         })
         .collect();
     entries.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+        sort_key(&a.1)
+            .cmp(&sort_key(&b.1))
+            .then_with(|| b.0.cmp(&a.0))
     });
     entries
+}
+
+fn sort_key(name: &str) -> (String, String) {
+    let stem = name
+        .rsplit_once('.')
+        .filter(|(_, ext)| ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml"))
+        .map(|(stem, _)| stem)
+        .unwrap_or(name);
+    (stem.to_lowercase(), name.to_lowercase())
 }
 
 pub fn fingerprint(root: &Path) -> u64 {

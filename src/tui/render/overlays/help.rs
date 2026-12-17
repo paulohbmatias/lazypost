@@ -10,16 +10,40 @@ use crate::tui::render::layout::centered;
 use crate::tui::theme::{bold, fg, CYAN, MAGENTA, MUTED, TEXT};
 
 const SCRIPT_API: &[(&str, &str)] = &[
-    ("pm.test(name, fn)", "record a test, fn may take done or be async"),
+    (
+        "pm.test(name, fn)",
+        "record a test, fn may take done or be async",
+    ),
     ("pm.expect(value).to...", "chai BDD assertions"),
-    ("pm.response", "code status headers json() text() responseTime"),
-    ("pm.response.to.have.status(200)", "response assertions: header jsonBody jsonSchema"),
-    ("pm.request", "method url headers body, editable in pre scripts"),
-    ("pm.environment / pm.collectionVariables", "get set unset has, saved to state"),
-    ("pm.variables / pm.globals", "local for this run / saved to state"),
+    (
+        "pm.response",
+        "code status headers json() text() responseTime",
+    ),
+    (
+        "pm.response.to.have.status(200)",
+        "response assertions: header jsonBody jsonSchema",
+    ),
+    (
+        "pm.request",
+        "method url headers body, editable in pre scripts",
+    ),
+    (
+        "pm.environment / pm.collectionVariables",
+        "get set unset has, saved to state",
+    ),
+    (
+        "pm.variables / pm.globals",
+        "local for this run / saved to state",
+    ),
     ("pm.sendRequest(req, cb) / await", "send another request"),
-    ("pm.execution.setNextRequest(name)", "jump in the runner, null stops"),
-    ("pm.execution.skipRequest()", "skip sending from a pre script"),
+    (
+        "pm.execution.setNextRequest(name)",
+        "jump in the runner, null stops",
+    ),
+    (
+        "pm.execution.skipRequest()",
+        "skip sending from a pre script",
+    ),
     ("console.log / warn / error", "write to the console tab"),
     ("require(name)", "lodash crypto-js moment uuid chai ajv tv4"),
     ("_ CryptoJS atob btoa tests[]", "Postman sandbox globals"),

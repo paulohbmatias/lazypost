@@ -1,5 +1,6 @@
 mod config;
 mod env;
+mod fields;
 mod request;
 mod scaffold;
 mod state;
@@ -10,20 +11,28 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub use config::{WorkspaceConfig, CONFIG_FILE};
-pub use env::{Environment, ENVS_DIR};
-pub use request::{file_stem, ApiKeyLocation, Auth, Body, Options, RequestDef};
+use crate::vars::VarMap;
+
+pub use config::{FolderConfig, WorkspaceConfig, CONFIG_FILE, FOLDER_FILE, GLOBALS_FILE};
+pub use env::{Environment, ENVS_DIR, LOCAL_SUFFIX};
+pub use fields::{Entry, KeyValues};
+pub use request::{
+    file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, GraphQl, Options,
+    RequestDef, Scripts, PARAM_AUTH_TYPES,
+};
 pub use scaffold::{request_template, scaffold};
 pub use state::State;
-pub use tree::{fingerprint, LoadedRequest, Node};
-pub use yaml::to_var_map;
+pub use tree::{fingerprint, LoadedFolder, LoadedRequest, Node};
+pub use yaml::{scalar_to_string, to_var_map};
 
 pub struct Workspace {
     pub root: PathBuf,
     pub config: WorkspaceConfig,
     pub config_error: Option<String>,
+    pub globals: KeyValues,
     pub nodes: Vec<Node>,
     pub requests: BTreeMap<PathBuf, LoadedRequest>,
+    pub folders: BTreeMap<PathBuf, LoadedFolder>,
     pub order: Vec<PathBuf>,
     pub environments: Vec<Environment>,
 }
@@ -31,15 +40,25 @@ pub struct Workspace {
 impl Workspace {
     pub fn load(root: &Path) -> Workspace {
         let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
-        let (config, config_error) = load_config(&root);
+        let (config, mut config_error) = load_config(&root);
+        let globals = match fs::read_to_string(root.join(GLOBALS_FILE)) {
+            Ok(text) => yaml::parse_document::<KeyValues>(&text).unwrap_or_else(|e| {
+                config_error.get_or_insert(format!("{GLOBALS_FILE}: {e}"));
+                KeyValues::default()
+            }),
+            Err(_) => KeyValues::default(),
+        };
         let scan = tree::scan(&root);
         Workspace {
+            config_error: config_error
+                .or_else(|| scan.folders.values().find_map(|f| f.error.clone())),
             environments: env::load_environments(&root.join(ENVS_DIR)),
             root,
             config,
-            config_error,
+            globals,
             nodes: scan.nodes,
             requests: scan.requests,
+            folders: scan.folders,
             order: scan.order,
         }
     }
@@ -88,6 +107,40 @@ impl Workspace {
             .filter(|p| p.starts_with(dir))
             .cloned()
             .collect()
+    }
+
+    pub fn folder_chain(&self, path: &Path) -> Vec<&FolderConfig> {
+        let mut chain: Vec<&FolderConfig> = path
+            .ancestors()
+            .skip(1)
+            .take_while(|dir| dir.starts_with(&self.root) && *dir != self.root)
+            .filter_map(|dir| self.folders.get(dir).map(|f| &f.config))
+            .collect();
+        chain.reverse();
+        chain
+    }
+
+    pub fn folder_name(&self, dir: &Path) -> String {
+        self.folders
+            .get(dir)
+            .and_then(|f| f.config.name.clone())
+            .unwrap_or_else(|| {
+                dir.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+    }
+
+    pub fn base_layers(&self, env: Option<&str>) -> Vec<(String, VarMap)> {
+        let env_vars = env
+            .and_then(|name| self.environment(name))
+            .map(|e| e.vars.clone())
+            .unwrap_or_default();
+        vec![
+            ("globals".to_string(), to_var_map(&self.globals)),
+            ("collection".to_string(), to_var_map(&self.config.vars)),
+            (format!("env:{}", env.unwrap_or("none")), env_vars),
+        ]
     }
 
     pub fn initial_env(&self, state: &State) -> Option<String> {

@@ -179,7 +179,10 @@ impl App {
 fn welcome_lines(empty: bool) -> Vec<Line<'static>> {
     let mut lines = vec![
         Line::styled("lazypost", bold(BLUE)),
-        Line::styled("requests are YAML files, scripts are Postman JavaScript", fg(SUBTLE)),
+        Line::styled(
+            "requests are YAML files, scripts are Postman JavaScript",
+            fg(SUBTLE),
+        ),
         Line::default(),
     ];
     if empty {

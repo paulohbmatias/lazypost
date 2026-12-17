@@ -1,6 +1,7 @@
+mod auth;
 mod cli;
-mod export;
 mod http;
+mod interop;
 mod script;
 mod tui;
 mod vars;

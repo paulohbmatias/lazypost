@@ -4,7 +4,10 @@
 lazypost [DIR]                open the interface
 lazypost run [DIR] [OPTIONS]  run requests headlessly
 lazypost init [DIR]           create an example workspace
-lazypost curl FILE [-e ENV]   print a request as a curl command
+lazypost import FILE...        import Postman collections, environments, globals or curl
+lazypost export postman [DIR]  write a Postman collection (and environments)
+lazypost export curl FILE      print a request as a curl command
+lazypost curl FILE [-e ENV]    same as export curl
 ```
 
 Without `DIR`, lazypost uses the nearest folder (current or parent) with a
@@ -38,6 +41,27 @@ lazypost Shop API env: prod
 Exit codes: `0` when every request succeeded and every test passed, `1` when something
 failed, `2` for usage or workspace errors. Colors are disabled when the output is not a
 terminal or when `NO_COLOR` is set.
+
+## import
+
+```
+lazypost import [FILE|-]... [--curl COMMAND] [--into DIR]
+```
+
+Detects the format of each file: a Postman collection (v2.0 or v2.1), environment or
+globals export, or one or more curl commands. `-` reads standard input. Without `--into`
+the current workspace is used. See [import-export.md](import-export.md).
+
+## export
+
+| Command | |
+|---|---|
+| `export postman [DIR]` | write `<name>.postman_collection.json` in the workspace |
+| `-o, --output FILE` | where to write the collection; environments go next to it |
+| `-e, --env NAME` | also export this environment, repeatable |
+| `--all-envs` | export every environment |
+| `--globals` | export `globals.yaml` as `globals.postman_globals.json` |
+| `export curl FILE [-e ENV]` | print the request as a curl command |
 
 ## In CI
 

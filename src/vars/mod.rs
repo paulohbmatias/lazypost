@@ -1,4 +1,5 @@
 mod dynamic;
+mod faker;
 mod template;
 
 use indexmap::IndexMap;
@@ -43,7 +44,8 @@ impl Vars {
     }
 
     pub fn set(&mut self, name: &str, value: String) {
-        self.layer_mut(RUNTIME_LAYER).insert(name.to_string(), value);
+        self.layer_mut(RUNTIME_LAYER)
+            .insert(name.to_string(), value);
     }
 
     pub fn set_local(&mut self, name: &str, value: String) {
@@ -64,7 +66,10 @@ impl Vars {
     }
 
     pub fn resolved(&self) -> VarMap {
-        self.entries().into_iter().map(|var| (var.name, var.value)).collect()
+        self.entries()
+            .into_iter()
+            .map(|var| (var.name, var.value))
+            .collect()
     }
 
     pub fn entries(&self) -> Vec<ResolvedVar> {

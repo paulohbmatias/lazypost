@@ -230,6 +230,16 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('v')], ShowVariables, "variables"),
         bind(&[Key::char('n')], NewRequest, "new request"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
+        bind(
+            &[Key::char('i')],
+            ImportClipboard,
+            "import curl or Postman from clipboard",
+        ),
+        bind(
+            &[Key::char('x')],
+            ExportPostman,
+            "export collection to Postman",
+        ),
         bind(&[Key::char('w')], ToggleWrap, "toggle wrap"),
         bind(&[Key::char('l')], Reload, "reload workspace"),
         bind(&[Key::char('?')], Help, "help"),
@@ -259,6 +269,7 @@ pub const YANK: Keymap = Keymap {
     bindings: &[
         bind(&[Key::char('y')], CopyContent, "copy pane content"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
+        bind(&[Key::char('P')], CopyPostman, "copy as Postman collection"),
         bind(&[Key::char('u')], CopyUrl, "copy resolved URL"),
         bind(&[Key::char('p')], CopyPath, "copy file path"),
     ],

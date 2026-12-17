@@ -1,16 +1,18 @@
 mod args;
 mod run;
 mod style;
+mod transfer;
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Result};
 
+use args::ExportFormat;
 pub use args::{Args, Command};
 
-use crate::export::to_curl;
 use crate::http::Job;
-use crate::workspace::{scaffold, to_var_map, State, Workspace};
+use crate::interop::curl::to_curl;
+use crate::workspace::{scaffold, State, Workspace};
 
 pub fn resolve_root(dir: Option<PathBuf>) -> PathBuf {
     match dir {
@@ -30,6 +32,15 @@ pub fn execute(command: Command) -> Result<i32> {
         }
         Command::Init { dir } => init(&dir.unwrap_or_else(|| PathBuf::from("."))),
         Command::Curl { file, env } => curl(&file, env),
+        Command::Import(args) => transfer::import(args),
+        Command::Export(ExportFormat::Curl { file, env }) => curl(&file, env),
+        Command::Export(ExportFormat::Postman {
+            dir,
+            output,
+            envs,
+            all_envs,
+            globals,
+        }) => transfer::export_postman(&resolve_root(dir), output, &envs, all_envs, globals),
     }
 }
 
@@ -45,7 +56,7 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     let file = std::path::absolute(file)?;
     let start = file.parent().ok_or_else(|| anyhow!("invalid path"))?;
     let workspace = Workspace::load(&Workspace::find_root(start));
-    let loaded = workspace.requests.get(&file).ok_or_else(|| {
+    workspace.requests.get(&file).ok_or_else(|| {
         anyhow!(
             "{} is not a request of {}",
             file.display(),
@@ -54,21 +65,7 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     })?;
     let state = State::load(&workspace.root);
     let env_name = env.or_else(|| workspace.initial_env(&state));
-    let env_vars = env_name
-        .as_ref()
-        .and_then(|name| workspace.environment(name).map(|e| e.vars.clone()))
-        .unwrap_or_default();
-    let job = Job {
-        path: file.clone(),
-        name: workspace.request_name(&file),
-        environment: env_name.clone(),
-        def: loaded.def.clone(),
-        config: workspace.config.clone(),
-        layers: vec![
-            ("collection".into(), to_var_map(&workspace.config.vars)),
-            ("env".into(), env_vars),
-        ],
-    };
+    let job = Job::new(&workspace, &file, env_name.as_deref());
     let (resolved, missing) = job.preview(&state.vars);
     if !missing.is_empty() {
         eprintln!("missing vars: {}", missing.join(", "));

@@ -22,7 +22,12 @@ src/
 │   ├── script_request.rs  pm.sendRequest
 │   ├── flow.rs        setNextRequest in runners
 │   └── pipeline.rs    Job: pre scripts → resolve → send → post scripts → RunOutput
-├── export/            curl export
+├── auth/              request signing: OAuth 1 and 2, AWS SigV4, Digest, JWT, Hawk, EdgeGrid, ASAP
+├── interop/           import and export
+│   ├── curl/          tokenizer, curl → request, request → curl
+│   ├── postman/       collection v2.0/v2.1 and environment conversion, URL and field mapping
+│   ├── writer.rs      writes imported trees, requests and environments as YAML files
+│   └── actions.rs     format detection and the import/export entry points used by the CLI and TUI
 └── tui/
     ├── app.rs         application state
     ├── mode.rs        modes, overlays, notices, pending keys
@@ -60,6 +65,8 @@ fold folders in the explorer but scroll in the panes.
 
 ## Tests
 
-`cargo test` covers variable resolution, scripting, curl export, fuzzy matching, search,
-line editing and the interface. Interface tests render into ratatui's `TestBackend`, press
+`cargo test` covers variable resolution, scripting, auth signing against published test
+vectors (AWS, OAuth 1, Hawk, EdgeGrid, Digest RFCs, jwt.io), curl import and export, the
+Postman round trip validated with the official v2.1 schema, fuzzy matching, search, line
+editing and the interface. Interface tests render into ratatui's `TestBackend`, press
 real keys and assert on the screen; the live ones start a small HTTP server on localhost.

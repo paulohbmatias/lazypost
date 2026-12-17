@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/paulohbmatias/lazypost/schema/folder.schema.json",
+  "title": "lazypost folder (folder.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name shown in the explorer and exported to Postman."
+    },
+    "description": {
+      "type": "string"
+    },
+    "vars": {
+      "$ref": "request.schema.json#/$defs/keyValues"
+    },
+    "auth": {
+      "$ref": "request.schema.json#/$defs/auth",
+      "description": "Auth inherited by the requests in this folder."
+    },
+    "scripts": {
+      "$ref": "request.schema.json#/$defs/scripts",
+      "description": "Run between the collection scripts and the request scripts."
+    },
+    "postman": {
+      "description": "Postman folder fields kept for a lossless export."
+    }
+  }
+}

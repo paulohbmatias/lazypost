@@ -27,6 +27,65 @@ pub enum Command {
         #[arg(help = "Target folder (default: current folder)")]
         dir: Option<PathBuf>,
     },
+    #[command(
+        about = "Import Postman collections, environments, globals or curl commands (format is detected)"
+    )]
+    Import(ImportArgs),
+    #[command(
+        subcommand,
+        about = "Export the workspace to Postman or a request to curl"
+    )]
+    Export(ExportFormat),
+    #[command(about = "Print a request as a curl command (same as `export curl`)")]
+    Curl {
+        #[arg(help = "Request file")]
+        file: PathBuf,
+        #[arg(short, long, help = "Environment name")]
+        env: Option<String>,
+    },
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ImportArgs {
+    #[arg(help = "Files to import, or - to read standard input")]
+    pub sources: Vec<String>,
+    #[arg(long, value_name = "COMMAND", help = "Import this curl command")]
+    pub curl: Option<String>,
+    #[arg(
+        long,
+        value_name = "DIR",
+        help = "Workspace or folder to import into (default: the current workspace); a collection becomes the workspace when DIR has no lazypost.yaml"
+    )]
+    pub into: Option<PathBuf>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ExportFormat {
+    #[command(
+        about = "Write a Postman Collection v2.1 file, plus environment and globals files if asked"
+    )]
+    Postman {
+        #[arg(help = "Workspace folder")]
+        dir: Option<PathBuf>,
+        #[arg(
+            short,
+            long,
+            value_name = "FILE",
+            help = "Collection file (default: <name>.postman_collection.json in the workspace)"
+        )]
+        output: Option<PathBuf>,
+        #[arg(
+            short,
+            long = "env",
+            value_name = "NAME",
+            help = "Also export this environment (repeatable)"
+        )]
+        envs: Vec<String>,
+        #[arg(long, help = "Also export every environment")]
+        all_envs: bool,
+        #[arg(long, help = "Also export globals.yaml as a Postman globals file")]
+        globals: bool,
+    },
     #[command(about = "Print a request as a curl command")]
     Curl {
         #[arg(help = "Request file")]

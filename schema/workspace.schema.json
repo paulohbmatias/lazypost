@@ -5,12 +5,33 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "name": { "type": "string" },
-    "default_env": { "type": "string" },
-    "vars": { "$ref": "request.schema.json#/$defs/stringMap" },
-    "headers": { "$ref": "request.schema.json#/$defs/stringMap" },
-    "auth": { "$ref": "request.schema.json#/$defs/auth" },
-    "scripts": { "$ref": "request.schema.json#/$defs/scripts" },
-    "options": { "$ref": "request.schema.json#/$defs/options" }
-  }
+    "name": {
+      "type": "string"
+    },
+    "default_env": {
+      "type": "string"
+    },
+    "vars": {
+      "$ref": "request.schema.json#/$defs/keyValues"
+    },
+    "headers": {
+      "$ref": "request.schema.json#/$defs/keyValues"
+    },
+    "auth": {
+      "$ref": "request.schema.json#/$defs/auth"
+    },
+    "scripts": {
+      "$ref": "request.schema.json#/$defs/scripts"
+    },
+    "options": {
+      "$ref": "request.schema.json#/$defs/options"
+    },
+    "description": {
+      "type": "string"
+    },
+    "postman": {
+      "description": "Postman collection fields kept for a lossless export."
+    }
+  },
+  "$defs": {}
 }

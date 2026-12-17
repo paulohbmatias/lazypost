@@ -11,7 +11,13 @@ arboard = { version = "3", default-features = false }
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
+hex = "0.4"
+hmac = "0.12"
 indexmap = { version = "2", features = ["serde"] }
+md-5 = "0.10"
+p256 = { version = "0.13", features = ["ecdsa", "pem"] }
+p384 = { version = "0.13", features = ["ecdsa", "pem"] }
+p521 = { version = "0.13", features = ["ecdsa", "pem"] }
 rand = "0.8"
 ratatui = "0.29"
 reqwest = { version = "0.12", default-features = false, features = [
@@ -25,9 +31,12 @@ reqwest = { version = "0.12", default-features = false, features = [
     "deflate",
 ] }
 rquickjs = "0.9"
+rsa = { version = "0.9", features = ["sha1", "sha2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 serde_yaml = "0.9"
+sha1 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.10", features = ["oid"] }
 unicode-width = "0.2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
@@ -36,3 +45,6 @@ uuid = { version = "1", features = ["v4"] }
 lto = true
 strip = true
 codegen-units = 1
+
+[dev-dependencies]
+jsonschema = { version = "0.28", default-features = false }

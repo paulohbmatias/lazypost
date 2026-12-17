@@ -13,38 +13,44 @@ class PropertyList {
     this._caseInsensitive = caseInsensitive;
   }
 
-  _key(name) {
+  _matches(entry, name) {
     const wanted = String(name);
-    if (!this._caseInsensitive) return hasOwn(this._store, wanted) ? wanted : undefined;
-    const lower = wanted.toLowerCase();
-    return Object.keys(this._store).find((key) => key.toLowerCase() === lower);
+    return this._caseInsensitive ? entry.key.toLowerCase() === wanted.toLowerCase() : entry.key === wanted;
+  }
+
+  _find(name) {
+    for (let index = this._store.length - 1; index >= 0; index -= 1) {
+      if (this._matches(this._store[index], name)) return this._store[index];
+    }
+    return undefined;
   }
 
   get(name) {
-    const key = this._key(name);
-    return key === undefined ? undefined : this._store[key];
+    const entry = this._find(name);
+    return entry === undefined ? undefined : entry.value;
   }
 
   one(name) {
-    const key = this._key(name);
-    return key === undefined ? undefined : { key, value: this._store[key] };
+    const entry = this._find(name);
+    return entry === undefined ? undefined : { key: entry.key, value: entry.value };
   }
 
   has(name, value) {
-    const key = this._key(name);
-    return key !== undefined && (value === undefined || this._store[key] === value);
+    return this._store.some((entry) => this._matches(entry, name) && (value === undefined || entry.value === value));
   }
 
   all() {
-    return Object.keys(this._store).map((key) => ({ key, value: this._store[key] }));
+    return this._store.map((entry) => ({ key: entry.key, value: entry.value }));
   }
 
   toObject() {
-    return Object.assign({}, this._store);
+    const object = {};
+    for (const entry of this._store) object[entry.key] = entry.value;
+    return object;
   }
 
   count() {
-    return Object.keys(this._store).length;
+    return this._store.length;
   }
 
   each(callback) {
@@ -73,28 +79,28 @@ class PropertyList {
 
   add(item, value) {
     const entry = normalizeItem(item, value);
-    this._store[entry.key] = toText(entry.value);
+    this._store.push({ key: entry.key, value: toText(entry.value) });
   }
 
   upsert(item, value) {
     const entry = normalizeItem(item, value);
-    const existing = this._key(entry.key);
-    if (existing !== undefined && existing !== entry.key) delete this._store[existing];
-    this._store[entry.key] = toText(entry.value);
-  }
-
-  remove(predicate) {
-    for (const entry of this.all()) {
-      let matches;
-      if (typeof predicate === "function") matches = predicate(entry);
-      else if (this._caseInsensitive) matches = entry.key.toLowerCase() === String(predicate).toLowerCase();
-      else matches = entry.key === String(predicate);
-      if (matches) delete this._store[entry.key];
+    const existing = this._find(entry.key);
+    if (existing === undefined) {
+      this._store.push({ key: entry.key, value: toText(entry.value) });
+    } else {
+      existing.key = entry.key;
+      existing.value = toText(entry.value);
     }
   }
 
+  remove(predicate) {
+    const kept = this._store.filter((entry) =>
+      typeof predicate === "function" ? !predicate({ key: entry.key, value: entry.value }) : !this._matches(entry, predicate));
+    this._store.splice(0, this._store.length, ...kept);
+  }
+
   clear() {
-    for (const key of Object.keys(this._store)) delete this._store[key];
+    this._store.splice(0, this._store.length);
   }
 
   toString() {
@@ -109,14 +115,14 @@ class PropertyList {
 class UrlView {
   constructor(data) {
     this._data = data;
-    if (!data.query) data.query = {};
+    if (!Array.isArray(data.query)) data.query = [];
     this.query = new PropertyList(data.query, false);
   }
 
   toString() {
-    const pairs = Object.entries(this._data.query);
+    const pairs = this._data.query;
     if (pairs.length === 0) return this._data.url;
-    const query = pairs.map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)).join("&");
+    const query = pairs.map((entry) => encodeURIComponent(entry.key) + "=" + encodeURIComponent(entry.value)).join("&");
     return this._data.url + (this._data.url.includes("?") ? "&" : "?") + query;
   }
 
@@ -223,7 +229,7 @@ class BodyView {
 class RequestView {
   constructor(data) {
     this._data = data;
-    if (!data.headers) data.headers = {};
+    if (!Array.isArray(data.headers)) data.headers = [];
     this.headers = new PropertyList(data.headers, true);
   }
 
@@ -280,6 +286,10 @@ class RequestView {
   }
 }
 
+function headerEntries(pairs) {
+  return (pairs || []).map(([key, value]) => ({ key, value }));
+}
+
 function headerObject(pairs) {
   const headers = {};
   for (const [key, value] of pairs || []) {
@@ -291,12 +301,12 @@ function headerObject(pairs) {
 }
 
 function cookieList(pairs) {
-  const cookies = {};
+  const cookies = [];
   for (const [key, value] of pairs || []) {
     if (key.toLowerCase() !== "set-cookie") continue;
     const pair = value.split(";")[0];
     const index = pair.indexOf("=");
-    if (index > 0) cookies[pair.slice(0, index).trim()] = pair.slice(index + 1).trim();
+    if (index > 0) cookies.push({ key: pair.slice(0, index).trim(), value: pair.slice(index + 1).trim() });
   }
   return new PropertyList(cookies, false);
 }
@@ -308,7 +318,7 @@ class ResponseView {
     this.status = data.reason;
     this.responseTime = data.time;
     this.responseSize = data.size;
-    this.headers = new PropertyList(headerObject(data.header_list), true);
+    this.headers = new PropertyList(headerEntries(data.header_list), true);
     this.cookies = cookieList(data.header_list);
   }
 

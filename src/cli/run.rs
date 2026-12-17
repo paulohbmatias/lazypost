@@ -21,18 +21,14 @@ pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
         State::default()
     };
     let env_name = args.env.clone().or_else(|| workspace.initial_env(&state));
-    let env_vars = match &env_name {
-        Some(name) => {
-            let env = workspace
-                .environment(name)
-                .ok_or_else(|| anyhow!("environment '{name}' not found"))?;
-            if let Some(error) = &env.error {
-                bail!("{error}");
-            }
-            env.vars.clone()
+    if let Some(name) = &env_name {
+        let env = workspace
+            .environment(name)
+            .ok_or_else(|| anyhow!("environment '{name}' not found"))?;
+        if let Some(error) = &env.error {
+            bail!("{error}");
         }
-        None => Default::default(),
-    };
+    }
     for pair in &args.vars {
         let (key, value) = pair
             .split_once('=')
@@ -60,35 +56,27 @@ pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
         )
     );
 
-    let layers = vec![
-        (
-            "collection".to_string(),
-            crate::workspace::to_var_map(&workspace.config.vars),
-        ),
-        ("env".to_string(), env_vars),
-    ];
     let jar = Arc::new(Jar::default());
     let started = Instant::now();
     let mut summary = Summary::default();
 
-    let names: Vec<String> = paths.iter().map(|path| workspace.request_name(path)).collect();
+    let names: Vec<String> = paths
+        .iter()
+        .map(|path| workspace.request_name(path))
+        .collect();
     let mut current = Some(0);
     let mut steps = 0;
     while let Some(index) = current {
         if steps == MAX_STEPS {
-            println!("{}", paint(format!("stopped after {MAX_STEPS} requests"), Tone::Yellow));
+            println!(
+                "{}",
+                paint(format!("stopped after {MAX_STEPS} requests"), Tone::Yellow)
+            );
             break;
         }
         steps += 1;
         let path = &paths[index];
-        let job = Job {
-            path: path.clone(),
-            name: names[index].clone(),
-            environment: env_name.clone(),
-            def: workspace.requests[path].def.clone(),
-            config: workspace.config.clone(),
-            layers: layers.clone(),
-        };
+        let job = Job::new(&workspace, path, env_name.as_deref());
         let output = job.execute(&state.vars, &jar);
         state.apply(&output.changes);
         print_output(&job, &output, args.verbose);

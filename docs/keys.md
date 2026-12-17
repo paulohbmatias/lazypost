@@ -67,6 +67,8 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>v` | variables |
 | `<space>n` | new request |
 | `<space>c` | copy as curl |
+| `<space>i` | import a curl command or Postman JSON from the clipboard |
+| `<space>x` | export the collection to Postman |
 | `<space>w` | toggle wrap |
 | `<space>l` | reload the workspace |
 
@@ -78,6 +80,7 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `ge` | edit the current environment file |
 | `yy` | copy the pane content (the raw body in the response pane) |
 | `yc` | copy as curl |
+| `yP` | copy as a Postman collection |
 | `yu` | copy the resolved URL |
 | `yp` | copy the file path |
 
@@ -105,6 +108,9 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `:e [PATH]` | edit the current request or any workspace file |
 | `:delete` | delete the request under the cursor |
 | `:curl` | copy as curl |
+| `:postman` | copy as a Postman collection |
+| `:import [PATH]` | import a file, or the clipboard without `PATH` |
+| `:export [PATH]` | export the collection, the active environment and the globals to Postman |
 | `:save PATH` | write the response body to a file |
 | `:wrap` | toggle wrap |
 | `:reload` | reload the workspace |

@@ -1,4 +1,4 @@
-use indexmap::IndexMap;
+use super::fields::KeyValues;
 use serde::de::DeserializeOwned;
 use serde_yaml::Value;
 
@@ -14,10 +14,8 @@ pub fn scalar_to_string(value: &Value) -> String {
     }
 }
 
-pub fn to_var_map(map: &IndexMap<String, Value>) -> VarMap {
-    map.iter()
-        .map(|(key, value)| (key.clone(), scalar_to_string(value)))
-        .collect()
+pub fn to_var_map(values: &KeyValues) -> VarMap {
+    values.pairs().into_iter().collect()
 }
 
 pub fn parse_document<T: DeserializeOwned + Default>(text: &str) -> Result<T, String> {

@@ -12,7 +12,7 @@ use super::script_request;
 use super::template::RequestTemplate;
 use crate::script::{Event, NextRequest, ScriptRunner, Services, TestResult, VarChange};
 use crate::vars::{VarMap, Vars, RUNTIME_LAYER};
-use crate::workspace::{to_var_map, RequestDef, WorkspaceConfig};
+use crate::workspace::{to_var_map, FolderConfig, RequestDef, Workspace, WorkspaceConfig};
 
 #[derive(Debug, Clone)]
 pub struct Job {
@@ -21,6 +21,7 @@ pub struct Job {
     pub environment: Option<String>,
     pub def: Result<RequestDef, String>,
     pub config: WorkspaceConfig,
+    pub folders: Vec<FolderConfig>,
     pub layers: Vec<(String, VarMap)>,
 }
 
@@ -53,21 +54,61 @@ impl RunOutput {
 }
 
 struct Stage<'a> {
-    label: &'static str,
+    label: String,
     code: &'a str,
 }
 
-fn stages<'a>(collection: Option<&'a String>, request: Option<&'a String>) -> Vec<Stage<'a>> {
-    [("collection", collection), ("request", request)]
-        .into_iter()
-        .filter_map(|(label, code)| {
-            code.filter(|c| !c.trim().is_empty())
-                .map(|code| Stage { label, code })
-        })
-        .collect()
-}
-
 impl Job {
+    pub fn new(workspace: &Workspace, path: &Path, env: Option<&str>) -> Job {
+        let folders: Vec<FolderConfig> =
+            workspace.folder_chain(path).into_iter().cloned().collect();
+        let mut layers = workspace.base_layers(env);
+        let folder_layers = folders.iter().filter(|f| !f.vars.is_empty()).map(|folder| {
+            (
+                format!("folder:{}", folder.name.as_deref().unwrap_or("")),
+                to_var_map(&folder.vars),
+            )
+        });
+        let position = layers.len().saturating_sub(1);
+        layers.splice(position..position, folder_layers);
+        Job {
+            path: path.to_path_buf(),
+            name: workspace.request_name(path),
+            environment: env.map(str::to_string),
+            def: workspace
+                .requests
+                .get(path)
+                .map(|loaded| loaded.def.clone())
+                .unwrap_or_else(|| Err("request not found".into())),
+            config: workspace.config.clone(),
+            folders,
+            layers,
+        }
+    }
+
+    fn stages<'a>(
+        &'a self,
+        def: &'a RequestDef,
+        pick: fn(&crate::workspace::Scripts) -> Option<&String>,
+    ) -> Vec<Stage<'a>> {
+        let collection = std::iter::once(("collection".to_string(), pick(&self.config.scripts)));
+        let folders = self.folders.iter().map(|folder| {
+            (
+                format!("folder {}", folder.name.as_deref().unwrap_or("")),
+                pick(&folder.scripts),
+            )
+        });
+        let request = std::iter::once(("request".to_string(), pick(&def.scripts)));
+        collection
+            .chain(folders)
+            .chain(request)
+            .filter_map(|(label, code)| {
+                code.filter(|c| !c.trim().is_empty())
+                    .map(|code| Stage { label, code })
+            })
+            .collect()
+    }
+
     pub fn vars(&self, runtime: &VarMap) -> Vars {
         let mut layers = self.layers.clone();
         layers.push((RUNTIME_LAYER.to_string(), runtime.clone()));
@@ -85,7 +126,7 @@ impl Job {
 
     pub fn preview(&self, runtime: &VarMap) -> (Result<ResolvedRequest, String>, Vec<String>) {
         let template = match &self.def {
-            Ok(def) => RequestTemplate::new(def, &self.config),
+            Ok(def) => RequestTemplate::new(def, &self.folders, &self.config),
             Err(e) => Err(e.clone()),
         };
         let vars = self.vars(runtime);
@@ -99,7 +140,10 @@ impl Job {
         let services = Services {
             request_name: self.name.clone(),
             environment: self.environment.clone(),
-            send: Some(script_request::sender(jar.clone(), self.config.options.clone())),
+            send: Some(script_request::sender(
+                jar.clone(),
+                self.config.options.clone(),
+            )),
         };
         let runner = match ScriptRunner::new(self.vars(runtime), services) {
             Ok(runner) => runner,
@@ -130,9 +174,9 @@ impl Job {
             .def
             .as_ref()
             .map_err(|e| format!("invalid request file: {e}"))?;
-        let mut template = RequestTemplate::new(def, &self.config)?;
+        let mut template = RequestTemplate::new(def, &self.folders, &self.config)?;
 
-        for stage in stages(self.config.scripts.pre.as_ref(), def.scripts.pre.as_ref()) {
+        for stage in self.stages(def, |s| s.pre.as_ref()) {
             let bindings = json!({ "request": template.to_script_value(&self.name) });
             let request = runner
                 .run(Event::PreRequest, stage.code, bindings)
@@ -158,7 +202,7 @@ impl Job {
         });
         output.response = Some(response);
 
-        for stage in stages(self.config.scripts.post.as_ref(), def.scripts.post.as_ref()) {
+        for stage in self.stages(def, |s| s.post.as_ref()) {
             runner
                 .run(Event::Test, stage.code, bindings.clone())
                 .map_err(|e| format!("{} post-script: {e}", stage.label))?;
