@@ -4,6 +4,7 @@ use super::input::LineInput;
 pub enum PickerKind {
     Request,
     Environment,
+    Theme,
 }
 
 #[derive(Debug, Clone)]
@@ -40,6 +41,11 @@ impl Picker {
 
     pub fn refilter(&mut self) {
         let query = self.query.text().to_string();
+        self.cursor = 0;
+        if query.trim().is_empty() {
+            self.matches = (0..self.items.len()).collect();
+            return;
+        }
         let mut scored: Vec<(i64, usize)> = self
             .items
             .iter()

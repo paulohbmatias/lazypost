@@ -6,6 +6,7 @@ report back to the interface through a channel.
 ```
 src/
 ├── main.rs            argument parsing and dispatch
+├── settings.rs        user configuration file (theme)
 ├── cli/               headless commands: run, init, curl
 ├── workspace/         loading files: config, requests, environments, state, tree, scaffold
 ├── vars/              variable layers, {{placeholder}} parsing, dynamic values
@@ -38,6 +39,7 @@ src/
     ├── input/         key handling per mode, keymaps, line editor
     ├── render/        drawing: layout, explorer, panes, status line, popups
     ├── highlight/     JSON, YAML, JavaScript and search highlighting
+    ├── theme/         palettes and the styles built from the current one
     ├── worker.rs      background execution of jobs and batches
     ├── runner.rs      collection run progress
     ├── picker.rs      fuzzy finder
@@ -64,6 +66,18 @@ Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to 
 `App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
 Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
 fold folders in the explorer but scroll in the panes.
+
+## Theme
+
+`theme::palette()` returns the current `Palette`, an index into a static list that the
+theme picker changes while you move through it. Rendering never stores a color, it asks
+for one on every frame, which is what makes the live preview free. `render::draw` paints
+`base` over the whole screen first, so the result does not depend on the terminal's own
+background.
+
+`cargo test writes_snapshots -- --ignored` with `LAZYPOST_SNAPSHOTS=DIR` writes every main
+screen, popup and theme as HTML with the real colors, to review a visual change in a
+browser.
 
 ## Editor
 

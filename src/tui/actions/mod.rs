@@ -5,6 +5,7 @@ mod navigation;
 mod pickers;
 mod requests;
 mod search;
+mod theme;
 mod transfer;
 mod yank;
 
@@ -69,6 +70,7 @@ impl App {
             Action::CopyPath => self.copy_path(),
             Action::EditConfig => self.open_inline(self.workspace.root.join(CONFIG_FILE)),
             Action::EditEnvironment => self.edit_environment(),
+            Action::SelectTheme => self.open_theme_picker(),
         }
     }
 

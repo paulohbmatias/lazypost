@@ -6,7 +6,7 @@ use ratatui::Frame;
 use crate::tui::actions::Action;
 use crate::tui::input::keymap::{prefix_keymap, prefix_label};
 use crate::tui::render::frame::popup_block;
-use crate::tui::theme::{bold, fg, CYAN, MAGENTA, MUTED, TEXT};
+use crate::tui::theme::{bold, fg, palette};
 
 pub fn render(frame: &mut Frame, area: Rect, prefix: char) {
     let Some(keymap) = prefix_keymap(prefix) else {
@@ -18,11 +18,15 @@ pub fn render(frame: &mut Frame, area: Rect, prefix: char) {
         .map(|binding| {
             let is_group = matches!(binding.action, Action::Prefix(_));
             Line::from(vec![
-                Span::styled(format!(" {:>5} ", binding.label()), bold(CYAN)),
-                Span::styled("➜ ", fg(MUTED)),
+                Span::styled(format!(" {:>5} ", binding.label()), bold(palette().cyan)),
+                Span::styled("➜ ", fg(palette().muted)),
                 Span::styled(
                     binding.description,
-                    fg(if is_group { MAGENTA } else { TEXT }),
+                    fg(if is_group {
+                        palette().magenta
+                    } else {
+                        palette().text
+                    }),
                 ),
             ])
         })

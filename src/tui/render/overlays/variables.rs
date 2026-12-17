@@ -6,7 +6,7 @@ use ratatui::Frame;
 use crate::tui::app::App;
 use crate::tui::render::frame::popup_block;
 use crate::tui::render::layout::centered;
-use crate::tui::theme::{self, fg, BLUE, GREEN, MAGENTA, MUTED, TEXT};
+use crate::tui::theme::{self, fg, palette};
 use crate::vars::RUNTIME_LAYER;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
@@ -23,20 +23,23 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
         .iter()
         .map(|entry| {
             let source_color = if entry.source == RUNTIME_LAYER {
-                GREEN
+                palette().green
             } else {
-                MAGENTA
+                palette().magenta
             };
             ListItem::new(Line::from(vec![
-                Span::styled(format!("{:<name_width$}  ", entry.name), fg(BLUE)),
+                Span::styled(
+                    format!("{:<name_width$}  ", entry.name),
+                    fg(palette().accent),
+                ),
                 Span::styled(format!("{:<14}", entry.source), fg(source_color)),
-                Span::styled(entry.value.clone(), fg(TEXT)),
+                Span::styled(entry.value.clone(), fg(palette().text)),
             ]))
         })
         .collect();
     let block = popup_block("Variables").title_bottom(Line::styled(
         " d remove runtime var · y copy value · q close ",
-        fg(MUTED),
+        fg(palette().muted),
     ));
     let list = List::new(items)
         .block(block)

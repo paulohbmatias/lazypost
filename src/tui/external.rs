@@ -2,7 +2,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Command;
 
-const EDITOR_VARIABLES: &[&str] = &["LAZYPOST_EDITOR", "VISUAL", "EDITOR"];
+const EDITOR_VARIABLES: &[&str] = &["LAZYPOST_EDITOR", "palette().visual", "EDITOR"];
 #[cfg(windows)]
 const FALLBACKS: &[&str] = &["nvim", "vim", "notepad"];
 #[cfg(not(windows))]

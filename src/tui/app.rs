@@ -56,6 +56,8 @@ pub struct App {
     pub(super) clipboard: Clipboard,
     fingerprint: u64,
     last_scan: Instant,
+    pub settings_path: Option<PathBuf>,
+    pub theme_before_preview: Option<&'static str>,
 }
 
 impl App {
@@ -93,6 +95,8 @@ impl App {
             worker: Worker::new(),
             clipboard: Clipboard::default(),
             last_scan: Instant::now(),
+            settings_path: crate::settings::default_path(),
+            theme_before_preview: None,
         };
         if let Some(first) = app.rows().iter().position(|row| !row.is_dir) {
             app.tree.cursor = first;

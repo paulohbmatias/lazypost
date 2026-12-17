@@ -10,7 +10,7 @@ use crate::tui::editor::{column_of, Editor, Selection};
 use crate::tui::highlight::{mark_search, paint, yaml_document};
 use crate::tui::mode::Mode;
 use crate::tui::pane::Focus;
-use crate::tui::theme::{bold, fg, GREEN, MUTED, RED, SURFACE, VISUAL, YELLOW};
+use crate::tui::theme::{bold, fg, palette};
 
 const MIN_GUTTER: usize = 3;
 
@@ -42,10 +42,10 @@ fn selected_columns(selection: &Selection, row: usize, len: usize) -> Option<(us
 
 fn status_title(editor: &Editor) -> Line<'static> {
     match editor.diagnostic() {
-        Ok(()) => Line::styled(" ✓ valid ", fg(GREEN)),
+        Ok(()) => Line::styled(" ✓ valid ", fg(palette().green)),
         Err(error) => {
             let first = error.lines().next().unwrap_or_default().to_string();
-            Line::styled(format!(" ✗ {first} "), fg(RED))
+            Line::styled(format!(" ✗ {first} "), fg(palette().red))
         }
     }
 }
@@ -88,9 +88,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, editor: &Editor) {
             row.abs_diff(cursor.row)
         };
         let number_style = if is_cursor_row {
-            bold(YELLOW)
+            bold(palette().yellow)
         } else {
-            fg(MUTED)
+            fg(palette().muted)
         };
         let gutter_text = if is_cursor_row {
             format!("{number:<w$} ", w = gutter - 1)
@@ -104,7 +104,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, editor: &Editor) {
 
         let text_area = Rect::new(inner.x + gutter as u16, y, width as u16, 1);
         if is_cursor_row && selection.is_none() && focused {
-            frame.render_widget(Block::new().style(Style::new().bg(SURFACE)), text_area);
+            frame.render_widget(
+                Block::new().style(Style::new().bg(palette().surface)),
+                text_area,
+            );
         }
         let mut line = highlighted.get(row).cloned().unwrap_or_default();
         if let Some(range) = selection
@@ -122,7 +125,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, editor: &Editor) {
             } else {
                 bytes.1
             };
-            line = paint(line, &[(bytes.0, end)], Style::new().bg(VISUAL));
+            line = paint(line, &[(bytes.0, end)], Style::new().bg(palette().visual));
         }
         line = mark_search(line, query);
         frame.render_widget(Paragraph::new(line).scroll((0, left)), text_area);

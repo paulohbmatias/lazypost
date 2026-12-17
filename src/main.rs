@@ -3,6 +3,7 @@ mod cli;
 mod http;
 mod interop;
 mod script;
+mod settings;
 mod tui;
 mod vars;
 mod workspace;

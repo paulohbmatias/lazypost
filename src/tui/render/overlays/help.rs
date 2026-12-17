@@ -7,7 +7,7 @@ use crate::tui::actions::COMMANDS;
 use crate::tui::input::keymap::{prefix_label, ALL};
 use crate::tui::render::frame::{popup_block, scrollbar};
 use crate::tui::render::layout::centered;
-use crate::tui::theme::{bold, fg, CYAN, MAGENTA, MUTED, TEXT};
+use crate::tui::theme::{bold, fg, palette};
 
 const EDITOR: &[(&str, &str)] = &[
     (
@@ -94,7 +94,8 @@ pub fn render(frame: &mut Frame, area: Rect, scroll: usize) {
     let lines = lines();
     let visible = usize::from(popup.height.saturating_sub(2));
     let top = scroll.min(lines.len().saturating_sub(visible));
-    let block = popup_block("Help").title_bottom(Line::styled(" j/k scroll · q close ", fg(MUTED)));
+    let block = popup_block("Help")
+        .title_bottom(Line::styled(" j/k scroll · q close ", fg(palette().muted)));
     frame.render_widget(
         Paragraph::new(lines.clone())
             .block(block)
@@ -111,33 +112,36 @@ fn lines() -> Vec<Line<'static>> {
             Some(prefix) => format!("{} ({} …)", keymap.title, prefix_label(prefix)),
             None => keymap.title.to_string(),
         };
-        lines.push(Line::styled(title, bold(MAGENTA)));
+        lines.push(Line::styled(title, bold(palette().magenta)));
         for binding in keymap.bindings {
             lines.push(entry(&binding.label(), binding.description));
         }
         lines.push(Line::default());
     }
-    lines.push(Line::styled("Counts", bold(MAGENTA)));
+    lines.push(Line::styled("Counts", bold(palette().magenta)));
     lines.push(entry(
         "5j  3n  2gt",
         "prefix a motion with a number to repeat it",
     ));
     lines.push(Line::default());
-    lines.push(Line::styled("Editor (i)", bold(MAGENTA)));
+    lines.push(Line::styled("Editor (i)", bold(palette().magenta)));
     lines.extend(
         EDITOR
             .iter()
             .map(|(usage, description)| entry(usage, description)),
     );
     lines.push(Line::default());
-    lines.push(Line::styled("Commands", bold(MAGENTA)));
+    lines.push(Line::styled("Commands", bold(palette().magenta)));
     lines.extend(
         COMMANDS
             .iter()
             .map(|(usage, description)| entry(usage, description)),
     );
     lines.push(Line::default());
-    lines.push(Line::styled("Scripts (Postman JavaScript)", bold(MAGENTA)));
+    lines.push(Line::styled(
+        "Scripts (Postman JavaScript)",
+        bold(palette().magenta),
+    ));
     lines.extend(
         SCRIPT_API
             .iter()
@@ -148,7 +152,7 @@ fn lines() -> Vec<Line<'static>> {
 
 fn entry(keys: &str, description: &str) -> Line<'static> {
     Line::from(vec![
-        Span::styled(format!("  {keys:<38}"), fg(CYAN)),
-        Span::styled(description.to_string(), fg(TEXT)),
+        Span::styled(format!("  {keys:<38}"), fg(palette().cyan)),
+        Span::styled(description.to_string(), fg(palette().text)),
     ])
 }

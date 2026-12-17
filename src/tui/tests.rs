@@ -25,8 +25,10 @@ impl Harness {
         let root = std::env::temp_dir().join(format!("lazypost-test-{}-{id}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         scaffold(&root).unwrap();
+        let mut app = App::new(&root);
+        app.settings_path = Some(root.join(".settings").join("config.yaml"));
         Harness {
-            app: App::new(&root),
+            app,
             terminal: Terminal::new(TestBackend::new(120, 36)).unwrap(),
             root,
         }
@@ -58,6 +60,16 @@ impl Harness {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    fn snapshot(&mut self, name: &str) {
+        let Some(dir) = std::env::var_os("LAZYPOST_SNAPSHOTS") else {
+            return;
+        };
+        self.screen();
+        let html = super::snapshot::to_html(self.terminal.backend().buffer(), name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(PathBuf::from(dir).join(format!("{name}.html")), html).unwrap();
     }
 
     fn selected(&self) -> String {
@@ -334,6 +346,29 @@ fn pasted_bursts_keep_their_indentation() {
 }
 
 #[test]
+fn theme_picker_previews_and_saves_the_choice() {
+    let mut h = Harness::new();
+    let saved = h.app.settings_path.clone().unwrap();
+    let before = crate::tui::theme::palette().name;
+    h.keys(" T");
+    assert!(matches!(h.app.overlay, Some(Overlay::Picker(_))));
+    assert!(h.screen().contains("tokyo-night"));
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(crate::tui::theme::palette().name, before);
+    assert!(!saved.exists());
+    h.keys(":theme nord");
+    h.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(crate::tui::theme::palette().name, "nord");
+    assert!(std::fs::read_to_string(&saved)
+        .unwrap()
+        .contains("theme: nord"));
+    h.keys(":theme nope");
+    h.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert!(h.screen().contains("unknown theme: nope"));
+    crate::tui::theme::set_theme(before);
+}
+
+#[test]
 fn edits_workspace_files_from_goto_keys() {
     let mut h = Harness::new();
     h.keys("gc");
@@ -437,6 +472,7 @@ scripts:
         .unwrap();
         let mut h = h;
         h.app = App::new(&h.root);
+        h.app.settings_path = Some(h.root.join(".settings").join("config.yaml"));
         h
     }
 
@@ -489,6 +525,50 @@ scripts:
         });
         assert!(h.screen().contains("201 Created"));
         assert!(h.app.editor.is_some());
+    }
+
+    #[test]
+    #[ignore]
+    fn writes_snapshots() {
+        let mut h = live_harness();
+        h.snapshot("01-start");
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(&mut h, |app| {
+            app.running.is_empty() && !app.results.is_empty()
+        });
+        h.snapshot("02-response");
+        h.press(KeyCode::Char('j'), KeyModifiers::CONTROL)
+            .keys("gtgt");
+        h.snapshot("03-tests");
+        h.press(KeyCode::Char('h'), KeyModifiers::CONTROL).keys(" ");
+        h.snapshot("04-leader");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys("  ");
+        h.snapshot("05-picker");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys("?");
+        h.snapshot("06-help");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" v");
+        h.snapshot("07-variables");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys("i5Gwvee");
+        h.snapshot("08-editor-visual");
+        h.press(KeyCode::Esc, KeyModifiers::NONE)
+            .keys("orole: admin");
+        h.snapshot("09-editor-insert");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys("u");
+        h.press(KeyCode::Char('h'), KeyModifiers::CONTROL)
+            .keys(" R");
+        wait_until(&mut h, |app| {
+            app.runner.as_ref().is_some_and(|r| !r.is_running())
+        });
+        h.snapshot("10-runner");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" T");
+        h.snapshot("11-theme-picker");
+        h.press(KeyCode::Esc, KeyModifiers::NONE);
+        h.press(KeyCode::Char('l'), KeyModifiers::CONTROL);
+        for name in crate::tui::theme::theme_names() {
+            crate::tui::theme::set_theme(name);
+            h.snapshot(&format!("theme-{name}"));
+        }
+        crate::tui::theme::set_theme(crate::tui::theme::DEFAULT_THEME);
     }
 
     #[test]

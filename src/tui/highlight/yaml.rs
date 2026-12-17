@@ -2,7 +2,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
 use super::script;
-use crate::tui::theme::{bold, fg, BLUE, CYAN, GREEN, MAGENTA, MUTED, ORANGE, RED, SUBTLE};
+use crate::tui::theme::{bold, fg, palette};
 use crate::vars::{placeholders, Vars};
 
 pub fn document(text: &str, vars: Option<&Vars>) -> Vec<Line<'static>> {
@@ -30,14 +30,17 @@ fn mapping_line(raw: &str, indent: usize, vars: Option<&Vars>) -> (Line<'static>
     let trimmed = &raw[indent..];
     if trimmed.starts_with('#') {
         return (
-            Line::styled(raw.to_string(), fg(MUTED).add_modifier(Modifier::ITALIC)),
+            Line::styled(
+                raw.to_string(),
+                fg(palette().muted).add_modifier(Modifier::ITALIC),
+            ),
             false,
         );
     }
     let mut spans = vec![Span::raw(raw[..indent].to_string())];
     let mut rest = trimmed;
     if let Some(item) = rest.strip_prefix("- ") {
-        spans.push(Span::styled("- ", fg(SUBTLE)));
+        spans.push(Span::styled("- ", fg(palette().subtle)));
         rest = item;
     }
     let mut opens_block = false;
@@ -45,13 +48,17 @@ fn mapping_line(raw: &str, indent: usize, vars: Option<&Vars>) -> (Line<'static>
         Some((key, value)) => {
             spans.push(Span::styled(
                 key.to_string(),
-                bold(if indent == 0 { MAGENTA } else { BLUE }),
+                bold(if indent == 0 {
+                    palette().magenta
+                } else {
+                    palette().accent
+                }),
             ));
-            spans.push(Span::styled(":", fg(SUBTLE)));
+            spans.push(Span::styled(":", fg(palette().subtle)));
             let marker = value.trim();
             if marker.starts_with('|') || marker.starts_with('>') {
                 opens_block = true;
-                spans.push(Span::styled(value.to_string(), fg(MUTED)));
+                spans.push(Span::styled(value.to_string(), fg(palette().muted)));
             } else {
                 spans.extend(value_spans(value, vars));
             }
@@ -76,7 +83,15 @@ fn value_spans(value: &str, vars: Option<&Vars>) -> Vec<Span<'static>> {
     let scalar = value.trim();
     let is_literal =
         scalar.parse::<f64>().is_ok() || matches!(scalar, "true" | "false" | "null" | "~");
-    with_placeholders(value, fg(if is_literal { ORANGE } else { GREEN }), vars)
+    with_placeholders(
+        value,
+        fg(if is_literal {
+            palette().orange
+        } else {
+            palette().green
+        }),
+        vars,
+    )
 }
 
 pub fn with_placeholders(text: &str, base: Style, vars: Option<&Vars>) -> Vec<Span<'static>> {
@@ -91,9 +106,9 @@ pub fn with_placeholders(text: &str, base: Style, vars: Option<&Vars>) -> Vec<Sp
         }
         let known = vars.is_none_or(|v| v.is_known(placeholder.name));
         let style = if known {
-            bold(CYAN)
+            bold(palette().cyan)
         } else {
-            bold(RED).add_modifier(Modifier::UNDERLINED)
+            bold(palette().red).add_modifier(Modifier::UNDERLINED)
         };
         spans.push(Span::styled(
             text[placeholder.start..placeholder.end].to_string(),

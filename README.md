@@ -42,6 +42,9 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 - **Postman and curl in and out.** Import Postman collections, environments, globals and
   curl commands (from a file or the clipboard), export to Postman v2.1 and curl. The round
   trip is lossless and checked against the official Postman schema.
+- **Themes.** Eight color themes (Tokyo Night, Catppuccin Mocha and Latte, Kanagawa, Nord,
+  Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
+  saved for next time, see [Themes](docs/themes.md).
 - **Batteries included.** Cookies, redirects, timeouts, every Postman auth type (bearer,
   basic, API key, OAuth 1 and 2, AWS Signature, Digest, JWT, Hawk, Akamai EdgeGrid, ASAP),
   JSON, form, multipart, raw, file and GraphQL bodies, response search.
@@ -129,6 +132,7 @@ scripts:
 | [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
 | [Import and export](docs/import-export.md) | Postman collections and environments, curl |
+| [Themes](docs/themes.md) | color themes, live preview, where the choice is saved |
 | [Command line](docs/cli.md) | `run`, `init`, `import`, `export`, CI usage |
 | [Architecture](docs/architecture.md) | how the code is organised |
 

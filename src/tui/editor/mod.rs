@@ -40,7 +40,7 @@ impl EditorMode {
         match self {
             EditorMode::Normal => "NORMAL",
             EditorMode::Insert => "INSERT",
-            EditorMode::Visual { line: false } => "VISUAL",
+            EditorMode::Visual { line: false } => "palette().visual",
             EditorMode::Visual { line: true } => "V-LINE",
         }
     }

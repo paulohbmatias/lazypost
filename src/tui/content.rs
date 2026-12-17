@@ -4,7 +4,7 @@ use ratatui::text::{Line, Span};
 use super::app::{App, PreviewCache};
 use super::highlight::{json_line, with_placeholders, yaml_document};
 use super::pane::{Focus, RequestTab, ResponseTab};
-use super::theme::{bold, fg, BLUE, GREEN, MAGENTA, MUTED, RED, SUBTLE, TEXT, YELLOW};
+use super::theme::{bold, fg, palette};
 use crate::http::{ResolvedRequest, RunOutput};
 
 pub enum Content<'a> {
@@ -25,7 +25,7 @@ impl Content<'_> {
         match self {
             Content::Styled(lines) => lines[index].clone(),
             Content::Json(lines) => Line::from(json_line(&lines[index])),
-            Content::Plain(lines) => Line::styled(lines[index].clone(), fg(TEXT)),
+            Content::Plain(lines) => Line::styled(lines[index].clone(), fg(palette().text)),
         }
     }
 
@@ -98,17 +98,18 @@ impl App {
             .request(path)
             .and_then(|d| d.description.clone())
         {
-            lines.extend(
-                description
-                    .lines()
-                    .map(|l| Line::styled(l.to_string(), fg(MUTED).add_modifier(Modifier::ITALIC))),
-            );
+            lines.extend(description.lines().map(|l| {
+                Line::styled(
+                    l.to_string(),
+                    fg(palette().muted).add_modifier(Modifier::ITALIC),
+                )
+            }));
             lines.push(Line::default());
         }
         if !missing.is_empty() {
             lines.push(Line::styled(
                 format!("missing vars: {}", missing.join(", ")),
-                bold(RED),
+                bold(palette().red),
             ));
             lines.push(Line::default());
         }
@@ -119,7 +120,7 @@ impl App {
         lines.push(Line::default());
         lines.push(Line::styled(
             "scripts are not applied in the preview",
-            fg(MUTED).add_modifier(Modifier::ITALIC),
+            fg(palette().muted).add_modifier(Modifier::ITALIC),
         ));
         *self.preview.borrow_mut() = Some(PreviewCache {
             path: path.to_path_buf(),
@@ -142,7 +143,7 @@ impl App {
             } else {
                 String::new()
             };
-            return Content::Styled(vec![Line::styled(text, fg(MUTED))]);
+            return Content::Styled(vec![Line::styled(text, fg(palette().muted))]);
         };
         match self.response.tab {
             ResponseTab::Body => match &output.response {
@@ -178,40 +179,43 @@ impl App {
 
 fn welcome_lines(empty: bool) -> Vec<Line<'static>> {
     let mut lines = vec![
-        Line::styled("lazypost", bold(BLUE)),
+        Line::styled("lazypost", bold(palette().accent)),
         Line::styled(
             "requests are YAML files, scripts are Postman JavaScript",
-            fg(SUBTLE),
+            fg(palette().subtle),
         ),
         Line::default(),
     ];
     if empty {
-        lines.push(Line::styled("this folder has no requests yet", fg(YELLOW)));
+        lines.push(Line::styled(
+            "this folder has no requests yet",
+            fg(palette().yellow),
+        ));
         lines.push(Line::styled(
             "press a to create one, or run `lazypost init` for examples",
-            fg(SUBTLE),
+            fg(palette().subtle),
         ));
     } else {
         lines.push(Line::styled(
             "pick a request in the explorer, ? shows every key",
-            fg(SUBTLE),
+            fg(palette().subtle),
         ));
     }
     lines
 }
 
 pub fn error_lines(title: &str, error: &str) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::styled(title.to_string(), bold(RED))];
+    let mut lines = vec![Line::styled(title.to_string(), bold(palette().red))];
     lines.extend(
         error
             .split('\n')
-            .map(|part| Line::styled(format!("  {part}"), fg(RED))),
+            .map(|part| Line::styled(format!("  {part}"), fg(palette().red))),
     );
     lines
 }
 
 fn section(title: &str) -> Line<'static> {
-    Line::styled(title.to_string(), bold(MAGENTA))
+    Line::styled(title.to_string(), bold(palette().magenta))
 }
 
 fn header_lines(headers: &[(String, String)]) -> Vec<Line<'static>> {
@@ -219,9 +223,9 @@ fn header_lines(headers: &[(String, String)]) -> Vec<Line<'static>> {
         .iter()
         .map(|(name, value)| {
             Line::from(vec![
-                Span::styled(name.clone(), fg(BLUE)),
-                Span::styled(": ", fg(SUBTLE)),
-                Span::styled(value.clone(), fg(TEXT)),
+                Span::styled(name.clone(), fg(palette().accent)),
+                Span::styled(": ", fg(palette().subtle)),
+                Span::styled(value.clone(), fg(palette().text)),
             ])
         })
         .collect()
@@ -238,7 +242,7 @@ fn request_lines(
         ),
         Span::raw(" "),
     ];
-    first.extend(with_placeholders(&request.url, fg(TEXT), vars));
+    first.extend(with_placeholders(&request.url, fg(palette().text), vars));
     let mut lines = vec![Line::from(first), Line::default(), section("Headers")];
     lines.extend(header_lines(&request.headers));
     let body = request.body_text();
@@ -246,7 +250,11 @@ fn request_lines(
         lines.push(Line::default());
         lines.push(section("Body"));
         for text in body.lines() {
-            lines.push(Line::from(with_placeholders(text, fg(TEXT), vars)));
+            lines.push(Line::from(with_placeholders(
+                text,
+                fg(palette().text),
+                vars,
+            )));
         }
     }
     lines
@@ -261,28 +269,28 @@ fn test_lines(output: &RunOutput) -> Vec<Line<'static>> {
     if !output.missing.is_empty() {
         lines.push(Line::styled(
             format!("missing vars: {}", output.missing.join(", ")),
-            fg(YELLOW),
+            fg(palette().yellow),
         ));
         lines.push(Line::default());
     }
     if output.tests.is_empty() {
         lines.push(Line::styled(
             "no tests, call test(name, condition) in a post script",
-            fg(MUTED),
+            fg(palette().muted),
         ));
     }
     for test in &output.tests {
         let (mark, color) = if test.passed {
-            ("✓ ", GREEN)
+            ("✓ ", palette().green)
         } else {
-            ("✗ ", RED)
+            ("✗ ", palette().red)
         };
         let mut spans = vec![
             Span::styled(mark, bold(color)),
-            Span::styled(test.name.clone(), fg(TEXT)),
+            Span::styled(test.name.clone(), fg(palette().text)),
         ];
         if let Some(message) = &test.message {
-            spans.push(Span::styled(format!(": {message}"), fg(RED)));
+            spans.push(Span::styled(format!(": {message}"), fg(palette().red)));
         }
         lines.push(Line::from(spans));
     }
@@ -293,7 +301,7 @@ fn console_lines(output: &RunOutput) -> Vec<Line<'static>> {
     if output.logs.is_empty() {
         return vec![Line::styled(
             "no logs, call log(value) in a script",
-            fg(MUTED),
+            fg(palette().muted),
         )];
     }
     output
@@ -301,7 +309,7 @@ fn console_lines(output: &RunOutput) -> Vec<Line<'static>> {
         .iter()
         .flat_map(|log| {
             log.lines()
-                .map(|l| Line::styled(l.to_string(), fg(TEXT)))
+                .map(|l| Line::styled(l.to_string(), fg(palette().text)))
                 .collect::<Vec<_>>()
         })
         .collect()

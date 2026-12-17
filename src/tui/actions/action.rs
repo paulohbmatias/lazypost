@@ -50,4 +50,5 @@ pub enum Action {
     CopyPath,
     EditConfig,
     EditEnvironment,
+    SelectTheme,
 }

@@ -7,12 +7,19 @@ mod panes;
 mod statusline;
 mod viewer;
 
+use ratatui::style::Style;
+use ratatui::widgets::Block;
 use ratatui::Frame;
 
 use crate::tui::app::App;
+use crate::tui::theme::palette;
 use layout::Areas;
 
 pub fn draw(frame: &mut Frame, app: &App) {
+    frame.render_widget(
+        Block::new().style(Style::new().bg(palette().base).fg(palette().text)),
+        frame.area(),
+    );
     let areas = Areas::compute(frame.area(), app.show_explorer);
     if let Some(area) = areas.explorer {
         explorer::render(frame, area, app);

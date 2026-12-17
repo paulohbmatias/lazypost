@@ -224,6 +224,7 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('t')], ShowRunner, "show last run"),
         bind(&[Key::char('e')], ToggleExplorer, "toggle explorer"),
         bind(&[Key::char('s')], SelectEnvironment, "select environment"),
+        bind(&[Key::char('T')], SelectTheme, "choose theme"),
         bind(&[Key::char('v')], ShowVariables, "variables"),
         bind(&[Key::char('n')], NewRequest, "new request"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),

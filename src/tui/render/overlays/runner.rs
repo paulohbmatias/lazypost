@@ -7,7 +7,7 @@ use crate::tui::app::App;
 use crate::tui::render::frame::popup_block;
 use crate::tui::render::layout::centered;
 use crate::tui::runner::{ItemState, Runner};
-use crate::tui::theme::{self, bold, fg, GREEN, MUTED, RED, SUBTLE, TEXT, YELLOW};
+use crate::tui::theme::{self, bold, fg, palette};
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let Some(runner) = &app.runner else {
@@ -24,7 +24,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .title(header(app, runner).right_aligned())
         .title_bottom(Line::styled(
             " <CR> open · x cancel · r run again · q close ",
-            fg(MUTED),
+            fg(palette().muted),
         ));
     let list = List::new(items)
         .block(block)
@@ -46,20 +46,27 @@ fn header(app: &App, runner: &Runner) -> Line<'static> {
     Line::from(vec![
         Span::styled(
             format!(" {state}{}/{} ", reports.len(), runner.items.len()),
-            fg(TEXT),
+            fg(palette().text),
         ),
-        Span::styled(format!("✓ {} ", reports.len() - failed), fg(GREEN)),
+        Span::styled(
+            format!("✓ {} ", reports.len() - failed),
+            fg(palette().green),
+        ),
         Span::styled(
             format!("✗ {failed} "),
-            fg(if failed > 0 { RED } else { MUTED }),
+            fg(if failed > 0 {
+                palette().red
+            } else {
+                palette().muted
+            }),
         ),
         Span::styled(
             format!("· tests {passed_tests}/{} ", passed_tests + failed_tests),
-            fg(SUBTLE),
+            fg(palette().subtle),
         ),
         Span::styled(
             format!("· {:.1} s ", runner.elapsed().as_secs_f64()),
-            fg(MUTED),
+            fg(palette().muted),
         ),
     ])
 }
@@ -67,18 +74,24 @@ fn header(app: &App, runner: &Runner) -> Line<'static> {
 fn item_line(app: &App, item: &crate::tui::runner::RunItem) -> Line<'static> {
     let mut spans = Vec::new();
     match &item.state {
-        ItemState::Pending => spans.push(Span::styled("·  ", fg(MUTED))),
-        ItemState::Running => spans.push(Span::styled(format!("{}  ", app.spinner()), fg(YELLOW))),
+        ItemState::Pending => spans.push(Span::styled("·  ", fg(palette().muted))),
+        ItemState::Running => spans.push(Span::styled(
+            format!("{}  ", app.spinner()),
+            fg(palette().yellow),
+        )),
         ItemState::Done(report) if report.is_success() => {
-            spans.push(Span::styled("✓  ", bold(GREEN)))
+            spans.push(Span::styled("✓  ", bold(palette().green)))
         }
-        ItemState::Done(_) => spans.push(Span::styled("✗  ", bold(RED))),
+        ItemState::Done(_) => spans.push(Span::styled("✗  ", bold(palette().red))),
     }
     spans.push(Span::styled(
         theme::method_label(&item.method),
         bold(theme::method(&item.method)),
     ));
-    spans.push(Span::styled(format!(" {:<32}", item.name), fg(TEXT)));
+    spans.push(Span::styled(
+        format!(" {:<32}", item.name),
+        fg(palette().text),
+    ));
     if let ItemState::Done(report) = &item.state {
         if let Some(status) = report.status {
             spans.push(Span::styled(
@@ -87,18 +100,22 @@ fn item_line(app: &App, item: &crate::tui::runner::RunItem) -> Line<'static> {
             ));
         }
         if let Some(ms) = report.elapsed_ms {
-            spans.push(Span::styled(format!("{ms:>6} ms "), fg(SUBTLE)));
+            spans.push(Span::styled(format!("{ms:>6} ms "), fg(palette().subtle)));
         }
         let total = report.passed + report.failed;
         if total > 0 {
-            let color = if report.failed == 0 { GREEN } else { RED };
+            let color = if report.failed == 0 {
+                palette().green
+            } else {
+                palette().red
+            };
             spans.push(Span::styled(
                 format!(" tests {}/{total} ", report.passed),
                 fg(color),
             ));
         }
         if let Some(error) = &report.error {
-            spans.push(Span::styled(format!(" {error}"), fg(RED)));
+            spans.push(Span::styled(format!(" {error}"), fg(palette().red)));
         }
     }
     Line::from(spans)

@@ -65,6 +65,7 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>t` | reopen the last run |
 | `<space>e` | toggle the explorer |
 | `<space>s` | select environment |
+| `<space>T` | choose a color theme, with a live preview |
 | `<space>v` | variables |
 | `<space>n` | new request |
 | `<space>c` | copy as curl |
@@ -104,6 +105,7 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `:run`, `:r` | send the current request |
 | `:runall`, `:ra` | run the whole collection |
 | `:env [name\|none]` | switch environment, or open the picker |
+| `:theme [NAME]`, `:colorscheme` | switch theme, or open the picker; see [themes](themes.md) |
 | `:set NAME VALUE` | set a runtime variable |
 | `:unset NAME` | remove a runtime variable |
 | `:vars` | list variables |

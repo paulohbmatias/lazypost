@@ -94,11 +94,15 @@ impl App {
                     }
                     return None;
                 }
-                LineEvent::Cancel => return None,
+                LineEvent::Cancel => {
+                    self.cancel_theme_preview();
+                    return None;
+                }
                 LineEvent::Changed => picker.refilter(),
                 LineEvent::Ignored => {}
             },
         }
+        self.preview_theme(&picker);
         Some(Overlay::Picker(picker))
     }
 
