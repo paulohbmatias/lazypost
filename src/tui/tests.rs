@@ -283,7 +283,9 @@ fn edits_and_saves_the_request_inline() {
     assert!(h.app.workspace.request_name(&path).ends_with(" v2"));
     assert!(!h.app.has_unsaved_changes());
     assert!(h.screen().contains("NORMAL"));
-    h.keys(":q");
+    h.keys("v");
+    assert!(h.screen().contains(" VISUAL "));
+    esc(&mut h).keys(":q");
     enter(&mut h);
     assert!(h.app.editor.is_none());
 }
