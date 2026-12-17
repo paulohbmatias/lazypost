@@ -17,21 +17,34 @@ pub trait Tab: Copy + PartialEq + 'static {
         let index = Self::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
         Self::ALL[(index + step).rem_euclid(len) as usize]
     }
+
+    fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|tab| tab.title().eq_ignore_ascii_case(name))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestTab {
+    Overview,
     Source,
     Preview,
 }
 
 impl Tab for RequestTab {
-    const ALL: &'static [Self] = &[RequestTab::Source, RequestTab::Preview];
+    const ALL: &'static [Self] = &[
+        RequestTab::Overview,
+        RequestTab::Source,
+        RequestTab::Preview,
+    ];
 
     fn title(self) -> &'static str {
         match self {
+            RequestTab::Overview => "Overview",
             RequestTab::Source => "YAML",
-            RequestTab::Preview => "Preview",
+            RequestTab::Preview => "Resolved",
         }
     }
 }

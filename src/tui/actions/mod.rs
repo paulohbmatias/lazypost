@@ -5,12 +5,16 @@ mod navigation;
 mod pickers;
 mod requests;
 mod search;
+mod session;
+mod tabs;
 mod theme;
 mod transfer;
+mod workspaces;
 mod yank;
 
 pub use action::Action;
 pub use commands::COMMANDS;
+pub use tabs::OpenTab;
 
 use super::app::App;
 use super::mode::{Mode, Overlay};
@@ -71,6 +75,12 @@ impl App {
             Action::EditConfig => self.open_inline(self.workspace.root.join(CONFIG_FILE)),
             Action::EditEnvironment => self.edit_environment(),
             Action::SelectTheme => self.open_theme_picker(),
+            Action::NextRequestTab => self.cycle_open_tab(count as isize),
+            Action::PreviousRequestTab => self.cycle_open_tab(-(count as isize)),
+            Action::CloseTab => self.close_tab(),
+            Action::CloseOtherTabs => self.close_other_tabs(),
+            Action::TogglePin => self.toggle_pin(),
+            Action::SwitchWorkspace => self.open_workspace_picker(),
         }
     }
 
@@ -78,6 +88,7 @@ impl App {
         if self.has_unsaved_changes() {
             self.fail("unsaved changes: :w saves, :qa! quits anyway");
         } else {
+            self.save_session();
             self.should_quit = true;
         }
     }

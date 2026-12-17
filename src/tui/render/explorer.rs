@@ -16,7 +16,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let focused = app.focus == Focus::Tree;
     let count = app.workspace.order.len();
     let plural = if count == 1 { "" } else { "s" };
-    let block = pane_block(&app.workspace.name(), focused).title_bottom(Line::styled(
+    let block = pane_block("Collection", focused).title_bottom(Line::styled(
         format!(" {count} request{plural} "),
         fg(palette().muted),
     ));

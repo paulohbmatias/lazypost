@@ -14,7 +14,7 @@ fn main() {
     let args = cli::Args::parse();
     let result = match args.command {
         Some(command) => cli::execute(command),
-        None => tui::run(cli::resolve_root(args.dir)).map(|_| 0),
+        None => tui::run(args.dir).map(|_| 0),
     };
     match result {
         Ok(code) => std::process::exit(code),

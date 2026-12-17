@@ -4,6 +4,7 @@ mod fields;
 mod files;
 mod request;
 mod scaffold;
+mod session;
 mod state;
 mod tree;
 mod yaml;
@@ -23,6 +24,9 @@ pub use request::{
     RequestDef, Scripts, PARAM_AUTH_TYPES,
 };
 pub use scaffold::{request_template, scaffold};
+pub use session::{
+    load_responses, relative_key, resolve_key, save_responses, SavedResponses, Session,
+};
 pub use state::State;
 pub use tree::{fingerprint, LoadedFolder, LoadedRequest, Node};
 pub use yaml::{scalar_to_string, to_var_map};

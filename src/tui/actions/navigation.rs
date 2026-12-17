@@ -74,7 +74,10 @@ impl App {
         match self.cursor_row() {
             Some(row) if row.is_dir && !row.expanded => self.tree.set_collapsed(&row.path, false),
             Some(row) if row.is_dir => self.move_tree(Motion::Down, 1),
-            Some(_) => self.focus_detail(Focus::Request),
+            Some(row) => {
+                self.pin(&row.path);
+                self.focus_detail(Focus::Request);
+            }
             None => {}
         }
     }

@@ -13,7 +13,7 @@ runner.
 | `name` | string | Name in the explorer. Defaults to the file name. |
 | `method` | string | HTTP method, `GET` by default. Any token is accepted. |
 | `url` | string | **Required.** `http://` is added when the scheme is missing. |
-| `description` | string | Shown at the top of the Preview tab. |
+| `description` | string | Shown at the top of the Overview and Resolved sections. |
 | `vars` | key-values | Variables visible only to this request. |
 | `path_vars` | key-values | Values for `:name` segments of the URL path, as in Postman. |
 | `query` | key-values | Query parameters appended to the URL. |

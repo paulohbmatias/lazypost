@@ -62,6 +62,7 @@ impl App {
             PickerKind::Environment => {
                 self.set_environment(Some(value).filter(|v| v != NO_ENVIRONMENT))
             }
+            PickerKind::Workspace => self.switch_workspace(&PathBuf::from(value)),
             PickerKind::Theme => {
                 self.theme_before_preview = None;
                 self.choose_theme(&value);

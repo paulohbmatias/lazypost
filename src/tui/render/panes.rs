@@ -8,7 +8,7 @@ use super::viewer::{self, ViewerOptions};
 use crate::http::format_size;
 use crate::tui::app::App;
 use crate::tui::highlight::with_placeholders;
-use crate::tui::pane::Focus;
+use crate::tui::pane::{Focus, RequestTab, ResponseTab};
 use crate::tui::theme::{self, badge, bold, fg, palette};
 
 const HEADER_ROWS: u16 = 2;
@@ -38,7 +38,7 @@ pub fn render_request(frame: &mut Frame, area: Rect, app: &App) {
         block,
         &content,
         &app.request.viewport,
-        options(app),
+        options(app, app.request.tab == RequestTab::Source),
     );
     if let Some(line) = url_bar {
         header(frame, inner, line);
@@ -67,7 +67,7 @@ pub fn render_response(frame: &mut Frame, area: Rect, app: &App) {
         block,
         &content,
         &app.response.viewport,
-        options(app),
+        options(app, app.response.tab == ResponseTab::Body),
     );
     header(frame, inner, summary);
 }
@@ -141,10 +141,11 @@ fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), middle);
 }
 
-fn options(app: &App) -> ViewerOptions<'_> {
+fn options(app: &App, numbers: bool) -> ViewerOptions<'_> {
     ViewerOptions {
         wrap: app.wrap,
         search: &app.search.query,
+        numbers,
     }
 }
 

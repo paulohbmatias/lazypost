@@ -67,6 +67,13 @@ impl App {
             return Content::Styled(welcome_lines(self.workspace.order.is_empty()));
         };
         match self.request.tab {
+            RequestTab::Overview => match self.workspace.requests.get(path).map(|l| &l.def) {
+                Some(Ok(def)) => {
+                    Content::Styled(super::overview::lines(def, &self.vars_for(Some(path))))
+                }
+                Some(Err(error)) => Content::Styled(error_lines("invalid request", error)),
+                None => Content::Styled(Vec::new()),
+            },
             RequestTab::Source => {
                 let Some(loaded) = self.workspace.requests.get(path) else {
                     return Content::Styled(Vec::new());

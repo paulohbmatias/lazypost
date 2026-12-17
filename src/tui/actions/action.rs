@@ -51,4 +51,10 @@ pub enum Action {
     EditConfig,
     EditEnvironment,
     SelectTheme,
+    NextRequestTab,
+    PreviousRequestTab,
+    CloseTab,
+    CloseOtherTabs,
+    TogglePin,
+    SwitchWorkspace,
 }

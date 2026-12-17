@@ -1,6 +1,7 @@
 mod editor;
 mod explorer;
 pub mod frame;
+mod header;
 pub mod layout;
 mod overlays;
 mod panes;
@@ -21,6 +22,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         frame.area(),
     );
     let areas = Areas::compute(frame.area(), app.show_explorer);
+    header::render(frame, areas.header, app);
     if let Some(area) = areas.explorer {
         explorer::render(frame, area, app);
     }

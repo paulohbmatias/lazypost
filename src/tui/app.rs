@@ -15,7 +15,7 @@ use super::tree::{Row, TreeState};
 use super::worker::Worker;
 use crate::http::{Job, RunOutput};
 use crate::vars::{VarMap, Vars};
-use crate::workspace::{fingerprint, State, Workspace};
+use crate::workspace::{fingerprint, SavedResponses, State, Workspace};
 
 const SCAN_INTERVAL: Duration = Duration::from_millis(1000);
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -58,6 +58,9 @@ pub struct App {
     last_scan: Instant,
     pub settings_path: Option<PathBuf>,
     pub theme_before_preview: Option<&'static str>,
+    pub tabs: Vec<PathBuf>,
+    pub saved: SavedResponses,
+    pub session_written: Option<String>,
 }
 
 impl App {
@@ -77,7 +80,7 @@ impl App {
             line: LineInput::default(),
             tree: TreeState::default(),
             selected: None,
-            request: Pane::new(RequestTab::Source),
+            request: Pane::new(RequestTab::Overview),
             response: Pane::new(ResponseTab::Body),
             wrap: false,
             results: HashMap::new(),
@@ -97,10 +100,14 @@ impl App {
             last_scan: Instant::now(),
             settings_path: crate::settings::default_path(),
             theme_before_preview: None,
+            tabs: Vec::new(),
+            saved: SavedResponses::default(),
+            session_written: None,
         };
         if let Some(first) = app.rows().iter().position(|row| !row.is_dir) {
             app.tree.cursor = first;
         }
+        app.restore_session();
         app.sync_selection();
         app.report_workspace_errors();
         app
@@ -199,6 +206,7 @@ impl App {
         }
         if self.last_scan.elapsed() >= SCAN_INTERVAL {
             self.last_scan = Instant::now();
+            self.save_session();
             if fingerprint(&self.workspace.root) != self.fingerprint {
                 self.reload(false);
             }
@@ -222,6 +230,8 @@ impl App {
         {
             self.selected = None;
         }
+        let requests = &self.workspace.requests;
+        self.tabs.retain(|path| requests.contains_key(path));
         let rows = self.rows();
         match cursor_path.and_then(|path| rows.iter().position(|row| row.path == path)) {
             Some(index) => self.tree.cursor = index,

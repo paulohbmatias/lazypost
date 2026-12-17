@@ -7,20 +7,29 @@ LazyVim-style motions: `hjkl`, counts, `gg`/`G`, `<C-d>`/`<C-u>`, a `<space>` le
 which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 
 ```
-╭ httpbin demo ──────────────────╮╭ Request ─────────────────────────────── YAML   Preview  ╮
-│▾ 01-basics                     ││name: Create                                              │
-│  POST Create               201 ││method: POST                                              │
-│  GET  Get with query           ││url: "{{base_url}}/users"                                 │
-│  POST Post JSON                ││body:                                                     │
-│▾ 02-auth                       ││  json:                                                   │
-│  POST Login                    ││    user: "{{user}}"                                      │
-│  GET  Who am I                 │╰ 01-basics/create.yaml ───────────────────────────────────╯
-│▾ 03-misc                       │╭ Response ─────────────── Body   Headers   Tests   Console ╮
-│  GET  I'm a teapot             ││{                                                         │
-│                                ││  "id": 42,                                               │
-│                                ││  "user": "maria"                                         │
-╰────────────────────────────────╯╰  201 Created   38 ms  63 B  application/json  ✓ 2/2 ─────╯
- NORMAL   dev  httpbin demo 01-basics/create.yaml                           1 vars  ? help
+ ◆ lazypost  httpbin demo ▾   ▎POST Create •   GET Get with query •
+╭ Collection ────────────────────╮╭ Request ───────────────────────────  Overview  YAML  Resolved  ╮
+│  ▾ 01-basics                   ││  POST   {{base_url}}/users                                     ┃
+│  │ POST Create            201  ││ ────────────────────────────────────────────────────────────── ┃
+│  │ GET  Get with query         ││ ▍Body  json                                                    ┃
+│  │ POST Post JSON              ││    {                                                           ┃
+│  ▾ 02-auth                     ││      "user": "{{user}}"                                        │
+│  │ POST Login                  ││    }                                                           │
+│  │ GET  Who am I               ││ ▍Scripts  post-response                                        │
+│  ▾ 03-misc                     │╰ 01-basics/form.yaml ───────────────────────────────────────────╯
+│  │ GET  I'm a teapot           │╭ Response ───────────────  Body  Headers  Tests  Console  Sent  ╮
+│                                ││  201 Created   2 ms  ·  63 B  ·  application/json  ·  ✓ 2/2    │
+│                                ││ ────────────────────────────────────────────────────────────── │
+│                                ││ 1  {                                                           │
+│                                ││ 2    "method": "POST",                                         │
+│                                ││ 3    "path": "/users",                                         │
+│                                ││ 4    "body": "{\"user\":\"maria\"}"                            │
+│                                ││ 5  }                                                           │
+│                                ││                                                                │
+│                                ││                                                                │
+│                                ││                                                                │
+╰ 6 requests ────────────────────╯╰────────────────────────────────────────────────────── 14:32:05 ╯
+ NORMAL  ● dev   httpbin demo › 01-basics › form.yaml                                2 vars  ? help
 ```
 
 ## Highlights
@@ -42,6 +51,10 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 - **Postman and curl in and out.** Import Postman collections, environments, globals and
   curl commands (from a file or the clipboard), export to Postman v2.1 and curl. The round
   trip is lossless and checked against the official Postman schema.
+- **Tabs, workspaces and sessions.** Requests you send or edit stay open as tabs at the top,
+  like buffers in LazyVim. Every workspace remembers its tabs, folded folders and the last
+  response of each request, and `<space>W` jumps between recent workspaces. See
+  [Workspaces, tabs and sessions](docs/workspaces.md).
 - **Themes.** Eight color themes (Tokyo Night, Catppuccin Mocha and Latte, Kanagawa, Nord,
   Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
   saved for next time, see [Themes](docs/themes.md).
@@ -83,8 +96,9 @@ every feature: environments, query and body variables, a login that stores a tok
 post script and a request that uses it.
 
 Inside the app: move with `j`/`k`, send with `<CR>`, edit with `i` (Vim keys, `<C-s>` saves),
-read the response with `<C-j>`, switch tabs with `H`/`L`, find any request with
-`<space><space>` and press `?` for every key.
+read the response with `<C-j>`, switch open requests with `H`/`L` and sections with `[`/`]`,
+find any request with `<space><space>`, switch workspace with `<space>W` and press `?` for
+every key.
 
 ## Workspace layout
 
@@ -132,6 +146,7 @@ scripts:
 | [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
 | [Import and export](docs/import-export.md) | Postman collections and environments, curl |
+| [Workspaces, tabs and sessions](docs/workspaces.md) | open tabs, recent workspaces, what is saved |
 | [Themes](docs/themes.md) | color themes, live preview, where the choice is saved |
 | [Command line](docs/cli.md) | `run`, `init`, `import`, `export`, CI usage |
 | [Architecture](docs/architecture.md) | how the code is organised |

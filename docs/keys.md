@@ -16,7 +16,8 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `gg` `G` | top / bottom |
 | `<C-h>` `<C-l>` `<C-k>` `<C-j>` | focus explorer / detail / request / response |
 | `<Tab>` `<S-Tab>` | next / previous pane |
-| `H` `L`, `gT` `gt` | previous / next tab of the request or response pane |
+| `H` `L` | previous / next open request tab |
+| `[` `]`, `gT` `gt` | previous / next section of the request or response pane |
 | `r` | send the request |
 | `i` | edit the request inside lazypost, see [Editing](#editing) |
 | `e` | open the request in `$EDITOR` |
@@ -47,8 +48,9 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `<C-e>` `<C-y>` | scroll one line |
 | `<CR>` | send the request |
 
-Request tabs: **YAML** (the file, with known variables in cyan and missing ones in red) and
-**Preview** (the request with every variable resolved, before scripts).
+Request sections: **Overview** (query, headers, body, auth, scripts and variables as tables,
+with known variables in cyan and missing ones in red), **YAML** (the file, with line numbers)
+and **Resolved** (the request with every variable resolved, before scripts).
 
 Response tabs: **Body** (pretty JSON with highlighting), **Headers**, **Tests**, **Console**
 (script logs) and **Sent** (exactly what went over the wire).
@@ -66,6 +68,11 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>e` | toggle the explorer |
 | `<space>s` | select environment |
 | `<space>T` | choose a color theme, with a live preview |
+| `<space>W` | switch to a recent workspace |
+| `<space>bd` | close the tab |
+| `<space>bo` | close the other tabs |
+| `<space>bp` | keep the request open as a tab, or unpin it |
+| `<space>bn` `<space>bb` | next / previous tab |
 | `<space>v` | variables |
 | `<space>n` | new request |
 | `<space>c` | copy as curl |
@@ -105,6 +112,8 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `:run`, `:r` | send the current request |
 | `:runall`, `:ra` | run the whole collection |
 | `:env [name\|none]` | switch environment, or open the picker |
+| `:workspace [PATH]`, `:ws` | open another workspace, or pick a recent one |
+| `:bd` `:bo` | close the tab / close the other tabs |
 | `:theme [NAME]`, `:colorscheme` | switch theme, or open the picker; see [themes](themes.md) |
 | `:set NAME VALUE` | set a runtime variable |
 | `:unset NAME` | remove a runtime variable |

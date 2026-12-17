@@ -24,6 +24,7 @@ impl App {
             self.notify("request is already running");
             return;
         }
+        self.pin(&path);
         self.running.insert(path.clone());
         self.worker.run(self.job(&path), self.state.vars.clone());
     }
@@ -114,12 +115,16 @@ impl App {
         if self.selected.as_ref() == Some(&path) {
             self.response.viewport.reset();
         }
+        self.remember_result(&path, &output);
         self.results.insert(path, output);
     }
 
     pub fn edit_current(&mut self) {
         match self.current_request() {
-            Some(path) => self.pending_edit = Some(path),
+            Some(path) => {
+                self.pin(&path);
+                self.pending_edit = Some(path);
+            }
             None => self.notify("no request selected"),
         }
     }

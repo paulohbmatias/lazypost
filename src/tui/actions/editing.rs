@@ -52,6 +52,7 @@ impl App {
             if self.workspace.requests.contains_key(&path) {
                 self.editor = None;
                 self.select(&path);
+                self.pin(&path);
             }
             self.editor = Some(Editor::new(
                 &path,

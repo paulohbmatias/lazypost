@@ -16,7 +16,10 @@ impl App {
         match command {
             "" => {}
             "q" | "qa" | "quit" | "wq" | "x" => self.quit(),
-            "q!" | "qa!" => self.should_quit = true,
+            "q!" | "qa!" => {
+                self.save_session();
+                self.should_quit = true;
+            }
             "w" | "write" => self.notify("nothing to save, i edits the request"),
             "e" | "edit" => self.edit_command(argument),
             "ext" | "external" => self.external_command(argument),
@@ -24,6 +27,9 @@ impl App {
             "ra" | "runall" => self.run_all(),
             "env" => self.env_command(argument),
             "theme" | "colorscheme" | "colo" => self.theme_command(argument),
+            "workspace" | "ws" => self.workspace_command(argument),
+            "bd" | "bdelete" => self.close_tab(),
+            "bo" | "bonly" => self.close_other_tabs(),
             "set" => self.set_command(argument),
             "unset" => self.unset_command(argument),
             "vars" => self.overlay = Some(Overlay::Variables { cursor: 0 }),
@@ -150,6 +156,11 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":runall, :ra", "run the whole collection"),
     (":env [name|none]", "switch environment"),
     (":theme [name]", "choose a color theme, saved for next time"),
+    (
+        ":workspace [path]",
+        "open another workspace, or pick a recent one",
+    ),
+    (":bd, :bo", "close the tab / close the other tabs"),
     (":set NAME VALUE", "set a runtime variable"),
     (":unset NAME", "remove a runtime variable"),
     (":vars", "list variables"),

@@ -7,6 +7,7 @@ mod external;
 mod highlight;
 mod input;
 mod mode;
+mod overview;
 mod pane;
 mod picker;
 mod render;
@@ -24,8 +25,29 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 
-pub fn run(root: PathBuf) -> Result<()> {
+use crate::settings::{self, Settings};
+use crate::workspace::{Workspace, CONFIG_FILE};
+
+fn start_root(dir: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = dir {
+        return dir;
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let found = Workspace::find_root(&cwd);
+    if found.join(CONFIG_FILE).is_file() {
+        return found;
+    }
+    Settings::load(settings::default_path().as_ref())
+        .recent_workspaces()
+        .next()
+        .cloned()
+        .unwrap_or(found)
+}
+
+pub fn run(dir: Option<PathBuf>) -> Result<()> {
+    let root = start_root(dir);
     let mut app = app::App::new(&root);
     app.apply_saved_theme();
+    app.remember_workspace();
     terminal::run(&mut app)
 }

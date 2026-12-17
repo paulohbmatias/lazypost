@@ -158,7 +158,7 @@ fn preview_resolves_variables() {
     let mut h = Harness::new();
     h.keys("j")
         .press(KeyCode::Char('l'), KeyModifiers::CONTROL)
-        .keys("L");
+        .keys("]]");
     assert_eq!(h.app.request.tab, RequestTab::Preview);
     let screen = h.screen();
     if std::env::var_os("LAZYPOST_PRINT").is_some() {
@@ -371,6 +371,89 @@ fn theme_picker_previews_and_saves_the_choice() {
 }
 
 #[test]
+fn overview_shows_the_request_in_sections() {
+    let mut h = Harness::new();
+    h.keys("j");
+    assert_eq!(h.app.request.tab, RequestTab::Overview);
+    let screen = h.screen();
+    if std::env::var_os("LAZYPOST_PRINT").is_some() {
+        println!("{screen}");
+    }
+    assert!(screen.contains("▍Query"), "{screen}");
+    assert!(screen.contains("page"), "{screen}");
+    assert!(screen.contains("lazypost"), "{screen}");
+}
+
+#[test]
+fn tabs_open_switch_close_and_come_back_after_a_restart() {
+    let mut h = Harness::new();
+    let first = h.app.selected.clone().unwrap();
+    assert_eq!(h.app.open_tabs().len(), 1);
+    assert!(!h.app.open_tabs()[0].pinned);
+    h.keys("l");
+    assert_eq!(h.app.tabs, vec![first.clone()]);
+    h.press(KeyCode::Char('h'), KeyModifiers::CONTROL)
+        .keys("jl");
+    let second = h.app.selected.clone().unwrap();
+    h.press(KeyCode::Char('h'), KeyModifiers::CONTROL).keys("j");
+    let third = h.app.selected.clone().unwrap();
+    let tabs = h.app.open_tabs();
+    assert_eq!(tabs.len(), 3);
+    assert!(!tabs[2].pinned);
+    let header = h.screen().lines().next().unwrap().to_string();
+    assert!(
+        header.contains(&h.app.workspace.request_name(&second)),
+        "{header}"
+    );
+    assert!(
+        header.contains(&h.app.workspace.request_name(&third)),
+        "{header}"
+    );
+    h.keys("H");
+    assert_eq!(h.app.selected.as_ref(), Some(&second));
+    h.keys("H");
+    assert_eq!(h.app.selected.as_ref(), Some(&first));
+    h.keys("L]");
+    assert_eq!(h.app.selected.as_ref(), Some(&second));
+    assert_eq!(h.app.request.tab, RequestTab::Source);
+    h.keys("zc");
+    h.app.save_session();
+
+    let mut restored = App::new(&h.root);
+    restored.settings_path = h.app.settings_path.clone();
+    assert_eq!(restored.tabs, vec![first.clone(), second.clone()]);
+    assert_eq!(restored.selected.as_ref(), Some(&second));
+    assert_eq!(restored.request.tab, RequestTab::Source);
+
+    h.keys(" bd");
+    assert_eq!(h.app.tabs, vec![first.clone()]);
+    assert_eq!(h.app.selected.as_ref(), Some(&first));
+    h.keys(" bp");
+    assert!(h.app.tabs.is_empty());
+}
+
+#[test]
+fn switches_between_recent_workspaces() {
+    let mut h = Harness::new();
+    let other = h.root.join("other-api");
+    scaffold(&other).unwrap();
+    std::fs::write(other.join("lazypost.yaml"), "name: Other API\n").unwrap();
+    h.app.remember_workspace();
+    h.keys(&format!(":workspace {}", other.display()));
+    h.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(h.app.workspace.root, other);
+    assert!(h.screen().contains("Other API"));
+    h.keys(" W");
+    let screen = h.screen();
+    assert!(matches!(h.app.overlay, Some(Overlay::Picker(_))));
+    assert!(screen.contains("Other API"), "{screen}");
+    assert!(screen.contains("httpbin demo"), "{screen}");
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    let saved = std::fs::read_to_string(h.app.settings_path.as_ref().unwrap()).unwrap();
+    assert_eq!(saved.matches("- ").count(), 2, "{saved}");
+}
+
+#[test]
 fn edits_workspace_files_from_goto_keys() {
     let mut h = Harness::new();
     h.keys("gc");
@@ -514,6 +597,23 @@ scripts:
     }
 
     #[test]
+    fn responses_are_kept_between_sessions() {
+        let mut h = live_harness();
+        let path = h.app.selected.clone().unwrap();
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(&mut h, |app| {
+            app.running.is_empty() && !app.results.is_empty()
+        });
+        let mut restored = App::new(&h.root);
+        restored.settings_path = h.app.settings_path.clone();
+        let output = restored.results.get(&path).expect("restored response");
+        assert_eq!(output.response.as_ref().map(|r| r.status), Some(201));
+        assert_eq!(output.passed(), 2);
+        h.app = restored;
+        assert!(h.screen().contains("201 Created"));
+    }
+
+    #[test]
     fn sending_from_the_editor_saves_first() {
         let mut h = live_harness();
         let path = h.app.selected.clone().unwrap();
@@ -533,6 +633,11 @@ scripts:
     #[ignore]
     fn writes_snapshots() {
         let mut h = live_harness();
+        h.keys("l");
+        h.press(KeyCode::Char('h'), KeyModifiers::CONTROL)
+            .keys("jl");
+        h.press(KeyCode::Char('h'), KeyModifiers::CONTROL)
+            .keys("jk");
         h.snapshot("01-start");
         h.press(KeyCode::Enter, KeyModifiers::NONE);
         wait_until(&mut h, |app| {
@@ -571,6 +676,20 @@ scripts:
             h.snapshot(&format!("theme-{name}"));
         }
         crate::tui::theme::set_theme(crate::tui::theme::DEFAULT_THEME);
+        let create = h.root.join("01-basics/form.yaml");
+        h.app.select(&create);
+        h.app.focus = Focus::Request;
+        h.app.response.tab = ResponseTab::Body;
+        h.app.request.viewport.reset();
+        if let Some(dir) = std::env::var_os("LAZYPOST_SNAPSHOTS") {
+            let full = std::mem::replace(
+                &mut h.terminal,
+                Terminal::new(TestBackend::new(100, 24)).unwrap(),
+            );
+            let text = h.screen();
+            std::fs::write(PathBuf::from(dir).join("readme.txt"), text).unwrap();
+            h.terminal = full;
+        }
     }
 
     #[test]

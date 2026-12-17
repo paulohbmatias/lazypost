@@ -4,6 +4,7 @@ const EXPLORER_WIDTH: u16 = 34;
 const MIN_DETAIL_WIDTH: u16 = 40;
 
 pub struct Areas {
+    pub header: Rect,
     pub explorer: Option<Rect>,
     pub request: Rect,
     pub response: Rect,
@@ -13,7 +14,8 @@ pub struct Areas {
 
 impl Areas {
     pub fn compute(area: Rect, show_explorer: bool) -> Areas {
-        let [main, status, command] = Layout::vertical([
+        let [header, main, status, command] = Layout::vertical([
+            Constraint::Length(1),
             Constraint::Min(3),
             Constraint::Length(1),
             Constraint::Length(1),
@@ -32,6 +34,7 @@ impl Areas {
             Layout::vertical([Constraint::Percentage(42), Constraint::Percentage(58)])
                 .areas(detail);
         Areas {
+            header,
             explorer,
             request,
             response,

@@ -81,6 +81,10 @@ impl TreeState {
         }
     }
 
+    pub fn collapsed(&self) -> impl Iterator<Item = &PathBuf> {
+        self.collapsed.iter()
+    }
+
     pub fn expand_all(&mut self) {
         self.collapsed.clear();
     }

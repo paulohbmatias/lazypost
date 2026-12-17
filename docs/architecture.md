@@ -6,7 +6,7 @@ report back to the interface through a channel.
 ```
 src/
 ├── main.rs            argument parsing and dispatch
-├── settings.rs        user configuration file (theme)
+├── settings.rs        user configuration file: theme, recent workspaces
 ├── cli/               headless commands: run, init, curl
 ├── workspace/         loading files: config, requests, environments, state, tree, scaffold
 ├── vars/              variable layers, {{placeholder}} parsing, dynamic values
@@ -66,6 +66,16 @@ Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to 
 `App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
 Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
 fold folders in the explorer but scroll in the panes.
+
+## Sessions
+
+`workspace::Session` is what the interface looks like when you leave: open tabs, the active
+request, folded folders, the selected sections, wrap and the explorer. `App::tick` writes it
+to `.lazypost/session.yaml` once a second when it changed, and quitting writes it too.
+Responses go to `.lazypost/responses.json` as `http::SavedOutput`, a serializable snapshot
+of `RunOutput` without the sent request, as soon as they arrive. Paths in both files are
+relative to the workspace with `/` separators, so a session survives moving the folder.
+Switching workspace saves the session and replaces the whole `App` with a new one.
 
 ## Theme
 

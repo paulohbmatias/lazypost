@@ -142,8 +142,14 @@ pub const GLOBAL: Keymap = Keymap {
             FocusPrevious,
             "previous pane",
         ),
-        bind(&[Key::char('H')], PreviousTab, "previous tab"),
-        bind(&[Key::char('L')], NextTab, "next tab"),
+        bind(
+            &[Key::char('H')],
+            PreviousRequestTab,
+            "previous open request",
+        ),
+        bind(&[Key::char('L')], NextRequestTab, "next open request"),
+        bind(&[Key::char('[')], PreviousTab, "previous section"),
+        bind(&[Key::char(']')], NextTab, "next section"),
         bind(&[Key::char('r')], Run, "send request"),
         bind(&[Key::char('i')], EditInline, "edit the request here"),
         bind(&[Key::char('e')], Edit, "edit the request in $EDITOR"),
@@ -225,6 +231,8 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('e')], ToggleExplorer, "toggle explorer"),
         bind(&[Key::char('s')], SelectEnvironment, "select environment"),
         bind(&[Key::char('T')], SelectTheme, "choose theme"),
+        bind(&[Key::char('W')], SwitchWorkspace, "switch workspace"),
+        bind(&[Key::char('b')], Prefix('b'), "+tabs"),
         bind(&[Key::char('v')], ShowVariables, "variables"),
         bind(&[Key::char('n')], NewRequest, "new request"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
@@ -250,8 +258,8 @@ pub const GOTO: Keymap = Keymap {
     prefix: Some('g'),
     bindings: &[
         bind(&[Key::char('g')], Move(Top), "go to top"),
-        bind(&[Key::char('t')], NextTab, "next tab"),
-        bind(&[Key::char('T')], PreviousTab, "previous tab"),
+        bind(&[Key::char('t')], NextTab, "next section"),
+        bind(&[Key::char('T')], PreviousTab, "previous section"),
         bind(&[Key::char('c')], EditConfig, "edit lazypost.yaml"),
         bind(
             &[Key::char('e')],
@@ -285,7 +293,21 @@ pub const FOLD: Keymap = Keymap {
     ],
 };
 
-pub const ALL: &[&Keymap] = &[&GLOBAL, &EXPLORER, &VIEWER, &LEADER, &GOTO, &YANK, &FOLD];
+pub const TABS: Keymap = Keymap {
+    title: "Tabs",
+    prefix: Some('b'),
+    bindings: &[
+        bind(&[Key::char('d')], CloseTab, "close tab"),
+        bind(&[Key::char('o')], CloseOtherTabs, "close other tabs"),
+        bind(&[Key::char('p')], TogglePin, "keep open / unpin"),
+        bind(&[Key::char('n')], NextRequestTab, "next tab"),
+        bind(&[Key::char('b')], PreviousRequestTab, "previous tab"),
+    ],
+};
+
+pub const ALL: &[&Keymap] = &[
+    &GLOBAL, &EXPLORER, &VIEWER, &LEADER, &TABS, &GOTO, &YANK, &FOLD,
+];
 
 pub fn prefix_keymap(prefix: char) -> Option<&'static Keymap> {
     ALL.iter()
@@ -296,6 +318,7 @@ pub fn prefix_keymap(prefix: char) -> Option<&'static Keymap> {
 pub fn prefix_label(prefix: char) -> String {
     match prefix {
         ' ' => "<leader>".to_string(),
+        'b' => "<leader>b".to_string(),
         other => other.to_string(),
     }
 }
