@@ -1,3 +1,4 @@
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
 use crate::tui::theme::search_match;
@@ -8,6 +9,10 @@ pub fn mark(line: Line<'static>, query: &str) -> Line<'static> {
     }
     let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
     let ranges = find_all(&text, query);
+    paint(line, &ranges, search_match())
+}
+
+pub fn paint(line: Line<'static>, ranges: &[(usize, usize)], overlay: Style) -> Line<'static> {
     if ranges.is_empty() {
         return line;
     }
@@ -31,7 +36,7 @@ pub fn mark(line: Line<'static>, query: &str) -> Line<'static> {
             }
             spans.push(Span::styled(
                 content[from - start..to - start].to_string(),
-                span.style.patch(search_match()),
+                span.style.patch(overlay),
             ));
             cursor = to;
         }

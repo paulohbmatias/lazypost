@@ -41,7 +41,9 @@ src/
     ├── worker.rs      background execution of jobs and batches
     ├── runner.rs      collection run progress
     ├── picker.rs      fuzzy finder
-    ├── editor.rs      launching $EDITOR
+    ├── editor/        the built-in Vim editor: buffer, command parser, motions, text
+    │                  objects, operators, insert and visual modes, undo history, view
+    ├── external.rs    launching $EDITOR
     └── terminal.rs    event loop and terminal suspension
 ```
 
@@ -62,6 +64,17 @@ Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to 
 `App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
 Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
 fold folders in the explorer but scroll in the panes.
+
+## Editor
+
+`tui/editor` does not depend on the rest of the interface. `command::parse` turns the keys
+typed so far into `Pending`, `Invalid` or a `Command` (count, operator, motion or text
+object), which keeps the Vim grammar in one pure function. `Editor::handle` runs commands
+against a `Buffer` and reports what the host must do through `Event` (save, close, open the
+command line, search, leader). Undo snapshots and the `.` recording both start when a key
+arrives in normal mode with nothing pending and end when the editor is back there, so an
+insert session or a visual change is one step. The clipboard is reached through the
+`Host` trait, and `FileKind::validate` in the workspace checks the text as you type.
 
 ## Tests
 

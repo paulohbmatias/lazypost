@@ -191,7 +191,10 @@ fn new_request_is_created_from_template() {
         .press(KeyCode::Enter, KeyModifiers::NONE);
     let path = h.root.join("01-basics/create-user.yaml");
     assert!(path.exists());
-    assert_eq!(h.app.pending_edit.as_ref(), Some(&path));
+    assert_eq!(
+        h.app.editor.as_ref().map(|e| e.path()),
+        Some(path.as_path())
+    );
     assert_eq!(h.app.workspace.request_name(&path), "Create user");
 }
 
@@ -230,6 +233,135 @@ fn imports_and_exports_postman_from_the_command_line() {
         .any(|item| item["name"] == "Store API"));
     assert!(h.root.join("01-basics/store-api/folder.yaml").exists());
     assert!(h.root.join("out/dev.postman_environment.json").exists());
+}
+
+fn enter(h: &mut Harness) -> &mut Harness {
+    h.press(KeyCode::Enter, KeyModifiers::NONE)
+}
+
+fn esc(h: &mut Harness) -> &mut Harness {
+    h.press(KeyCode::Esc, KeyModifiers::NONE)
+}
+
+#[test]
+fn edits_and_saves_the_request_inline() {
+    let mut h = Harness::new();
+    let path = h.app.selected.clone().unwrap();
+    h.keys("i");
+    assert_eq!(h.app.focus, Focus::Request);
+    assert_eq!(
+        h.app.editor.as_ref().map(|e| e.path().to_path_buf()),
+        Some(path.clone())
+    );
+    h.keys("ggA v2");
+    let screen = h.screen();
+    if std::env::var_os("LAZYPOST_PRINT").is_some() {
+        println!("{screen}");
+    }
+    assert!(screen.contains("INSERT"), "{screen}");
+    assert!(
+        screen.contains(&format!("Edit {} [+]", h.app.workspace.relative(&path))),
+        "{screen}"
+    );
+    assert!(screen.contains("✓ valid"), "{screen}");
+    esc(&mut h).keys(":w");
+    enter(&mut h);
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.lines().next().unwrap().ends_with(" v2"), "{saved}");
+    assert!(h.app.workspace.request_name(&path).ends_with(" v2"));
+    assert!(!h.app.has_unsaved_changes());
+    assert!(h.screen().contains("NORMAL"));
+    h.keys(":q");
+    enter(&mut h);
+    assert!(h.app.editor.is_none());
+}
+
+#[test]
+fn invalid_yaml_is_flagged_and_unsaved_changes_block_quitting() {
+    let mut h = Harness::new();
+    let path = h.app.selected.clone().unwrap();
+    let original = std::fs::read_to_string(&path).unwrap();
+    h.keys("iggOheader: {}");
+    esc(&mut h);
+    assert!(
+        h.screen().contains("✗ unknown field `header`"),
+        "{}",
+        h.screen()
+    );
+    h.keys(":q");
+    enter(&mut h);
+    assert!(h.app.editor.is_some());
+    h.press(KeyCode::Char('h'), KeyModifiers::CONTROL).keys("q");
+    assert!(!h.app.should_quit);
+    assert!(h.screen().contains("unsaved changes"));
+    h.press(KeyCode::Char('l'), KeyModifiers::CONTROL)
+        .keys(":q!");
+    enter(&mut h);
+    assert!(h.app.editor.is_none());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+}
+
+#[test]
+fn ctrl_s_saves_and_moving_away_closes_a_clean_editor() {
+    let mut h = Harness::new();
+    let path = h.app.selected.clone().unwrap();
+    h.keys("iggdd");
+    h.press(KeyCode::Char('s'), KeyModifiers::CONTROL);
+    assert!(!std::fs::read_to_string(&path).unwrap().starts_with("name:"));
+    h.keys("u");
+    h.press(KeyCode::Char('s'), KeyModifiers::CONTROL);
+    assert!(std::fs::read_to_string(&path).unwrap().starts_with("name:"));
+    h.press(KeyCode::Char('h'), KeyModifiers::CONTROL).keys("j");
+    assert!(h.app.editor.is_none());
+    assert_ne!(h.app.selected.as_ref(), Some(&path));
+}
+
+#[test]
+fn pasted_bursts_keep_their_indentation() {
+    let mut h = Harness::new();
+    h.keys("iGo");
+    let burst: Vec<KeyEvent> = "vars:\n  a: 1\n  b: 2"
+        .chars()
+        .map(|c| match c {
+            '\n' => KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            c => KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+        })
+        .collect();
+    h.app.handle_keys(burst);
+    esc(&mut h);
+    let text = h.app.editor.as_ref().unwrap().text();
+    assert!(text.ends_with("vars:\n  a: 1\n  b: 2\n"), "{text}");
+}
+
+#[test]
+fn edits_workspace_files_from_goto_keys() {
+    let mut h = Harness::new();
+    h.keys("gc");
+    assert!(h
+        .app
+        .editor
+        .as_ref()
+        .unwrap()
+        .path()
+        .ends_with("lazypost.yaml"));
+    assert!(h.screen().contains("Edit lazypost.yaml"));
+    h.keys("ZQ");
+    assert!(h.app.editor.is_none());
+    h.keys("ge");
+    assert!(
+        h.app
+            .editor
+            .as_ref()
+            .unwrap()
+            .path()
+            .ends_with("envs/dev.yaml")
+            || h.app
+                .editor
+                .as_ref()
+                .unwrap()
+                .path()
+                .ends_with("envs\\dev.yaml")
+    );
 }
 
 mod live {
@@ -341,6 +473,22 @@ scripts:
         assert!(h.screen().contains("✓ created"));
         h.keys("gt");
         assert!(h.screen().contains("done"));
+    }
+
+    #[test]
+    fn sending_from_the_editor_saves_first() {
+        let mut h = live_harness();
+        let path = h.app.selected.clone().unwrap();
+        h.keys("iggA edited");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" r");
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .starts_with("name: Create edited"));
+        wait_until(&mut h, |app| {
+            app.running.is_empty() && !app.results.is_empty()
+        });
+        assert!(h.screen().contains("201 Created"));
+        assert!(h.app.editor.is_some());
     }
 
     #[test]

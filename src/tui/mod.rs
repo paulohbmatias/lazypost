@@ -3,6 +3,7 @@ mod app;
 mod clipboard;
 mod content;
 mod editor;
+mod external;
 mod highlight;
 mod input;
 mod mode;

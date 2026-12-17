@@ -26,8 +26,9 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 ## Highlights
 
 - **Files are the source of truth.** One request per YAML file, folders become the tree.
-  Edit them in your own `$EDITOR` (`e` opens the current one) or in another window: the
-  workspace reloads by itself when files change.
+  Edit them right inside lazypost with a built-in Vim editor (`i`) that validates the YAML
+  as you type, in your own `$EDITOR` (`e`) or in another window: the workspace reloads by
+  itself when files change.
 - **Variables everywhere.** `{{name}}` works in the URL, query, headers, auth and body,
   resolved from the collection, the active environment, runtime values set by scripts and
   request-local `vars`. Dynamic values like `{{$uuid}}` and `{{$env.TOKEN}}` are built in.
@@ -78,8 +79,9 @@ lazypost my-api
 every feature: environments, query and body variables, a login that stores a token in a
 post script and a request that uses it.
 
-Inside the app: move with `j`/`k`, send with `<CR>`, read the response with `<C-j>`,
-switch tabs with `H`/`L`, find any request with `<space><space>` and press `?` for every key.
+Inside the app: move with `j`/`k`, send with `<CR>`, edit with `i` (Vim keys, `<C-s>` saves),
+read the response with `<C-j>`, switch tabs with `H`/`L`, find any request with
+`<space><space>` and press `?` for every key.
 
 ## Workspace layout
 

@@ -145,11 +145,8 @@ pub const GLOBAL: Keymap = Keymap {
         bind(&[Key::char('H')], PreviousTab, "previous tab"),
         bind(&[Key::char('L')], NextTab, "next tab"),
         bind(&[Key::char('r')], Run, "send request"),
-        bind(
-            &[Key::char('e'), Key::char('i')],
-            Edit,
-            "edit request in $EDITOR",
-        ),
+        bind(&[Key::char('i')], EditInline, "edit the request here"),
+        bind(&[Key::char('e')], Edit, "edit the request in $EDITOR"),
         bind(&[Key::char('w')], ToggleWrap, "toggle line wrap"),
         bind(&[Key::char('/')], Search, "search"),
         bind(&[Key::char('n')], SearchNext, "next match"),

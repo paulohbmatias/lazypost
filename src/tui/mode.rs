@@ -98,4 +98,5 @@ impl KeyState {
 pub struct SearchState {
     pub query: String,
     pub backup: String,
+    pub editor_forward: Option<bool>,
 }

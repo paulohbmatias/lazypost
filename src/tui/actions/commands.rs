@@ -10,11 +10,16 @@ impl App {
             Some((command, argument)) => (command, argument.trim()),
             None => (line, ""),
         };
+        if argument.is_empty() && self.editor_command(command) {
+            return;
+        }
         match command {
             "" => {}
-            "q" | "q!" | "qa" | "qa!" | "quit" | "wq" | "x" => self.should_quit = true,
-            "w" | "write" => self.notify("files are saved by your editor, e opens the request"),
+            "q" | "qa" | "quit" | "wq" | "x" => self.quit(),
+            "q!" | "qa!" => self.should_quit = true,
+            "w" | "write" => self.notify("nothing to save, i edits the request"),
             "e" | "edit" => self.edit_command(argument),
+            "ext" | "external" => self.external_command(argument),
             "r" | "run" => self.run_current(),
             "ra" | "runall" => self.run_all(),
             "env" => self.env_command(argument),
@@ -48,6 +53,14 @@ impl App {
     }
 
     fn edit_command(&mut self, argument: &str) {
+        if argument.is_empty() {
+            self.edit_inline_current();
+        } else {
+            self.open_inline(self.workspace.root.join(argument));
+        }
+    }
+
+    fn external_command(&mut self, argument: &str) {
         if argument.is_empty() {
             self.edit_current();
         } else {
@@ -126,7 +139,12 @@ impl App {
 }
 
 pub const COMMANDS: &[(&str, &str)] = &[
-    (":q", "quit"),
+    (":q", "close the editor, or quit"),
+    (
+        ":w, :wq, :x, :q!",
+        "save / save and close / discard changes in the editor",
+    ),
+    (":e!", "discard the editor changes and reload the file"),
     (":run, :r", "send the current request"),
     (":runall, :ra", "run the whole collection"),
     (":env [name|none]", "switch environment"),
@@ -136,7 +154,11 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":new PATH", "create a request file"),
     (
         ":e [PATH]",
-        "edit the request, or any file in the workspace",
+        "edit the request, or any workspace file, inside lazypost",
+    ),
+    (
+        ":ext [PATH]",
+        "open the request or a workspace file in $EDITOR",
     ),
     (":delete", "delete the request under the cursor"),
     (":curl", "copy the request as curl"),
@@ -155,4 +177,5 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":clearvars", "remove all runtime variables"),
     (":clearcookies", "forget cookies"),
     (":N", "go to line N"),
+    (":qa!", "quit even with unsaved changes"),
 ];

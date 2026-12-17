@@ -21,6 +21,7 @@ pub enum Action {
     RunFolder,
     RunAll,
     Edit,
+    EditInline,
     NewRequest,
     DeleteRequest,
     Activate,

@@ -1,3 +1,4 @@
+mod editor;
 mod explorer;
 pub mod frame;
 pub mod layout;

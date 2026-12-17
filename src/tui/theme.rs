@@ -13,6 +13,7 @@ pub const GREEN: Color = Color::Rgb(0x9e, 0xce, 0x6a);
 pub const YELLOW: Color = Color::Rgb(0xe0, 0xaf, 0x68);
 pub const ORANGE: Color = Color::Rgb(0xff, 0x9e, 0x64);
 pub const RED: Color = Color::Rgb(0xf7, 0x76, 0x8e);
+pub const VISUAL: Color = Color::Rgb(0x2d, 0x3f, 0x76);
 
 pub fn fg(color: Color) -> Style {
     Style::new().fg(color)

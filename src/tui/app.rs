@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use ratatui::text::Line;
 
 use super::clipboard::Clipboard;
+use super::editor::Editor;
 use super::input::LineInput;
 use super::mode::{KeyState, Mode, Notice, NoticeLevel, Overlay, SearchState};
 use super::pane::{Focus, Pane, RequestTab, ResponseTab};
@@ -49,6 +50,7 @@ pub struct App {
     pub preview: RefCell<Option<PreviewCache>>,
     pub ticks: usize,
     pub pending_edit: Option<PathBuf>,
+    pub editor: Option<Editor>,
     pub should_quit: bool,
     pub(super) worker: Worker,
     pub(super) clipboard: Clipboard,
@@ -86,6 +88,7 @@ impl App {
             preview: RefCell::new(None),
             ticks: 0,
             pending_edit: None,
+            editor: None,
             should_quit: false,
             worker: Worker::new(),
             clipboard: Clipboard::default(),
@@ -121,6 +124,7 @@ impl App {
             return;
         };
         if !row.is_dir && self.selected.as_ref() != Some(&row.path) {
+            self.release_editor_for(&row.path);
             self.selected = Some(row.path);
             self.request.viewport.reset();
             self.response.viewport.reset();
@@ -220,6 +224,7 @@ impl App {
             None => self.tree.move_to(self.tree.cursor, rows.len()),
         }
         self.sync_selection();
+        self.sync_editor_with_disk();
         self.invalidate();
         if !self.report_workspace_errors() && manual {
             self.notify(format!("reloaded {} requests", self.workspace.order.len()));

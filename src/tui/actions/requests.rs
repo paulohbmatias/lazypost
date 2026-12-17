@@ -17,6 +17,9 @@ impl App {
     }
 
     pub fn run_path(&mut self, path: PathBuf) {
+        if !self.save_before_run() {
+            return;
+        }
         if self.running.contains(&path) {
             self.notify("request is already running");
             return;
@@ -43,6 +46,9 @@ impl App {
     }
 
     fn start_batch(&mut self, title: String, paths: Vec<PathBuf>) {
+        if !self.save_before_run() {
+            return;
+        }
         if self.runner.as_ref().is_some_and(Runner::is_running) {
             self.overlay = Some(Overlay::Runner);
             self.notify("a run is already in progress, x cancels it");
@@ -133,7 +139,7 @@ impl App {
                     .join(ENVS_DIR)
                     .join(format!("{name}.yaml"))
             });
-        self.pending_edit = Some(path);
+        self.open_inline(path);
     }
 
     pub fn prompt_new_request(&mut self) {
@@ -177,7 +183,7 @@ impl App {
         }
         self.reload(false);
         self.select(&path);
-        self.pending_edit = Some(path);
+        self.open_inline(path);
     }
 
     pub fn prompt_delete(&mut self) {

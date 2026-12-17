@@ -1,0 +1,345 @@
+mod buffer;
+mod command;
+mod history;
+mod insert;
+mod motion;
+mod normal;
+mod object;
+mod register;
+#[cfg(test)]
+mod tests;
+mod view;
+mod visual;
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+
+pub use buffer::Pos;
+pub use register::Host;
+pub use view::{column_of, View};
+
+use buffer::Buffer;
+use command::ctrl;
+use history::{History, Snapshot};
+use motion::{Context, FindSpec};
+use register::Register;
+
+pub type Validator = Box<dyn Fn(&str) -> Result<(), String>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditorMode {
+    Normal,
+    Insert,
+    Visual { line: bool },
+}
+
+impl EditorMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            EditorMode::Normal => "NORMAL",
+            EditorMode::Insert => "INSERT",
+            EditorMode::Visual { line: false } => "VISUAL",
+            EditorMode::Visual { line: true } => "V-LINE",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    None,
+    Save,
+    SaveAndClose,
+    Close { force: bool },
+    CommandLine,
+    Search { forward: bool },
+    Leader,
+    Message(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Selection {
+    pub start: Pos,
+    pub end: Pos,
+    pub linewise: bool,
+}
+
+pub struct Editor {
+    path: PathBuf,
+    buffer: Buffer,
+    cursor: Pos,
+    want_col: usize,
+    mode: EditorMode,
+    anchor: Pos,
+    pending: Vec<KeyEvent>,
+    register: Register,
+    history: History,
+    last_find: Option<FindSpec>,
+    last_search: Option<(String, bool)>,
+    saved_text: String,
+    change_start: Option<Snapshot>,
+    recording: Vec<KeyEvent>,
+    last_change: Vec<KeyEvent>,
+    replaying: bool,
+    history_handled: bool,
+    dot_eligible: bool,
+    auto_indent_row: Option<usize>,
+    view: View,
+    validator: Validator,
+    diagnostic: RefCell<Option<(String, Result<(), String>)>>,
+}
+
+impl Editor {
+    pub fn new(path: &Path, text: &str, validator: Validator) -> Editor {
+        let buffer = Buffer::from_text(text);
+        Editor {
+            path: path.to_path_buf(),
+            saved_text: buffer.text(),
+            buffer,
+            cursor: Pos::default(),
+            want_col: 0,
+            mode: EditorMode::Normal,
+            anchor: Pos::default(),
+            pending: Vec::new(),
+            register: Register::default(),
+            history: History::default(),
+            last_find: None,
+            last_search: None,
+            change_start: None,
+            recording: Vec::new(),
+            last_change: Vec::new(),
+            replaying: false,
+            history_handled: false,
+            dot_eligible: false,
+            auto_indent_row: None,
+            view: View::default(),
+            validator,
+            diagnostic: RefCell::new(None),
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn lines(&self) -> &[String] {
+        self.buffer.lines()
+    }
+
+    pub fn text(&self) -> String {
+        self.buffer.text()
+    }
+
+    pub fn cursor(&self) -> Pos {
+        self.cursor
+    }
+
+    pub fn mode(&self) -> EditorMode {
+        self.mode
+    }
+
+    pub fn view(&self) -> &View {
+        &self.view
+    }
+
+    pub fn fit(&self, height: usize, width: usize) {
+        self.view.resize(height, width);
+        self.view.scroll_into_view(&self.buffer, self.cursor);
+    }
+
+    pub fn is_idle(&self) -> bool {
+        self.mode == EditorMode::Normal && self.pending.is_empty()
+    }
+
+    pub fn pending_keys(&self) -> String {
+        self.pending
+            .iter()
+            .filter_map(|key| match key.code {
+                KeyCode::Char(' ') => Some('␣'),
+                KeyCode::Char(c) => Some(c),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn is_modified(&self) -> bool {
+        self.buffer.text() != self.saved_text
+    }
+
+    pub fn mark_saved(&mut self) {
+        self.saved_text = self.buffer.text();
+    }
+
+    pub fn reload(&mut self, text: &str) -> bool {
+        if Buffer::from_text(text).text() == self.saved_text {
+            return true;
+        }
+        if self.is_modified() {
+            return false;
+        }
+        self.buffer.set_text(text);
+        self.saved_text = self.buffer.text();
+        self.cursor = self.buffer.clamp(self.cursor, false);
+        true
+    }
+
+    pub fn diagnostic(&self) -> Result<(), String> {
+        let text = self.buffer.text();
+        let mut cache = self.diagnostic.borrow_mut();
+        match cache.as_ref() {
+            Some((cached, result)) if *cached == text => result.clone(),
+            _ => {
+                let result = (self.validator)(&text);
+                *cache = Some((text, result.clone()));
+                result
+            }
+        }
+    }
+
+    pub fn selection(&self) -> Option<Selection> {
+        let EditorMode::Visual { line } = self.mode else {
+            return None;
+        };
+        let (start, end) = if self.anchor <= self.cursor {
+            (self.anchor, self.cursor)
+        } else {
+            (self.cursor, self.anchor)
+        };
+        Some(Selection {
+            start,
+            end,
+            linewise: line,
+        })
+    }
+
+    pub fn search_query(&self) -> Option<&str> {
+        self.last_search.as_ref().map(|(query, _)| query.as_str())
+    }
+
+    pub fn search(&mut self, query: &str, forward: bool) -> Event {
+        self.last_search = Some((query.to_string(), forward));
+        match motion::search(&self.buffer, self.cursor, query, forward) {
+            Some(pos) => {
+                self.set_cursor(pos);
+                self.view.scroll_into_view(&self.buffer, self.cursor);
+                Event::None
+            }
+            None => Event::Message(format!("pattern not found: {query}")),
+        }
+    }
+
+    pub fn goto_line(&mut self, line: usize) {
+        let row = line.saturating_sub(1).min(self.buffer.last_row());
+        self.set_cursor(Pos::new(row, self.buffer.first_non_blank(row)));
+        self.view.scroll_into_view(&self.buffer, self.cursor);
+    }
+
+    pub fn paste_text(&mut self, text: &str) {
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        let starting = self.is_idle();
+        if starting {
+            self.change_start = Some(self.snapshot());
+            self.dot_eligible = false;
+        }
+        let at = if self.mode == EditorMode::Insert {
+            self.cursor
+        } else {
+            self.buffer.clamp(self.cursor, true)
+        };
+        self.cursor = self.buffer.insert(at, &text);
+        if self.mode != EditorMode::Insert {
+            self.cursor = self.buffer.clamp(
+                Pos::new(self.cursor.row, self.cursor.col.saturating_sub(1)),
+                false,
+            );
+        }
+        self.want_col = self.cursor.col;
+        if starting {
+            self.finish_change();
+        }
+        self.view.scroll_into_view(&self.buffer, self.cursor);
+    }
+
+    pub fn handle(&mut self, key: KeyEvent, host: &mut dyn Host) -> Event {
+        if ctrl(&key) && key.code == KeyCode::Char('s') {
+            self.pending.clear();
+            match self.mode {
+                EditorMode::Insert => self.leave_insert(),
+                EditorMode::Visual { .. } => self.mode = EditorMode::Normal,
+                EditorMode::Normal => {}
+            }
+            self.finish_change();
+            return Event::Save;
+        }
+        if self.is_idle() {
+            self.change_start = Some(self.snapshot());
+            self.recording.clear();
+            self.dot_eligible = true;
+            self.history_handled = false;
+        }
+        self.recording.push(key);
+        let event = match self.mode {
+            EditorMode::Normal => self.normal_key(key, host),
+            EditorMode::Insert => self.insert_key(key),
+            EditorMode::Visual { line } => {
+                self.dot_eligible = false;
+                self.visual_key(key, line, host)
+            }
+        };
+        if self.is_idle() {
+            self.finish_change();
+        }
+        self.view.scroll_into_view(&self.buffer, self.cursor);
+        event
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            buffer: self.buffer.clone(),
+            cursor: self.cursor,
+        }
+    }
+
+    fn restore(&mut self, snapshot: Snapshot) {
+        self.buffer = snapshot.buffer;
+        self.set_cursor(snapshot.cursor);
+    }
+
+    fn finish_change(&mut self) {
+        let Some(start) = self.change_start.take() else {
+            return;
+        };
+        if std::mem::take(&mut self.history_handled) {
+            return;
+        }
+        if start.buffer != self.buffer {
+            self.history.record(start);
+            if self.dot_eligible && !self.replaying {
+                self.last_change = std::mem::take(&mut self.recording);
+            }
+        }
+    }
+
+    fn set_cursor(&mut self, pos: Pos) {
+        self.cursor = self.buffer.clamp(pos, self.mode == EditorMode::Insert);
+        self.want_col = self.cursor.col;
+    }
+
+    fn context(&self, count: usize, explicit_count: bool) -> Context<'_> {
+        Context {
+            buffer: &self.buffer,
+            cursor: self.cursor,
+            want_col: self.want_col,
+            count: count.max(1),
+            explicit_count,
+            last_find: self.last_find,
+            search: self
+                .last_search
+                .as_ref()
+                .map(|(query, forward)| (query.as_str(), *forward)),
+            view_top: self.view.top(),
+            view_height: self.view.height(),
+        }
+    }
+}

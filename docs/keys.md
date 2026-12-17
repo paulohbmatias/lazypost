@@ -18,7 +18,8 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `<Tab>` `<S-Tab>` | next / previous pane |
 | `H` `L`, `gT` `gt` | previous / next tab of the request or response pane |
 | `r` | send the request |
-| `e` `i` | open the request in `$EDITOR` |
+| `i` | edit the request inside lazypost, see [Editing](#editing) |
+| `e` | open the request in `$EDITOR` |
 | `w` | toggle line wrap |
 | `/` `n` `N` | search, next match, previous match (`<Esc>` clears) |
 | `:` | command line |
@@ -76,8 +77,8 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 
 | Keys | Action |
 |---|---|
-| `gc` | edit `lazypost.yaml` |
-| `ge` | edit the current environment file |
+| `gc` | edit `lazypost.yaml` inside lazypost |
+| `ge` | edit the current environment file inside lazypost |
 | `yy` | copy the pane content (the raw body in the response pane) |
 | `yc` | copy as curl |
 | `yP` | copy as a Postman collection |
@@ -97,7 +98,9 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 
 | Command | |
 |---|---|
-| `:q` | quit |
+| `:q` | close the editor, or quit |
+| `:w` `:wq` `:x` `:q!` `:e!` | save, save and close, discard, reload from disk (editor) |
+| `:qa!` | quit even with unsaved changes |
 | `:run`, `:r` | send the current request |
 | `:runall`, `:ra` | run the whole collection |
 | `:env [name\|none]` | switch environment, or open the picker |
@@ -105,7 +108,8 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `:unset NAME` | remove a runtime variable |
 | `:vars` | list variables |
 | `:new PATH` | create `PATH.yaml` from a template and open it |
-| `:e [PATH]` | edit the current request or any workspace file |
+| `:e [PATH]` | edit the current request or any workspace file inside lazypost |
+| `:ext [PATH]` | open it in `$EDITOR` instead |
 | `:delete` | delete the request under the cursor |
 | `:curl` | copy as curl |
 | `:postman` | copy as a Postman collection |
@@ -120,7 +124,47 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 
 The command line supports `<C-a>` `<C-e>` `<C-u>` `<C-w>`, arrows, `<Home>` and `<End>`.
 
-## Editor
+## Editing
+
+`i` turns the request pane into a Vim editor for the request file. `:e PATH`, `gc`, `ge`
+and new requests (`a`, `:new`) open the same editor. The pane title shows the file and `[+]`
+while there are unsaved changes; the bottom border validates the YAML as you type, with
+`✓ valid` or the exact error, such as an unknown field.
+
+| Keys | Action |
+|---|---|
+| `h` `j` `k` `l`, arrows | move |
+| `w` `b` `e` `W` `B` `E` `ge` | words |
+| `0` `^` `$` `g_` | line start, first non-blank, line end |
+| `gg` `G` `5G` `{` `}` `%` | file, line number, paragraph, matching bracket |
+| `f` `t` `F` `T` `;` `,` | find a character on the line |
+| `H` `M` `L`, `<C-d>` `<C-u>` `<C-f>` `<C-b>` `<C-e>` `<C-y>`, `zz` `zt` `zb` | screen motions and scrolling |
+| `i` `a` `I` `A` `o` `O` | insert |
+| `d` `c` `y` `>` `<` `gu` `gU` `g~` + motion or text object | operators, for example `dw` `ci"` `yap` `>j` `gUiw` |
+| `dd` `cc` `yy` `>>` `<<` `D` `C` `Y` `x` `X` `s` `S` | line and shortcut forms |
+| `iw` `aw` `iW` `i"` `a'` `` i` `` `i(` `ib` `i{` `iB` `i[` `i<` (and `a…`) | text objects |
+| `p` `P` | paste after / before |
+| `r` `~` `J` | replace a character, toggle case, join lines |
+| `u` `<C-r>` `.` | undo, redo, repeat the last change |
+| `v` `V` | visual and visual line mode, then `d` `c` `y` `>` `<` `u` `U` `~` `r` `J` `p` `o` |
+| `/` `?` `n` `N` `*` `#` | search (smart case, wraps around) |
+| `<C-s>`, `:w` | save |
+| `:wq` `:x` `ZZ` | save and close |
+| `:q` `ZQ` `:q!` `:e!` | close, discard changes, reload from disk |
+
+Counts work everywhere (`3dd`, `2d3w`, `5.`). In insert mode `<CR>` and `o` keep the
+indentation and indent after `key:`, `- key:` and block markers such as `|`, `<Tab>` inserts
+two spaces and `<BS>` removes them together, `<C-w>` deletes a word and `<C-u>` the line.
+Text pasted from the terminal is inserted as it is, without re-indenting.
+
+Yanks and deletes go to the system clipboard, and `p` pastes what you copied elsewhere,
+like `clipboard=unnamedplus` in Neovim.
+
+The editor stays open while you move to other panes with `<C-h>` `<C-j>` `<C-l>` or use the
+leader: `<space>r` saves and sends the request. Moving to another request closes the editor
+when there is nothing to save. `q` and `:qa` refuse to quit with unsaved changes.
+
+## External editor
 
 `e` suspends the interface and opens the file with the first editor found in
 `$LAZYPOST_EDITOR`, `$VISUAL`, `$EDITOR`, then `nvim`, `vim` and `notepad` on Windows or

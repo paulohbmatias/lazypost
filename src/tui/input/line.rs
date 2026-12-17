@@ -27,6 +27,12 @@ impl LineInput {
         &self.text
     }
 
+    pub fn insert_str(&mut self, text: &str) {
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        self.text.insert_str(self.cursor, &text);
+        self.cursor += text.len();
+    }
+
     pub fn cursor_column(&self) -> u16 {
         self.text[..self.cursor].width() as u16
     }

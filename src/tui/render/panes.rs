@@ -10,6 +10,9 @@ use crate::tui::pane::Focus;
 use crate::tui::theme::{badge, bold, fg, GREEN, MUTED, RED, SUBTLE, TEXT};
 
 pub fn render_request(frame: &mut Frame, area: Rect, app: &App) {
+    if let Some(editor) = &app.editor {
+        return super::editor::render(frame, area, app, editor);
+    }
     let focused = app.focus == Focus::Request;
     let mut block =
         pane_block("Request", focused).title(tabs(app.request.tab, focused).right_aligned());

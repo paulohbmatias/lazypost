@@ -4,7 +4,9 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 use crate::tui::app::App;
+use crate::tui::editor::EditorMode;
 use crate::tui::mode::{Mode, NoticeLevel, Overlay, Prompt};
+use crate::tui::pane::Focus;
 use crate::tui::theme::{
     badge, fg, BLUE, CYAN, GREEN, MAGENTA, MUTED, RED, SUBTLE, SURFACE, TEXT, YELLOW,
 };
@@ -23,7 +25,13 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Paragraph::new(Line::from(left)), area);
 
     let mut right = Vec::new();
-    let keys = app.keys.display();
+    let mut keys = app.keys.display();
+    if let Some(editor) = app.editor.as_ref().filter(|_| app.focus == Focus::Request) {
+        keys.push_str(&editor.pending_keys());
+        if editor.is_modified() {
+            right.push(Span::styled("[+]  ", fg(YELLOW)));
+        }
+    }
     if !keys.is_empty() {
         right.push(Span::styled(format!("{keys}  "), fg(YELLOW)));
     }
@@ -55,6 +63,14 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn mode_badge(app: &App) -> (&'static str, ratatui::style::Color) {
+    if let (Mode::Normal, None, Some(mode)) = (&app.mode, &app.overlay, app.editor_mode()) {
+        let color = match mode {
+            EditorMode::Normal => BLUE,
+            EditorMode::Insert => GREEN,
+            EditorMode::Visual { .. } => MAGENTA,
+        };
+        return (mode.label(), color);
+    }
     match (&app.mode, &app.overlay) {
         (Mode::Command, _) => ("COMMAND", YELLOW),
         (Mode::Search, _) => ("SEARCH", YELLOW),

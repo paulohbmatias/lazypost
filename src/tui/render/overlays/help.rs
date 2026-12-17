@@ -9,6 +9,45 @@ use crate::tui::render::frame::{popup_block, scrollbar};
 use crate::tui::render::layout::centered;
 use crate::tui::theme::{bold, fg, CYAN, MAGENTA, MUTED, TEXT};
 
+const EDITOR: &[(&str, &str)] = &[
+    (
+        "i  (request pane or explorer)",
+        "edit the request here; e opens $EDITOR instead",
+    ),
+    ("h j k l  w b e  W B E  ge", "move by character and word"),
+    (
+        "0 ^ $  gg G  5G  { }  %",
+        "line, file, paragraph and bracket motions",
+    ),
+    ("f t F T  ; ,", "find a character on the line"),
+    (
+        "H M L  <C-d> <C-u> <C-f> <C-b>  zz zt zb",
+        "screen motions and scrolling",
+    ),
+    ("i a I A o O", "insert; new lines keep the YAML indentation"),
+    (
+        "d c y > < gu gU g~ + motion",
+        "operators: dw ciw yi\" >j gUiw",
+    ),
+    ("dd cc yy >> <<  D C Y  x X s S", "line and shortcut forms"),
+    ("iw aw i\" a' i( a{ i[ a<", "text objects"),
+    (
+        "p P  r  ~  J  u <C-r>  .",
+        "paste, replace, case, join, undo, redo, repeat",
+    ),
+    ("v V", "visual and visual line, then any operator"),
+    ("/ ? n N * #", "search"),
+    ("<C-s>  :w  :wq  ZZ", "save, save and close"),
+    (
+        ":q  :q!  ZQ  :e!",
+        "close, discard changes, reload from disk",
+    ),
+    (
+        "<C-h> <C-j> <C-k> <C-l>  <space>",
+        "leave the editor or use the leader, it stays open",
+    ),
+];
+
 const SCRIPT_API: &[(&str, &str)] = &[
     (
         "pm.test(name, fn)",
@@ -83,6 +122,13 @@ fn lines() -> Vec<Line<'static>> {
         "5j  3n  2gt",
         "prefix a motion with a number to repeat it",
     ));
+    lines.push(Line::default());
+    lines.push(Line::styled("Editor (i)", bold(MAGENTA)));
+    lines.extend(
+        EDITOR
+            .iter()
+            .map(|(usage, description)| entry(usage, description)),
+    );
     lines.push(Line::default());
     lines.push(Line::styled("Commands", bold(MAGENTA)));
     lines.extend(

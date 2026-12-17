@@ -1,5 +1,6 @@
 mod action;
 mod commands;
+mod editing;
 mod navigation;
 mod pickers;
 mod requests;
@@ -34,11 +35,12 @@ impl App {
             Action::SearchPrevious => self.search_jump(false, count, false),
             Action::ClearSearch => self.search.query.clear(),
             Action::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
-            Action::Quit => self.should_quit = true,
+            Action::Quit => self.quit(),
             Action::Run => self.run_current(),
             Action::RunFolder => self.run_folder(),
             Action::RunAll => self.run_all(),
             Action::Edit => self.edit_current(),
+            Action::EditInline => self.edit_inline_current(),
             Action::NewRequest => self.prompt_new_request(),
             Action::DeleteRequest => self.prompt_delete(),
             Action::Activate => self.activate(),
@@ -65,8 +67,16 @@ impl App {
             Action::ExportPostman => self.export_command(""),
             Action::CopyUrl => self.copy_url(),
             Action::CopyPath => self.copy_path(),
-            Action::EditConfig => self.pending_edit = Some(self.workspace.root.join(CONFIG_FILE)),
+            Action::EditConfig => self.open_inline(self.workspace.root.join(CONFIG_FILE)),
             Action::EditEnvironment => self.edit_environment(),
+        }
+    }
+
+    pub fn quit(&mut self) {
+        if self.has_unsaved_changes() {
+            self.fail("unsaved changes: :w saves, :qa! quits anyway");
+        } else {
+            self.should_quit = true;
         }
     }
 

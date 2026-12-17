@@ -21,12 +21,18 @@ impl App {
             LineEvent::Submit(text) => {
                 self.mode = Mode::Normal;
                 self.search.query = text;
-                if !self.search.query.is_empty() {
+                if let Some(forward) = self.search.editor_forward.take() {
+                    if !self.search.query.is_empty() {
+                        let query = self.search.query.clone();
+                        self.editor_search(&query, forward);
+                    }
+                } else if !self.search.query.is_empty() {
                     self.search_jump(true, 1, true);
                 }
             }
             LineEvent::Cancel => {
                 self.mode = Mode::Normal;
+                self.search.editor_forward = None;
                 self.search.query = std::mem::take(&mut self.search.backup);
             }
             LineEvent::Changed => self.search.query = self.line.text().to_string(),
