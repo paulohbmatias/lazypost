@@ -12,7 +12,9 @@ headers:
   Accept: application/json
 scripts:
   post: |
-    test("answered in under 5 s", response.time < 5000);
+    pm.test("answered in under 5 s", () => {
+      pm.expect(pm.response.responseTime).to.be.below(5000);
+    });
 "#,
     ),
     (
@@ -43,8 +45,10 @@ query:
   trace: "{{$uuid}}"
 scripts:
   post: |
-    test("status is 200", response.status == 200);
-    test("query was echoed", response.json.args.page == "1");
+    pm.test("status is 200", () => pm.response.to.have.status(200));
+    pm.test("query was echoed", () => {
+      pm.expect(pm.response.json().args).to.include({ page: "1" });
+    });
 "#,
     ),
     (
@@ -59,8 +63,12 @@ body:
     tags: [demo, lazypost]
 scripts:
   post: |
-    test("status is 200", response.status == 200);
-    test("body was echoed", response.json.json.user == get("user"));
+    const body = pm.response.json();
+    pm.test("status is 200", () => pm.response.to.be.ok);
+    pm.test("body was echoed", () => {
+      pm.expect(body.json.user).to.equal(pm.environment.get("user"));
+      pm.expect(body.json.tags).to.have.members(["demo", "lazypost"]);
+    });
 "#,
     ),
     (
@@ -74,7 +82,9 @@ body:
     remember: true
 scripts:
   post: |
-    test("form was echoed", response.json.form.user == get("user"));
+    pm.test("form was echoed", () => {
+      pm.response.to.have.jsonBody("form.user", pm.variables.get("user"));
+    });
 "#,
     ),
     (
@@ -82,18 +92,23 @@ scripts:
         r#"name: Login
 method: POST
 url: "{{base_url}}/anything/login"
+headers:
+  X-Signature: "{{signature}}"
 body:
   json:
     username: "{{user}}"
     nonce: "{{nonce}}"
 scripts:
   pre: |
-    set("nonce", uuid());
+    const nonce = require("uuid").v4();
+    pm.environment.set("nonce", nonce);
+    pm.variables.set("signature", CryptoJS.HmacSHA256(nonce, "demo-secret").toString());
   post: |
-    let token = "tok-" + response.json.json.username + "-" + get("nonce");
-    set("token", token);
-    log("token saved: " + token);
-    test("token stored", has("token"));
+    const sent = pm.response.json().json;
+    const token = "tok-" + sent.username + "-" + pm.environment.get("nonce");
+    pm.environment.set("token", token);
+    console.log("token saved:", token);
+    pm.test("token stored", () => pm.expect(pm.environment.has("token")).to.be.true);
 "#,
     ),
     (
@@ -105,9 +120,9 @@ auth:
   bearer: "{{token}}"
 scripts:
   post: |
-    test("authenticated", response.status == 200);
-    test("same token", || {
-      assert(response.json.token == get("token"), "token mismatch");
+    pm.test("authenticated", () => pm.response.to.have.status(200));
+    pm.test("same token", () => {
+      pm.expect(pm.response.json().token).to.equal(pm.environment.get("token"));
     });
 "#,
     ),
@@ -118,7 +133,9 @@ method: GET
 url: "{{base_url}}/status/418"
 scripts:
   post: |
-    test("status is 418", response.status == 418);
+    pm.test("status is 418", () => pm.response.to.have.status(418));
+    const uuid = await pm.sendRequest(pm.environment.get("base_url") + "/uuid");
+    pm.test("side request works", () => pm.expect(uuid.json()).to.have.property("uuid"));
 "#,
     ),
 ];
@@ -153,7 +170,7 @@ headers:
   Accept: application/json
 scripts:
   post: |
-    test("status is 2xx", response.status >= 200 && response.status < 300);
+    pm.test("status is 2xx", () => pm.response.to.be.success);
 "#
     )
 }

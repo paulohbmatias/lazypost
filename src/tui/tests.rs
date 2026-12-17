@@ -260,9 +260,9 @@ body:
     user: "{{user}}"
 scripts:
   post: |
-    test("created", response.status == 201);
-    set("created_path", response.json.path);
-    log("done");
+    pm.test("created", () => pm.response.to.have.status(201));
+    pm.environment.set("created_path", pm.response.json().path);
+    console.log("done");
 "#,
         )
         .unwrap();

@@ -2,13 +2,11 @@ use std::path::{Path, PathBuf};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
-use rhai::{Dynamic, Map};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 use url::Url;
 
 use super::headers::{self, AUTHORIZATION, CONTENT_TYPE};
 use super::template::{BodyTemplate, RequestTemplate};
-use crate::script::pairs_to_map;
 use crate::vars::Vars;
 use crate::workspace::{ApiKeyLocation, Auth, Options};
 
@@ -204,15 +202,14 @@ impl ResolvedRequest {
         }
     }
 
-    pub fn to_script_value(&self) -> Dynamic {
-        let mut map = Map::new();
-        map.insert("method".into(), Dynamic::from(self.method.clone()));
-        map.insert("url".into(), Dynamic::from(self.url.clone()));
-        map.insert(
-            "headers".into(),
-            Dynamic::from(pairs_to_map(&self.headers, true)),
-        );
-        map.insert("body".into(), Dynamic::from(self.body_text()));
-        Dynamic::from(map)
+    pub fn to_script_value(&self, name: &str) -> Json {
+        json!({
+            "name": name,
+            "method": self.method,
+            "url": self.url,
+            "query": {},
+            "headers": headers::to_object(&self.headers),
+            "body": self.body_text(),
+        })
     }
 }

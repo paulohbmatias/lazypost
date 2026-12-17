@@ -9,12 +9,18 @@ src/
 ├── cli/               headless commands: run, init, curl
 ├── workspace/         loading files: config, requests, environments, state, tree, scaffold
 ├── vars/              variable layers, {{placeholder}} parsing, dynamic values
-├── script/            Rhai engine, script API, value conversion
+├── script/            QuickJS engine and the Postman sandbox
+│   ├── engine.rs      runtime, limits, host functions, event loop
+│   ├── host.rs        what scripts change: variables, tests, logs, flow
+│   ├── modules.rs     embedded JavaScript and bundled libraries
+│   └── js/            the sandbox: pm, chai expect/assert, request/response views
 ├── http/              the request pipeline
 │   ├── template.rs    request definition → editable template (what pre scripts see)
 │   ├── resolve.rs     template + variables → concrete request
 │   ├── client.rs      sending with reqwest
 │   ├── response.rs    response model
+│   ├── script_request.rs  pm.sendRequest
+│   ├── flow.rs        setNextRequest in runners
 │   └── pipeline.rs    Job: pre scripts → resolve → send → post scripts → RunOutput
 ├── export/            curl export
 └── tui/
@@ -26,7 +32,7 @@ src/
     ├── actions/       Action enum and everything an action can do
     ├── input/         key handling per mode, keymaps, line editor
     ├── render/        drawing: layout, explorer, panes, status line, popups
-    ├── highlight/     JSON, YAML, Rhai and search highlighting
+    ├── highlight/     JSON, YAML, JavaScript and search highlighting
     ├── worker.rs      background execution of jobs and batches
     ├── runner.rs      collection run progress
     ├── picker.rs      fuzzy finder

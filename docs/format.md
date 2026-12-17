@@ -18,7 +18,7 @@ as `01-login.yaml` control the order of the tree and of the collection runner.
 | `headers` | map | Headers. They override headers from `lazypost.yaml`, case-insensitively. |
 | `auth` | object | See [Auth](#auth). |
 | `body` | object | See [Body](#body). |
-| `scripts` | object | `pre` and `post` Rhai scripts, see [scripting.md](scripting.md). |
+| `scripts` | object | `pre` and `post` JavaScript with the Postman API, see [scripting.md](scripting.md). |
 | `options` | object | See [Options](#options). |
 
 Unknown fields are rejected, so a typo such as `header:` shows up as an error in the
@@ -146,9 +146,9 @@ auth:
   bearer: "{{token}}"
 scripts:
   pre: |
-    request.headers["X-Trace"] = uuid();
+    pm.request.headers.upsert({ key: "X-Trace", value: require("uuid").v4() });
   post: |
-    test("fast enough", response.time < 2000);
+    pm.test("fast enough", () => pm.expect(pm.response.responseTime).to.be.below(2000));
 options:
   timeout: 15
 ```

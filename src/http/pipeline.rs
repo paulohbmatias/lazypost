@@ -3,18 +3,22 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Local};
 use reqwest::cookie::Jar;
+use serde_json::json;
 
 use super::client;
 use super::resolve::{ResolvedRequest, Resolver};
 use super::response::HttpResponse;
+use super::script_request;
 use super::template::RequestTemplate;
-use crate::script::{ScriptRunner, TestResult, VarChange};
+use crate::script::{Event, NextRequest, ScriptRunner, Services, TestResult, VarChange};
 use crate::vars::{VarMap, Vars, RUNTIME_LAYER};
 use crate::workspace::{to_var_map, RequestDef, WorkspaceConfig};
 
 #[derive(Debug, Clone)]
 pub struct Job {
     pub path: PathBuf,
+    pub name: String,
+    pub environment: Option<String>,
     pub def: Result<RequestDef, String>,
     pub config: WorkspaceConfig,
     pub layers: Vec<(String, VarMap)>,
@@ -29,6 +33,8 @@ pub struct RunOutput {
     pub changes: Vec<VarChange>,
     pub missing: Vec<String>,
     pub error: Option<String>,
+    pub skipped: bool,
+    pub next: Option<NextRequest>,
     pub finished_at: Option<DateTime<Local>>,
 }
 
@@ -90,7 +96,18 @@ impl Job {
 
     pub fn execute(&self, runtime: &VarMap, jar: &Arc<Jar>) -> RunOutput {
         let mut output = RunOutput::default();
-        let runner = ScriptRunner::new(self.vars(runtime));
+        let services = Services {
+            request_name: self.name.clone(),
+            environment: self.environment.clone(),
+            send: Some(script_request::sender(jar.clone(), self.config.options.clone())),
+        };
+        let runner = match ScriptRunner::new(self.vars(runtime), services) {
+            Ok(runner) => runner,
+            Err(error) => {
+                output.error = Some(format!("script engine: {error}"));
+                return output;
+            }
+        };
         if let Err(error) = self.run_stages(&runner, jar, &mut output) {
             output.error = Some(error);
         }
@@ -98,6 +115,7 @@ impl Job {
         output.tests = host.tests;
         output.logs = host.logs;
         output.changes = host.changes;
+        output.next = host.next_request;
         output.finished_at = Some(Local::now());
         output
     }
@@ -115,11 +133,14 @@ impl Job {
         let mut template = RequestTemplate::new(def, &self.config)?;
 
         for stage in stages(self.config.scripts.pre.as_ref(), def.scripts.pre.as_ref()) {
-            let scope = runner
-                .run(stage.code, vec![("request", template.to_script_value())])
+            let bindings = json!({ "request": template.to_script_value(&self.name) });
+            let request = runner
+                .run(Event::PreRequest, stage.code, bindings)
                 .map_err(|e| format!("{} pre-script: {e}", stage.label))?;
-            if let Some(request) = scope.get("request") {
-                template.apply_script_value(request);
+            template.apply_script_value(&request);
+            if runner.skip_requested() {
+                output.skipped = true;
+                return Ok(());
             }
         }
 
@@ -131,19 +152,15 @@ impl Job {
         output.sent = Some(resolved.clone());
 
         let response = client::send(&resolved, jar)?;
-        let response_value = response.to_script_value();
-        let request_value = resolved.to_script_value();
+        let bindings = json!({
+            "request": resolved.to_script_value(&self.name),
+            "response": response.to_script_value(),
+        });
         output.response = Some(response);
 
         for stage in stages(self.config.scripts.post.as_ref(), def.scripts.post.as_ref()) {
             runner
-                .run(
-                    stage.code,
-                    vec![
-                        ("response", response_value.clone()),
-                        ("request", request_value.clone()),
-                    ],
-                )
+                .run(Event::Test, stage.code, bindings.clone())
                 .map_err(|e| format!("{} post-script: {e}", stage.label))?;
         }
         Ok(())

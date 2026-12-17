@@ -1,10 +1,8 @@
 use std::time::Duration;
 
-use rhai::{Dynamic, Map};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 
 use super::headers::{self, CONTENT_TYPE};
-use crate::script::{json_to_dynamic, pairs_to_map};
 
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
@@ -60,25 +58,16 @@ impl HttpResponse {
         self.elapsed.as_millis()
     }
 
-    pub fn to_script_value(&self) -> Dynamic {
-        let mut map = Map::new();
-        map.insert("status".into(), Dynamic::from(i64::from(self.status)));
-        map.insert("reason".into(), Dynamic::from(self.reason.clone()));
-        map.insert("url".into(), Dynamic::from(self.url.clone()));
-        map.insert(
-            "headers".into(),
-            Dynamic::from(pairs_to_map(&self.headers, true)),
-        );
-        map.insert("body".into(), Dynamic::from(self.text.clone()));
-        let json = self
-            .json
-            .as_ref()
-            .map(json_to_dynamic)
-            .unwrap_or(Dynamic::UNIT);
-        map.insert("json".into(), json);
-        map.insert("time".into(), Dynamic::from(self.elapsed_ms() as i64));
-        map.insert("size".into(), Dynamic::from(self.body.len() as i64));
-        Dynamic::from(map)
+    pub fn to_script_value(&self) -> Json {
+        json!({
+            "status": self.status,
+            "reason": self.reason,
+            "url": self.url,
+            "header_list": self.headers,
+            "body": self.text,
+            "time": self.elapsed_ms() as u64,
+            "size": self.body.len(),
+        })
     }
 }
 

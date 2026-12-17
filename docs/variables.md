@@ -8,8 +8,9 @@ Variables are looked up from the highest layer down:
 
 | Layer | Source | Lifetime |
 |---|---|---|
+| `local` | `pm.variables.set()` in scripts | that run of the request |
 | `request` | `vars:` in the request file | that request |
-| `runtime` | `set()` in scripts, `:set` in the app, `--var` in the CLI | saved in `.lazypost/state.yaml` |
+| `runtime` | `pm.environment.set()`, `pm.collectionVariables.set()` or `pm.globals.set()` in scripts, `:set` in the app, `--var` in the CLI | saved in `.lazypost/state.yaml` |
 | `env:<name>` | `envs/<name>.yaml` plus `envs/<name>.local.yaml` | while the environment is active |
 | `collection` | `vars:` in `lazypost.yaml` | always |
 
@@ -41,7 +42,7 @@ Preview tab, in the Tests tab and in the CLI output, and drawn in red in the YAM
 ## Resolution order inside a run
 
 1. Collection `pre` script, then request `pre` script. Both see the request *before*
-   substitution and may change it, so a pre script that calls `set("nonce", uuid())` can be
+   substitution and may change it, so a pre script that calls `pm.environment.set("nonce", require("uuid").v4())` can be
    used by `{{nonce}}` in the same request.
 2. Variables are substituted.
 3. The request is sent.

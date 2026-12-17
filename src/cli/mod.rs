@@ -55,10 +55,13 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     let state = State::load(&workspace.root);
     let env_name = env.or_else(|| workspace.initial_env(&state));
     let env_vars = env_name
-        .and_then(|name| workspace.environment(&name).map(|e| e.vars.clone()))
+        .as_ref()
+        .and_then(|name| workspace.environment(name).map(|e| e.vars.clone()))
         .unwrap_or_default();
     let job = Job {
         path: file.clone(),
+        name: workspace.request_name(&file),
+        environment: env_name.clone(),
         def: loaded.def.clone(),
         config: workspace.config.clone(),
         layers: vec![

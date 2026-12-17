@@ -10,25 +10,19 @@ use crate::tui::render::layout::centered;
 use crate::tui::theme::{bold, fg, CYAN, MAGENTA, MUTED, TEXT};
 
 const SCRIPT_API: &[(&str, &str)] = &[
-    (
-        "request",
-        "pre script: method, url, query, headers, body (all editable)",
-    ),
-    (
-        "response",
-        "post script: status, reason, headers, body, json, time, size, url",
-    ),
-    ("get(name) / has(name)", "read a variable"),
-    ("set(name, value) / unset(name)", "write a runtime variable"),
-    ("test(name, bool | || {...})", "record a test"),
-    (
-        "assert(cond, msg) / assert_eq(a, b)",
-        "fail the current test",
-    ),
-    ("log(value) / print(value)", "write to the console tab"),
-    ("json(text) / to_json(value)", "parse and serialize JSON"),
-    ("uuid() now() now_iso() rand_int(a, b)", "generators"),
-    ("base64(s) unbase64(s) url_encode(s) env(name)", "helpers"),
+    ("pm.test(name, fn)", "record a test, fn may take done or be async"),
+    ("pm.expect(value).to...", "chai BDD assertions"),
+    ("pm.response", "code status headers json() text() responseTime"),
+    ("pm.response.to.have.status(200)", "response assertions: header jsonBody jsonSchema"),
+    ("pm.request", "method url headers body, editable in pre scripts"),
+    ("pm.environment / pm.collectionVariables", "get set unset has, saved to state"),
+    ("pm.variables / pm.globals", "local for this run / saved to state"),
+    ("pm.sendRequest(req, cb) / await", "send another request"),
+    ("pm.execution.setNextRequest(name)", "jump in the runner, null stops"),
+    ("pm.execution.skipRequest()", "skip sending from a pre script"),
+    ("console.log / warn / error", "write to the console tab"),
+    ("require(name)", "lodash crypto-js moment uuid chai ajv tv4"),
+    ("_ CryptoJS atob btoa tests[]", "Postman sandbox globals"),
 ];
 
 pub fn render(frame: &mut Frame, area: Rect, scroll: usize) {
@@ -73,7 +67,7 @@ fn lines() -> Vec<Line<'static>> {
             .map(|(usage, description)| entry(usage, description)),
     );
     lines.push(Line::default());
-    lines.push(Line::styled("Scripts (Rhai)", bold(MAGENTA)));
+    lines.push(Line::styled("Scripts (Postman JavaScript)", bold(MAGENTA)));
     lines.extend(
         SCRIPT_API
             .iter()

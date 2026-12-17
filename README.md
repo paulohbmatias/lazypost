@@ -1,7 +1,8 @@
 # lazypost
 
 Postman in the terminal. Requests are plain YAML files you keep in git, scripts are
-[Rhai](https://rhai.rs), and the whole interface is driven by the keyboard with
+Postman-compatible JavaScript (`pm.test`, `pm.expect`, `pm.sendRequest`, CryptoJS, lodash),
+and the whole interface is driven by the keyboard with
 LazyVim-style motions: `hjkl`, counts, `gg`/`G`, `<C-d>`/`<C-u>`, a `<space>` leader with a
 which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 
@@ -31,8 +32,10 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   resolved from the collection, the active environment, runtime values set by scripts and
   request-local `vars`. Dynamic values like `{{$uuid}}` and `{{$env.TOKEN}}` are built in.
   Unknown variables are underlined in red before you send anything.
-- **Scripts.** `pre` scripts can rewrite the request, `post` scripts inspect the response,
-  record tests and chain requests by saving values (`set("token", response.json.token)`).
+- **Postman scripts.** JavaScript on an embedded QuickJS engine with the Postman sandbox:
+  `pm.*`, chai assertions, `pm.sendRequest`, `setNextRequest`, the legacy `tests[]` style
+  and the bundled lodash, crypto-js, moment, uuid, ajv and tv4. Scripts copied from Postman
+  run unchanged.
 - **Collection runner.** Run a folder or the whole collection inside the TUI, or headless
   with `lazypost run` for CI, with a non-zero exit code when a test fails.
 - **Batteries included.** Cookies, redirects, timeouts, bearer/basic/API key auth, JSON,
@@ -97,8 +100,8 @@ body:
     roles: [admin]
 scripts:
   post: |
-    test("created", response.status == 201);
-    set("user_id", response.json.id);
+    pm.test("created", () => pm.response.to.have.status(201));
+    pm.environment.set("user_id", pm.response.json().id);
 ```
 
 ## Documentation
@@ -107,7 +110,7 @@ scripts:
 |---|---|
 | [Request and workspace format](docs/format.md) | every YAML field, bodies, auth, options |
 | [Variables](docs/variables.md) | layers, precedence, dynamic values, environments |
-| [Scripting](docs/scripting.md) | the Rhai API for pre and post scripts, tests |
+| [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
 | [Command line](docs/cli.md) | `run`, `init`, `curl`, CI usage |
 | [Architecture](docs/architecture.md) | how the code is organised |
@@ -117,6 +120,9 @@ Editor completion for the YAML files is available through the JSON schemas in
 
 ## Development
 
+Building needs a C compiler for QuickJS (MSVC Build Tools on Windows, `gcc` or `clang`
+elsewhere).
+
 ```sh
 cargo test
 cargo clippy
@@ -124,5 +130,5 @@ cargo run -- init demo
 cargo run -- demo
 ```
 
-The interface tests render the app into an in-memory terminal and drive it with real key
+`src/script/tests.rs` runs Postman-style scripts against the sandbox. The interface tests render the app into an in-memory terminal and drive it with real key
 events, including requests sent to a local HTTP server, so they need no network.

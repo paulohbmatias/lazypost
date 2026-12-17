@@ -158,6 +158,8 @@ impl App {
     pub fn job(&self, path: &Path) -> Job {
         Job {
             path: path.to_path_buf(),
+            name: self.workspace.request_name(path),
+            environment: self.env_name().map(str::to_string),
             def: self
                 .workspace
                 .requests

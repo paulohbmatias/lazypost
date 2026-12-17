@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 #[command(
     name = "lazypost",
     version,
-    about = "Postman in the terminal: YAML requests, Rhai scripts and LazyVim-style keys",
+    about = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys",
     args_conflicts_with_subcommands = true
 )]
 pub struct Args {

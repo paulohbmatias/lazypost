@@ -32,3 +32,20 @@ pub fn ensure(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
         headers.push((name.to_string(), value.to_string()));
     }
 }
+
+pub fn to_object(headers: &[(String, String)]) -> serde_json::Map<String, serde_json::Value> {
+    let mut object = serde_json::Map::new();
+    for (name, value) in headers {
+        let existing = object.keys().find(|key| key.eq_ignore_ascii_case(name)).cloned();
+        match existing {
+            Some(key) => {
+                let joined = format!("{}, {value}", object[&key].as_str().unwrap_or_default());
+                object.insert(key, joined.into());
+            }
+            None => {
+                object.insert(name.clone(), value.clone().into());
+            }
+        }
+    }
+    object
+}

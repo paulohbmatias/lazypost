@@ -7,7 +7,7 @@ use reqwest::cookie::Jar;
 
 use super::args::RunArgs;
 use super::style::{paint, status, Tone};
-use crate::http::{Job, RunOutput};
+use crate::http::{next_index, Job, RunOutput, MAX_STEPS};
 use crate::workspace::{State, Workspace};
 
 pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
@@ -71,20 +71,32 @@ pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
     let started = Instant::now();
     let mut summary = Summary::default();
 
-    for path in paths {
+    let names: Vec<String> = paths.iter().map(|path| workspace.request_name(path)).collect();
+    let mut current = Some(0);
+    let mut steps = 0;
+    while let Some(index) = current {
+        if steps == MAX_STEPS {
+            println!("{}", paint(format!("stopped after {MAX_STEPS} requests"), Tone::Yellow));
+            break;
+        }
+        steps += 1;
+        let path = &paths[index];
         let job = Job {
-            def: workspace.requests[&path].def.clone(),
-            path,
+            path: path.clone(),
+            name: names[index].clone(),
+            environment: env_name.clone(),
+            def: workspace.requests[path].def.clone(),
             config: workspace.config.clone(),
             layers: layers.clone(),
         };
         let output = job.execute(&state.vars, &jar);
         state.apply(&output.changes);
-        print_output(&workspace, &job, &output, args.verbose);
+        print_output(&job, &output, args.verbose);
         summary.add(&output);
         if args.bail && !output.is_success() {
             break;
         }
+        current = next_index(&names, index, output.next.as_ref());
     }
 
     if args.state {
@@ -107,8 +119,10 @@ fn matches_filters(workspace: &Workspace, path: &Path, filters: &[String]) -> bo
     filters.iter().any(|f| haystack.contains(&f.to_lowercase()))
 }
 
-fn print_output(workspace: &Workspace, job: &Job, output: &RunOutput, verbose: bool) {
-    let mark = if output.is_success() {
+fn print_output(job: &Job, output: &RunOutput, verbose: bool) {
+    let mark = if output.skipped {
+        paint("-", Tone::Dim)
+    } else if output.is_success() {
         paint("✓", Tone::Green)
     } else {
         paint("✗", Tone::Red)
@@ -121,8 +135,11 @@ fn print_output(workspace: &Workspace, job: &Job, output: &RunOutput, verbose: b
     let mut line = format!(
         "{mark} {} {}",
         paint(format!("{method:<7}"), Tone::Bold),
-        workspace.request_name(&job.path)
+        job.name
     );
+    if output.skipped {
+        line.push_str(&format!("  {}", paint("skipped", Tone::Dim)));
+    }
     if let Some(response) = &output.response {
         line.push_str(&format!(
             "  {} {}",

@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
 
-use rhai::{Dynamic, Map};
-use serde_json::{json, Value as Json};
+use serde_json::{json, Map, Value as Json};
 
 use super::headers::{self, CONTENT_TYPE};
-use crate::script::{map_to_var_map, to_text, var_map_to_map};
 use crate::vars::VarMap;
 use crate::workspace::{to_var_map, Auth, Body, Options, RequestDef, WorkspaceConfig};
 
@@ -139,33 +137,26 @@ impl RequestTemplate {
         })
     }
 
-    pub fn to_script_value(&self) -> Dynamic {
-        let mut map = Map::new();
-        map.insert("method".into(), Dynamic::from(self.method.clone()));
-        map.insert("url".into(), Dynamic::from(self.url.clone()));
-        map.insert("query".into(), Dynamic::from(var_map_to_map(&self.query)));
-        map.insert(
-            "headers".into(),
-            Dynamic::from(var_map_to_map(&self.headers)),
-        );
-        let body = self
-            .body
-            .editable_text()
-            .map(Dynamic::from)
-            .unwrap_or(Dynamic::UNIT);
-        map.insert("body".into(), body);
-        Dynamic::from(map)
+    pub fn to_script_value(&self, name: &str) -> Json {
+        json!({
+            "name": name,
+            "method": self.method,
+            "url": self.url,
+            "query": self.query,
+            "headers": self.headers,
+            "body": self.body.editable_text(),
+        })
     }
 
-    pub fn apply_script_value(&mut self, value: &Dynamic) {
-        let Some(map) = value.clone().try_cast::<Map>() else {
+    pub fn apply_script_value(&mut self, value: &Json) {
+        let Some(map) = value.as_object() else {
             return;
         };
         if let Some(method) = map.get("method") {
-            self.method = to_text(method);
+            self.method = json_text(method);
         }
         if let Some(url) = map.get("url") {
-            self.url = to_text(url);
+            self.url = json_text(url);
         }
         replace_if_changed(&mut self.query, map.get("query"));
         replace_if_changed(&mut self.headers, map.get("headers"));
@@ -174,39 +165,49 @@ impl RequestTemplate {
         }
     }
 
-    fn apply_script_body(&mut self, body: &Dynamic) {
+    fn apply_script_body(&mut self, body: &Json) {
         let original = self.body.editable_text();
-        if body.is_unit() {
-            if original.is_some() {
-                self.body = BodyTemplate::Empty;
+        match body {
+            Json::Null => {
+                if original.is_some() {
+                    self.body = BodyTemplate::Empty;
+                }
             }
-            return;
-        }
-        if body.is_map() || body.is_array() {
-            if let Ok(value) = serde_json::to_value(body) {
-                self.body = BodyTemplate::Json(value);
+            Json::Object(_) | Json::Array(_) => self.body = BodyTemplate::Json(body.clone()),
+            other => {
+                let text = json_text(other);
+                if original.as_deref() == Some(text.as_str()) {
+                    return;
+                }
+                if let Some(content_type) = self.body.default_content_type() {
+                    let mut pairs: Vec<(String, String)> = self.headers.clone().into_iter().collect();
+                    headers::ensure(&mut pairs, CONTENT_TYPE, content_type);
+                    self.headers = pairs.into_iter().collect();
+                }
+                self.body = BodyTemplate::Raw(text);
             }
-            return;
         }
-        let text = to_text(body);
-        if original.as_deref() == Some(text.as_str()) {
-            return;
-        }
-        if let Some(content_type) = self.body.default_content_type() {
-            let mut pairs: Vec<(String, String)> = self.headers.clone().into_iter().collect();
-            headers::ensure(&mut pairs, CONTENT_TYPE, content_type);
-            self.headers = pairs.into_iter().collect();
-        }
-        self.body = BodyTemplate::Raw(text);
     }
+}
+
+pub fn json_text(value: &Json) -> String {
+    match value {
+        Json::Null => String::new(),
+        Json::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn object_to_var_map(object: &Map<String, Json>) -> VarMap {
+    object.iter().map(|(key, value)| (key.clone(), json_text(value))).collect()
 }
 
 fn sorted(map: &VarMap) -> BTreeMap<&String, &String> {
     map.iter().collect()
 }
 
-fn replace_if_changed(target: &mut VarMap, value: Option<&Dynamic>) {
-    let Some(updated) = value.and_then(map_to_var_map) else {
+fn replace_if_changed(target: &mut VarMap, value: Option<&Json>) {
+    let Some(updated) = value.and_then(Json::as_object).map(object_to_var_map) else {
         return;
     };
     if sorted(target) != sorted(&updated) {
@@ -217,7 +218,7 @@ fn replace_if_changed(target: &mut VarMap, value: Option<&Dynamic>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::script::ScriptRunner;
+    use crate::script::{Event, ScriptRunner, Services};
     use crate::vars::Vars;
 
     fn template(yaml: &str) -> RequestTemplate {
@@ -229,11 +230,11 @@ mod tests {
     }
 
     fn run_pre(template: &mut RequestTemplate, code: &str) {
-        let runner = ScriptRunner::new(Vars::default());
-        let scope = runner
-            .run(code, vec![("request", template.to_script_value())])
+        let runner = ScriptRunner::new(Vars::default(), Services::default()).unwrap();
+        let request = runner
+            .run(Event::PreRequest, code, json!({ "request": template.to_script_value("t") }))
             .unwrap();
-        template.apply_script_value(scope.get("request").unwrap());
+        template.apply_script_value(&request);
     }
 
     #[test]
@@ -241,19 +242,22 @@ mod tests {
         let mut t = template("url: x\nheaders:\n  A: '1'\nbody:\n  json:\n    a: 1\n");
         run_pre(
             &mut t,
-            r#"request.headers["X-Trace"] = "t"; request.body = #{ b: 2 }; request.method = "PUT";"#,
+            r#"pm.request.headers.add({ key: "X-Trace", value: "t" });
+               pm.request.body.update(JSON.stringify({ b: 2 }));
+               pm.request.method = "put";"#,
         );
         assert_eq!(t.method, "PUT");
         assert_eq!(t.headers.get("X-Trace").map(String::as_str), Some("t"));
-        assert_eq!(t.body, BodyTemplate::Json(json!({ "b": 2 })));
+        assert_eq!(t.body, BodyTemplate::Raw("{\"b\":2}".into()));
+        assert_eq!(t.headers.get(CONTENT_TYPE).map(String::as_str), Some(JSON_CONTENT_TYPE));
     }
 
     #[test]
     fn untouched_body_keeps_its_structure() {
         let mut t = template("url: x\nbody:\n  form:\n    a: 1\n");
-        run_pre(&mut t, r#"let unused = request.body;"#);
+        run_pre(&mut t, "const unused = pm.request.body.raw;");
         assert!(matches!(t.body, BodyTemplate::Form(_)));
-        run_pre(&mut t, r#"request.body = "a=2";"#);
+        run_pre(&mut t, r#"pm.request.body.raw = "a=2";"#);
         assert_eq!(t.body, BodyTemplate::Raw("a=2".into()));
         assert_eq!(
             t.headers.get(CONTENT_TYPE).map(String::as_str),
@@ -262,11 +266,16 @@ mod tests {
     }
 
     #[test]
-    fn unit_comparisons_work_in_assertions() {
-        let runner = ScriptRunner::new(Vars::default());
-        runner
-            .run(r#"let m = #{ id: 1 }; test("has id", || assert(m.id != (), "missing")); test("no x", m.x == ());"#, vec![])
-            .unwrap();
-        assert!(runner.finish().tests.iter().all(|t| t.passed));
+    fn pre_script_edits_url_and_query() {
+        let mut t = template("url: https://a.test/x\nquery:\n  page: 1\n");
+        run_pre(
+            &mut t,
+            r#"pm.request.url.query.upsert({ key: "page", value: "2" });
+               pm.request.url.addQueryParams("sort=name");
+               pm.request.headers.remove("missing");"#,
+        );
+        assert_eq!(t.query.get("page").map(String::as_str), Some("2"));
+        assert_eq!(t.query.get("sort").map(String::as_str), Some("name"));
+        assert_eq!(t.url, "https://a.test/x");
     }
 }

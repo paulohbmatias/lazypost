@@ -8,6 +8,7 @@ pub use template::placeholders;
 pub type VarMap = IndexMap<String, String>;
 
 pub const RUNTIME_LAYER: &str = "runtime";
+pub const LOCAL_LAYER: &str = "local";
 const MAX_DEPTH: usize = 8;
 
 #[derive(Debug, Clone, Default)]
@@ -42,11 +43,28 @@ impl Vars {
     }
 
     pub fn set(&mut self, name: &str, value: String) {
-        self.runtime_mut().insert(name.to_string(), value);
+        self.layer_mut(RUNTIME_LAYER).insert(name.to_string(), value);
+    }
+
+    pub fn set_local(&mut self, name: &str, value: String) {
+        self.layer_mut(LOCAL_LAYER).insert(name.to_string(), value);
     }
 
     pub fn unset(&mut self, name: &str) {
-        self.runtime_mut().shift_remove(name);
+        self.layer_mut(RUNTIME_LAYER).shift_remove(name);
+        self.layer_mut(LOCAL_LAYER).shift_remove(name);
+    }
+
+    pub fn runtime_names(&self) -> Vec<String> {
+        self.layers
+            .iter()
+            .filter(|(layer, _)| layer == RUNTIME_LAYER)
+            .flat_map(|(_, map)| map.keys().cloned())
+            .collect()
+    }
+
+    pub fn resolved(&self) -> VarMap {
+        self.entries().into_iter().map(|var| (var.name, var.value)).collect()
     }
 
     pub fn entries(&self) -> Vec<ResolvedVar> {
@@ -100,15 +118,11 @@ impl Vars {
         }
     }
 
-    fn runtime_mut(&mut self) -> &mut VarMap {
-        let index = match self
-            .layers
-            .iter()
-            .position(|(name, _)| name == RUNTIME_LAYER)
-        {
+    fn layer_mut(&mut self, layer: &str) -> &mut VarMap {
+        let index = match self.layers.iter().position(|(name, _)| name == layer) {
             Some(index) => index,
             None => {
-                self.layers.push((RUNTIME_LAYER.to_string(), VarMap::new()));
+                self.layers.push((layer.to_string(), VarMap::new()));
                 self.layers.len() - 1
             }
         };

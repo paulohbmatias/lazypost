@@ -5,7 +5,7 @@ use std::thread;
 
 use reqwest::cookie::Jar;
 
-use crate::http::{Job, RunOutput};
+use crate::http::{next_index, Job, RunOutput, MAX_STEPS};
 use crate::vars::VarMap;
 
 pub enum WorkerEvent {
@@ -60,13 +60,19 @@ impl Worker {
         let sender = self.sender.clone();
         let jar = self.jar.clone();
         thread::spawn(move || {
-            for (index, job) in jobs.into_iter().enumerate() {
-                if cancel.load(Ordering::Relaxed) {
+            let names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
+            let mut current = (!jobs.is_empty()).then_some(0);
+            let mut steps = 0;
+            while let Some(index) = current {
+                if cancel.load(Ordering::Relaxed) || steps == MAX_STEPS {
                     break;
                 }
+                steps += 1;
+                let job = jobs[index].clone();
                 let _ = sender.send(WorkerEvent::BatchItemStarted { index });
                 let output = job.execute(&runtime, &jar);
                 apply_changes(&mut runtime, &output);
+                current = next_index(&names, index, output.next.as_ref());
                 let _ = sender.send(WorkerEvent::BatchItemFinished {
                     index,
                     job,

@@ -75,8 +75,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "pre": { "type": "string", "description": "Rhai script run before the request is resolved." },
-        "post": { "type": "string", "description": "Rhai script run after the response arrives." }
+        "pre": { "type": "string", "description": "JavaScript run before the request is resolved, with the Postman pm API (pre-request script)." },
+        "post": { "type": "string", "description": "JavaScript run after the response arrives, with the Postman pm API (tests script)." }
       }
     },
     "options": {

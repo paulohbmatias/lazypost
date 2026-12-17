@@ -1,89 +1,209 @@
 # Scripting
 
-Scripts are written in [Rhai](https://rhai.rs/book/), a small JavaScript-like language
-embedded in lazypost. They live in the request file, or in `lazypost.yaml` to run for every
-request.
+Scripts are JavaScript, run by an embedded [QuickJS](https://bellard.org/quickjs/) engine
+(ES2023: `async`/`await`, classes, destructuring, template strings) inside a sandbox that
+reproduces the Postman one. Scripts written for Postman run unchanged: `pm.*`, chai
+assertions, `pm.sendRequest`, the bundled libraries and the legacy globals all work.
+
+Scripts live in the request file, or in `lazypost.yaml` to run for every request (the
+collection script runs first, as in Postman).
 
 ```yaml
 scripts:
   pre: |
-    request.headers["X-Signature"] = base64(request.method + request.url);
+    pm.request.headers.add({ key: "X-Signature", value: CryptoJS.SHA256(pm.request.url.toString()).toString() });
   post: |
-    test("ok", response.status == 200);
-    set("token", response.json.token);
+    pm.test("ok", () => pm.response.to.have.status(200));
+    pm.environment.set("token", pm.response.json().token);
 ```
 
-## pre scripts
-
-Run before variables are substituted. `request` is a map you can change:
-
-| Field | |
+| lazypost | Postman |
 |---|---|
-| `request.method` | string |
-| `request.url` | string, still with `{{placeholders}}` |
-| `request.query` | map of query parameters |
-| `request.headers` | map of headers |
-| `request.body` | body as text, or `()` for multipart, file and empty bodies |
+| `scripts.pre` | Pre-request Script (`pm.info.eventName` is `prerequest`) |
+| `scripts.post` | Tests, also called Post-response (`pm.info.eventName` is `test`) |
 
-Assigning a map or array to `request.body` sends it as JSON. Assigning a string sends it as
-is, keeping the original content type.
+Copying a script from Postman: paste it under `pre: |` or `post: |`, indented by two spaces.
 
-## post scripts
+## Sandbox
 
-Run after the response arrives, also when the status is an error.
-
-| Field | |
+| Global | |
 |---|---|
-| `response.status` | integer |
-| `response.reason` | string, such as `Not Found` |
-| `response.headers` | map with lowercase names; repeated headers are joined with `, ` |
-| `response.body` | body as text |
-| `response.json` | parsed body, or `()` when the body is not JSON |
-| `response.time` | milliseconds |
-| `response.size` | bytes |
-| `response.url` | final URL after redirects |
-| `request` | what was actually sent: `method`, `url`, `headers`, `body` |
+| `pm` | the Postman API, see below |
+| `console.log`, `info`, `warn`, `error`, `debug` | write to the Console tab (and `lazypost run -v`) |
+| `require(name)` | `lodash`, `crypto-js`, `moment`, `uuid`, `chai`, `ajv`, `tv4`, `atob`, `btoa` |
+| `_`, `CryptoJS`, `tv4` | lodash, crypto-js and tv4 without `require` |
+| `atob`, `btoa` | Base64 |
+| `setTimeout`, `setImmediate`, `clearTimeout` | timers, the script waits for them |
+| `expect`, `assert` | chai, same as `pm.expect` |
 
-## Functions
+Top-level `await` works. The bundled libraries are lodash 4.17.21, crypto-js 4.2.0 and
+moment 2.30.1, unmodified. `ajv` and `tv4` are compatible validators covering the common
+JSON Schema keywords (`type`, `required`, `properties`, `items`, `enum`, `const`,
+`minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `minItems`/`maxItems`,
+`additionalProperties: false`, `allOf`/`anyOf`/`oneOf`).
 
-| Function | |
+## pm
+
+| Member | |
 |---|---|
-| `get(name)` | variable value as a string, or `()` |
-| `has(name)` | whether a variable exists |
-| `set(name, value)` | store a runtime variable; maps and arrays are stored as JSON |
-| `unset(name)` | remove a runtime variable |
-| `env(name)` | process environment variable, or `()` |
-| `test(name, condition)` | record a passing or failing test |
-| `test(name, \|\| { ... })` | run a closure as a test; it fails if it throws or returns `false` |
-| `assert(condition)`, `assert(condition, message)` | throw when the condition is false |
-| `assert_eq(actual, expected)` | throw when the values differ |
-| `log(value)`, `print(value)` | write a line to the Console tab |
-| `json(text)` | parse JSON into a map or array |
-| `to_json(value)` | serialize a value as JSON |
-| `uuid()` | random UUID v4 |
-| `now()` | Unix time in milliseconds |
-| `now_iso()` | current UTC time, RFC 3339 |
-| `rand_int(low, high)` | random integer in `low..high` |
-| `base64(text)`, `unbase64(text)` | Base64 |
-| `url_encode(text)` | percent-encoding |
+| `pm.test(name, fn)` | record a test; `fn` may be `async` or take a `done` callback |
+| `pm.test.skip(name, fn)` | record nothing, log that the test was skipped |
+| `pm.expect(value)` | chai BDD assertion |
+| `pm.environment` | variables saved to `.lazypost/state.yaml` |
+| `pm.collectionVariables`, `pm.globals` | same store as `pm.environment` |
+| `pm.variables` | `get` sees every layer; `set` only lasts for this request |
+| `pm.request` | the request, editable in pre scripts |
+| `pm.response` | the response, in post scripts |
+| `pm.cookies` | cookies set by the response: `get`, `has`, `toObject` |
+| `pm.sendRequest(request, callback)` | send another request, see below |
+| `pm.execution.setNextRequest(name)` | choose the next request in the runner, `null` stops it |
+| `pm.execution.skipRequest()` | in a pre script, do not send the request |
+| `pm.info` | `requestName`, `requestId`, `eventName`, `iteration`, `iterationCount` |
+| `pm.iterationData` | empty, data files are not supported |
+
+Each variable scope has `get`, `set`, `unset`, `has`, `clear`, `toObject` and
+`replaceIn(text)` (resolves `{{placeholders}}`). Values are stored as strings: numbers and
+booleans become their text, objects become JSON.
+
+Variables are shared by every scope because lazypost keeps one store per workspace (see
+[variables.md](variables.md)): `pm.environment.set` and `pm.collectionVariables.set` both
+write runtime variables, which take precedence over the environment file.
+
+### pm.request
+
+| Member | |
+|---|---|
+| `method` | string, assignable |
+| `url` | `toString()`, `getHost()`, `getPath()`, `getPathWithQuery()`, `getQueryString()`, `update(text)` |
+| `url.query` | property list of query parameters, `addQueryParams`, `removeQueryParams` |
+| `headers` | property list, case insensitive |
+| `addHeader`, `upsertHeader`, `removeHeader` | header shortcuts |
+| `body.raw` | body as text, assignable; `body.update(text)` |
+
+Property lists have `get`, `has`, `one`, `all`, `toObject`, `count`, `each`, `map`,
+`filter`, `find`, `add({ key, value })`, `upsert({ key, value })`, `remove(name)` and
+`clear`.
+
+Pre scripts run before variables are substituted, so `pm.request.url.toString()` still
+contains `{{placeholders}}`. Replacing the body with `body.raw` keeps the content type of the
+original body. In post scripts `pm.request` describes what was actually sent.
+
+### pm.response
+
+| Member | |
+|---|---|
+| `code` | status code |
+| `status` | reason phrase, such as `Not Found` |
+| `headers` | property list: `get("content-type")`, `has`, `toObject` |
+| `json()`, `text()` | body |
+| `responseTime` | milliseconds |
+| `responseSize`, `size()` | bytes |
+| `cookies` | same as `pm.cookies` |
+
+### Assertions
+
+`pm.expect` is a chai-compatible implementation:
+
+- chains: `to be been is that which and has have with at of same but does still also`
+- flags: `not deep own nested any all ordered`
+- `equal eql above below least most within closeTo a an include contain lengthOf property
+  ownProperty nestedProperty keys members oneOf match string instanceOf satisfy throw
+  respondTo`
+- properties: `ok true false null undefined NaN exist empty finite`
+
+Response assertions, as in Postman:
+
+```js
+pm.response.to.have.status(201);
+pm.response.to.have.status("Created");
+pm.response.to.be.ok;
+pm.response.to.be.success;
+pm.response.to.be.clientError;
+pm.response.to.be.notFound;
+pm.response.to.be.json;
+pm.response.to.have.header("Content-Type", "application/json");
+pm.response.to.have.body(/created/);
+pm.response.to.have.jsonBody("user.id", 7);
+pm.response.to.have.jsonSchema(schema);
+pm.expect(pm.response).to.have.status(200);
+```
+
+`assert` follows chai's assert style: `assert.equal`, `strictEqual`, `deepEqual`, `isTrue`,
+`isArray`, `include`, `lengthOf`, `property`, `throws` and the rest of the common ones.
 
 ## Tests
 
-```rhai
-test("status is 200", response.status == 200);
-
-test("has an id", || {
-  assert(response.json.id != (), "missing id");
+```js
+pm.test("status is 200", () => {
+  pm.response.to.have.status(200);
 });
 
-test("lists users", || {
-  assert_eq(response.json.users.len(), 3);
+pm.test("lists users", () => {
+  const users = pm.response.json().users;
+  pm.expect(users).to.be.an("array").with.lengthOf(3);
+  pm.expect(users[0]).to.include({ active: true });
+});
+
+pm.test("token works", async () => {
+  const me = await pm.sendRequest({ url: pm.environment.get("base_url") + "/me" });
+  pm.expect(me.code).to.equal(200);
 });
 ```
 
-Results appear in the Tests tab, in the response summary (`✓ 3/3`), in the explorer (a red
-`✗` next to the status) and in the runner. A script that throws outside a `test` stops the
-script and is reported as an error.
+A test fails when its function throws or returns a rejected promise. Results appear in the
+Tests tab, in the response summary (`✓ 3/3`), in the explorer (a red `✗` next to the status)
+and in the runner. An error outside `pm.test` stops the script and is reported with its line
+number.
+
+The legacy style also works:
+
+```js
+const data = JSON.parse(responseBody);
+tests["status is 200"] = responseCode.code === 200;
+tests["has id"] = data.id !== undefined;
+postman.setEnvironmentVariable("id", data.id);
+```
+
+Legacy globals: `tests`, `responseBody`, `responseCode`, `responseHeaders`, `responseTime`,
+`responseCookies`, `request`, `environment`, `globals`, `iteration`, `data` and `postman`
+(`setEnvironmentVariable`, `getEnvironmentVariable`, `clearEnvironmentVariable`,
+`setGlobalVariable`, `getGlobalVariable`, `setNextRequest`, `getResponseHeader`,
+`getResponseCookie`).
+
+## Sending requests from a script
+
+```js
+pm.sendRequest({
+  url: pm.environment.get("auth_url") + "/token",
+  method: "POST",
+  header: { "Content-Type": "application/json" },
+  body: { mode: "raw", raw: JSON.stringify({ client_id: pm.environment.get("client_id") }) }
+}, (err, res) => {
+  pm.environment.set("token", res.json().access_token);
+});
+
+const res = await pm.sendRequest(pm.environment.get("base_url") + "/health");
+```
+
+`request` is a URL string or an object with `url`, `method`, `header` (object, array of
+`{ key, value }` or `"Name: value"` lines) and `body` with `mode` `raw`, `urlencoded`,
+`formdata` or `graphql`. Without a callback it returns a promise. The request shares the
+cookie jar and the timeout, redirect and TLS options of the workspace.
+
+## Controlling the runner
+
+```js
+if (pm.response.json().hasMore) {
+  pm.execution.setNextRequest("List page");
+} else {
+  pm.execution.setNextRequest(null);
+}
+```
+
+`setNextRequest` takes a request name (case insensitive when there is no exact match) and
+works in the collection runner and in `lazypost run`. An unknown name ends the run. A run is
+stopped after 10,000 requests to break endless loops. `pm.execution.skipRequest()` in a pre
+script marks the request as skipped and sends nothing.
 
 ## Chaining requests
 
@@ -95,7 +215,7 @@ body:
   json: { username: "{{user}}", password: "{{$env.API_PASSWORD}}" }
 scripts:
   post: |
-    set("token", response.json.token);
+    pm.environment.set("token", pm.response.json().token);
 ```
 
 ```yaml
@@ -108,7 +228,12 @@ auth:
 Runtime variables survive restarts (they are saved in `.lazypost/state.yaml`). In the
 collection runner each request sees the variables set by the previous ones.
 
-## Limits
+## Differences from Postman
 
-Scripts are sandboxed: they cannot touch files or the network, and a script is stopped
-after fifty million operations.
+- Variable scopes share one store, as described above.
+- Not available: `pm.visualizer` (logs a notice), `pm.require` for Postman package
+  libraries, `pm.iterationData` from data files, `pm.vault`, Node modules other than the
+  bundled ones (`fs`, `buffer`, `stream`), and `xml2Json` / `cheerio`.
+- Scripts cannot read files or open sockets except through `pm.sendRequest`.
+- A script is stopped after 60 seconds without returning to lazypost, with 256 MiB of
+  memory at most; timers can wait 30 seconds in total.
