@@ -24,7 +24,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xe0af68),
         orange: rgb(0xff9e64),
         red: rgb(0xf7768e),
-        visual: rgb(0x2d3f76),
+        visual: rgb(0x3d59a1),
     },
     Palette {
         name: "catppuccin-mocha",
@@ -43,7 +43,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xf9e2af),
         orange: rgb(0xfab387),
         red: rgb(0xf38ba8),
-        visual: rgb(0x45475a),
+        visual: rgb(0x585b70),
     },
     Palette {
         name: "kanagawa",
@@ -62,7 +62,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xe6c384),
         orange: rgb(0xffa066),
         red: rgb(0xe46876),
-        visual: rgb(0x223249),
+        visual: rgb(0x2d4f67),
     },
     Palette {
         name: "nord",
@@ -81,7 +81,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xebcb8b),
         orange: rgb(0xd08770),
         red: rgb(0xbf616a),
-        visual: rgb(0x434c5e),
+        visual: rgb(0x4f6484),
     },
     Palette {
         name: "dracula",
@@ -100,7 +100,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xf1fa8c),
         orange: rgb(0xffb86c),
         red: rgb(0xff5555),
-        visual: rgb(0x44475a),
+        visual: rgb(0x5a5f7d),
     },
     Palette {
         name: "everforest",
@@ -119,7 +119,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xdbbc7f),
         orange: rgb(0xe69875),
         red: rgb(0xe67e80),
-        visual: rgb(0x4e5b61),
+        visual: rgb(0x5c6f68),
     },
     Palette {
         name: "gruvbox",
@@ -138,7 +138,7 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xfabd2f),
         orange: rgb(0xfe8019),
         red: rgb(0xfb4934),
-        visual: rgb(0x504945),
+        visual: rgb(0x665c54),
     },
     Palette {
         name: "catppuccin-latte",
@@ -157,6 +157,6 @@ pub const PALETTES: &[Palette] = &[
         yellow: rgb(0xdf8e1d),
         orange: rgb(0xfe640b),
         red: rgb(0xd20f39),
-        visual: rgb(0xc5cff5),
+        visual: rgb(0xaebcf2),
     },
 ];

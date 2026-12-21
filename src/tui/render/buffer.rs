@@ -122,11 +122,14 @@ fn decorate(
     view: &BufferView,
     editor: &Editor,
     row: usize,
-    selection: Option<&Selection>,
+    highlight: Option<&(Selection, Style)>,
 ) -> Line<'static> {
     let text = &editor.lines()[row];
     let mut line = (view.line)(row);
-    if let Some(range) = selection.and_then(|s| selected_columns(s, row, text.chars().count())) {
+    let range = highlight.and_then(|(selection, style)| {
+        selected_columns(selection, row, text.chars().count()).map(|range| (range, *style))
+    });
+    if let Some((range, style)) = range {
         let len = text.chars().count();
         if text.is_empty() || range.1 > len {
             line.spans.push(Span::raw(" "));
@@ -137,11 +140,7 @@ fn decorate(
         } else {
             byte_offset(text, range.1)
         };
-        line = paint(
-            line,
-            &[(byte_offset(text, range.0), end)],
-            Style::new().bg(palette().visual),
-        );
+        line = paint(line, &[(byte_offset(text, range.0), end)], style);
     }
     mark_search(line, view.search)
 }
@@ -160,6 +159,12 @@ pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
     };
     let cursor = editor.cursor();
     let selection = editor.selection();
+    let highlight = selection
+        .map(|selection| (selection, Style::new().bg(palette().visual)))
+        .or_else(|| {
+            let style = Style::new().bg(palette().green).fg(palette().base);
+            editor.yanked().map(|yanked| (yanked, style))
+        });
     let rows = screen_rows(editor, height);
     let mut visible: Vec<usize> = rows.iter().filter(|r| r.first).map(|r| r.row).collect();
     visible.dedup();
@@ -203,7 +208,7 @@ pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
         if decorated.as_ref().is_none_or(|(row, _)| *row != screen.row) {
             decorated = Some((
                 screen.row,
-                decorate(&view, editor, screen.row, selection.as_ref()),
+                decorate(&view, editor, screen.row, highlight.as_ref()),
             ));
         }
         let full = &decorated.as_ref().expect("decorated row").1;

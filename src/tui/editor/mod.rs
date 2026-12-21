@@ -15,6 +15,7 @@ mod visual;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -71,6 +72,8 @@ pub struct Selection {
     pub linewise: bool,
 }
 
+const FLASH_DURATION: Duration = Duration::from_millis(400);
+
 pub struct Editor {
     path: PathBuf,
     buffer: Buffer,
@@ -95,6 +98,7 @@ pub struct Editor {
     folds: Folds,
     wrap: bool,
     read_only: bool,
+    flash: Option<(Selection, Instant)>,
     validator: Validator,
     diagnostic: RefCell<Option<(String, Result<(), String>)>>,
 }
@@ -126,6 +130,7 @@ impl Editor {
             folds: Folds::default(),
             wrap: false,
             read_only: false,
+            flash: None,
             validator,
             diagnostic: RefCell::new(None),
         }
@@ -278,6 +283,24 @@ impl Editor {
         })
     }
 
+    pub fn yanked(&self) -> Option<Selection> {
+        self.flash
+            .filter(|(_, since)| since.elapsed() < FLASH_DURATION)
+            .map(|(selection, _)| selection)
+    }
+
+    pub fn flash_all(&mut self) {
+        self.flash_yank(Selection {
+            start: Pos::default(),
+            end: Pos::new(self.buffer.last_row(), 0),
+            linewise: true,
+        });
+    }
+
+    fn flash_yank(&mut self, selection: Selection) {
+        self.flash = Some((selection, Instant::now()));
+    }
+
     pub fn search_query(&self) -> Option<&str> {
         self.last_search.as_ref().map(|(query, _)| query.as_str())
     }
@@ -333,6 +356,7 @@ impl Editor {
     }
 
     pub fn handle(&mut self, key: KeyEvent, host: &mut dyn Host) -> Event {
+        self.flash = None;
         if self.read_only && ctrl(&key) && key.code == KeyCode::Char('s') {
             return Event::Unhandled(vec![key]);
         }

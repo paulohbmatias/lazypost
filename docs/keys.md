@@ -115,6 +115,9 @@ edit show `read-only here` instead.
 | `<CR>` `r`, `H` `L`, `[` `]` | send, switch request tabs, switch sections |
 | `i` | edit the request; on the YAML section the editor opens on the cursor line |
 
+The selection is painted while you extend it, and whatever you copy flashes green for a moment,
+like in LazyVim. The bottom line then shows how much was copied and, for a single line, its text.
+
 Folds follow the indentation, so they work for JSON, YAML and XML alike: a closed fold shows
 its first line and `··· N lines`, and `yy` on it copies the whole block.
 

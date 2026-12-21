@@ -423,3 +423,17 @@ fn the_editor_folds_yaml_too() {
     s.keys("kdd");
     assert_eq!(s.text(), "name: a\nmethod: GET\n");
 }
+
+#[test]
+fn yanks_flash_the_copied_text_for_a_moment() {
+    let mut s = reader(RESPONSE);
+    s.keys("jf:wyi\"");
+    let flash = s.editor.yanked().expect("the yank flashes");
+    assert_eq!((flash.start.row, flash.end.row), (1, 1));
+    assert_eq!(flash.end.col + 1 - flash.start.col, 36);
+    s.keys("jyy");
+    let flash = s.editor.yanked().expect("the line flashes");
+    assert!(flash.linewise && flash.start.row == 2);
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    assert!(s.editor.yanked().is_none());
+}

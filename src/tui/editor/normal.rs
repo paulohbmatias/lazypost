@@ -1,11 +1,11 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-use super::buffer::Pos;
+use super::buffer::{Buffer, Pos};
 use super::command::{ctrl, parse, Action, Command, InsertAt, Operator, Parsed, Scroll, Target};
 use super::motion::{self, FindSpec, Motion, MotionKind};
 use super::object;
 use super::register::{Host, Register};
-use super::{Editor, EditorMode, Event};
+use super::{Editor, EditorMode, Event, Selection};
 
 pub const INDENT: &str = "  ";
 
@@ -24,6 +24,23 @@ impl Region {
             self.end.row
         };
         (self.start.row, last)
+    }
+
+    fn selection(&self, buffer: &Buffer) -> Option<Selection> {
+        if !self.linewise && self.start >= self.end {
+            return None;
+        }
+        let end = if self.linewise || self.end.col > 0 {
+            Pos::new(self.end.row, self.end.col.saturating_sub(1))
+        } else {
+            let row = self.end.row - 1;
+            Pos::new(row, buffer.line_len(row))
+        };
+        Some(Selection {
+            start: self.start,
+            end,
+            linewise: self.linewise,
+        })
     }
 }
 
@@ -367,6 +384,9 @@ impl Editor {
         let (first, last) = region.rows();
         match operator {
             Operator::Yank => {
+                if let Some(selection) = region.selection(&self.buffer) {
+                    self.flash_yank(selection);
+                }
                 let text = if region.linewise {
                     self.buffer.line_block(first, last)
                 } else {

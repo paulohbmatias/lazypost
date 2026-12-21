@@ -1,6 +1,6 @@
 [package]
 name = "lazypost"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys"
 readme = "README.md"

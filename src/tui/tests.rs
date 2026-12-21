@@ -572,6 +572,16 @@ scripts:
         screen
     }
 
+    fn painted(h: &Harness, color: ratatui::style::Color) -> String {
+        let buffer = h.terminal.backend().buffer();
+        let area = buffer.area;
+        (19..area.height - 2)
+            .flat_map(|y| (34..area.width).map(move |x| (x, y)))
+            .filter(|at| buffer[*at].bg == color)
+            .map(|at| buffer[at].symbol())
+            .collect()
+    }
+
     fn send_and_focus_response(h: &mut Harness) {
         h.press(KeyCode::Enter, KeyModifiers::NONE);
         wait_until(h, |app| app.running.is_empty() && !app.results.is_empty());
@@ -597,7 +607,16 @@ scripts:
         enter(&mut h);
         h.keys("f:wyi\"");
         assert_eq!(h.app.clipboard.last_copied(), Some("/users"));
-        assert!(h.screen().contains("copied 6 chars"));
+        assert!(h
+            .screen()
+            .contains("copied 6 chars inside lazypost: /users"));
+        assert_eq!(painted(&h, crate::tui::theme::palette().green), "/users");
+        h.keys("wviw");
+        h.screen();
+        assert_eq!(painted(&h, crate::tui::theme::palette().visual), "users");
+        h.snapshot("visual");
+        h.keys("y");
+        h.snapshot("yank");
 
         h.keys("ggjza");
         show(&mut h);

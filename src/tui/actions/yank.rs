@@ -13,7 +13,12 @@ impl App {
             focus => Some(self.content(focus).full_text()),
         };
         match text {
-            Some(text) => self.copy(text, "content"),
+            Some(text) => {
+                self.copy(text, "content");
+                if self.reader_has_focus() {
+                    self.reader(self.focus).editor.flash_all();
+                }
+            }
             None => self.notify("nothing to copy"),
         }
     }

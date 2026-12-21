@@ -1,6 +1,6 @@
 mod palettes;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 
 use ratatui::style::{Color, Modifier, Style};
 
@@ -29,17 +29,19 @@ pub struct Palette {
     pub visual: Color,
 }
 
-static CURRENT: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static CURRENT: Cell<usize> = const { Cell::new(0) };
+}
 
 pub fn palette() -> &'static Palette {
-    &PALETTES[CURRENT.load(Ordering::Relaxed).min(PALETTES.len() - 1)]
+    &PALETTES[CURRENT.get().min(PALETTES.len() - 1)]
 }
 
 pub fn set_theme(name: &str) -> bool {
     let wanted = name.trim().to_ascii_lowercase().replace([' ', '_'], "-");
     match PALETTES.iter().position(|p| p.name == wanted) {
         Some(index) => {
-            CURRENT.store(index, Ordering::Relaxed);
+            CURRENT.set(index);
             true
         }
         None => false,

@@ -44,6 +44,16 @@ impl Default for Clipboard {
     }
 }
 
+const EXCERPT_LENGTH: usize = 50;
+
+fn excerpt(text: &str) -> String {
+    if text.chars().count() <= EXCERPT_LENGTH {
+        return text.to_string();
+    }
+    let start: String = text.chars().take(EXCERPT_LENGTH).collect();
+    format!("{start}…")
+}
+
 impl Clipboard {
     pub fn copies(&self) -> usize {
         self.copies
@@ -57,10 +67,14 @@ impl Clipboard {
         } else {
             format!("{} chars", text.chars().count())
         };
+        let excerpt = match lines {
+            1 => format!(": {}", excerpt(text.trim())),
+            _ => String::new(),
+        };
         match self.via {
-            Some(Copied::Terminal) => format!("copied {amount} through the terminal"),
-            Some(Copied::Internal) => format!("copied {amount} inside lazypost"),
-            _ => format!("copied {amount}"),
+            Some(Copied::Terminal) => format!("copied {amount} through the terminal{excerpt}"),
+            Some(Copied::Internal) => format!("copied {amount} inside lazypost{excerpt}"),
+            _ => format!("copied {amount}{excerpt}"),
         }
     }
 
