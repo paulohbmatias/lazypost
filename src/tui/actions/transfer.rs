@@ -36,8 +36,15 @@ impl App {
             Ok(_) => return self.fail("the clipboard is empty"),
             Err(error) => return self.fail(format!("clipboard: {error}")),
         };
+        self.import_text(&text);
+    }
+
+    pub fn import_text(&mut self, text: &str) {
+        if text.trim().is_empty() {
+            return;
+        }
         let target = self.cursor_folder();
-        let result = interop::import_text(&text, &self.workspace.root, &target);
+        let result = interop::import_text(text, &self.workspace.root, &target);
         self.finish_import(result);
     }
 
@@ -116,7 +123,7 @@ impl App {
             "item": [item],
         });
         match serde_json::to_string_pretty(&collection) {
-            Ok(text) => match self.clipboard.copy(text) {
+            Ok(text) => match self.clipboard.copy(text).map(|_| ()) {
                 Ok(()) => self.notify(
                     "copied as a Postman collection: paste it in Postman > Import > Raw text",
                 ),

@@ -234,7 +234,7 @@ pub(super) fn hmac(kind: HashKind, key: &[u8], data: &[u8]) -> Vec<u8> {
 }
 
 fn hmac_with<M: Mac + hmac::digest::KeyInit>(key: &[u8], data: &[u8]) -> Vec<u8> {
-    match <M as Mac>::new_from_slice(key) {
+    match <M as hmac::digest::KeyInit>::new_from_slice(key) {
         Ok(mut mac) => {
             mac.update(data);
             mac.finalize().into_bytes().to_vec()

@@ -72,6 +72,7 @@ impl App {
         match self.mode {
             Mode::Command | Mode::Search | Mode::Prompt(_) => self.line.insert_str(text),
             Mode::Normal if self.editor_has_focus() => self.editor_paste(text),
+            Mode::Normal if self.overlay.is_none() => self.import_text(text),
             Mode::Normal => {}
         }
     }

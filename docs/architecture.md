@@ -23,7 +23,7 @@ src/
 │   ├── script_request.rs  pm.sendRequest
 │   ├── flow.rs        setNextRequest in runners
 │   └── pipeline.rs    Job: pre scripts → resolve → send → post scripts → RunOutput
-├── auth/              request signing: OAuth 1 and 2, AWS SigV4, Digest, JWT, Hawk, EdgeGrid, ASAP
+├── auth/              request signing: OAuth 1 and 2, AWS SigV4, Digest, NTLM, JWT, Hawk, EdgeGrid, ASAP
 ├── interop/           import and export
 │   ├── curl/          tokenizer, curl → request, request → curl
 │   ├── postman/       collection v2.0/v2.1 and environment conversion, URL and field mapping
@@ -98,12 +98,14 @@ against a `Buffer` and reports what the host must do through `Event` (save, clos
 command line, search, leader). Undo snapshots and the `.` recording both start when a key
 arrives in normal mode with nothing pending and end when the editor is back there, so an
 insert session or a visual change is one step. The clipboard is reached through the
-`Host` trait, and `FileKind::validate` in the workspace checks the text as you type.
+`Host` trait; `tui/clipboard.rs` picks the system clipboard or OSC 52 from the
+environment (`SSH_TTY`, `DISPLAY`, `WAYLAND_DISPLAY`, `LAZYPOST_CLIPBOARD`), and
+`FileKind::validate` in the workspace checks the text as you type.
 
 ## Tests
 
 `cargo test` covers variable resolution, scripting, auth signing against published test
-vectors (AWS, OAuth 1, Hawk, EdgeGrid, Digest RFCs, jwt.io), curl import and export, the
+vectors (AWS, OAuth 1, Hawk, EdgeGrid, Digest RFCs, MS-NLMP for NTLMv2, jwt.io), curl import and export, the
 Postman round trip validated with the official v2.1 schema, fuzzy matching, search, line
 editing and the interface. Interface tests render into ratatui's `TestBackend`, press
 real keys and assert on the screen; the live ones start a small HTTP server on localhost.

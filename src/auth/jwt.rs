@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn rsa_and_pss_signatures_verify() {
-        let key = rsa::RsaPrivateKey::from_pkcs8_pem(RSA_KEY).unwrap();
+        let key = rsa::PrivateKey::from_pkcs8_pem(RSA_KEY).unwrap();
         let public = key.to_public_key();
         for (algorithm, pem) in [
             ("RS256", RSA_KEY),

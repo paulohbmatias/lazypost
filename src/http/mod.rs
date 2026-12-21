@@ -10,6 +10,6 @@ mod template;
 
 pub use flow::{next_index, MAX_STEPS};
 pub use pipeline::{Job, RunOutput};
-pub use resolve::{encode_query, PartValue, ResolvedBody, ResolvedRequest};
+pub use resolve::{encode_query, Handshake, PartValue, ResolvedBody, ResolvedRequest};
 pub use response::format_size;
 pub use saved::SavedOutput;

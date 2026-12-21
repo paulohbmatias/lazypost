@@ -194,7 +194,7 @@ mod tests {
                 e = now.timestamp() + 3600
             )
         );
-        let public = rsa::RsaPrivateKey::from_pkcs8_pem(RSA_KEY)
+        let public = rsa::PrivateKey::from_pkcs8_pem(RSA_KEY)
             .unwrap()
             .to_public_key();
         rsa::pkcs1v15::VerifyingKey::<sha2::Sha256>::new(public)
@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn accepts_data_uri_keys() {
-        let der = rsa::RsaPrivateKey::from_pkcs8_pem(RSA_KEY)
+        let der = rsa::PrivateKey::from_pkcs8_pem(RSA_KEY)
             .unwrap()
             .to_pkcs8_der()
             .unwrap();

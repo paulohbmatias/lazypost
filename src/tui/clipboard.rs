@@ -1,26 +1,83 @@
+use std::io::Write;
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+
 use super::editor::Host;
 
-#[derive(Default)]
+pub const CLIPBOARD_VARIABLE: &str = "LAZYPOST_CLIPBOARD";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backend {
+    System,
+    Terminal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Copied {
+    System,
+    Terminal,
+}
+
 pub struct Clipboard {
-    inner: Option<arboard::Clipboard>,
+    backend: Backend,
+    system: Option<arboard::Clipboard>,
+    last: Option<String>,
+    tmux: bool,
+}
+
+impl Default for Clipboard {
+    fn default() -> Clipboard {
+        let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+        Clipboard {
+            backend: choose_backend(&env),
+            system: None,
+            last: None,
+            tmux: env("TMUX").is_some(),
+        }
+    }
 }
 
 impl Clipboard {
-    fn inner(&mut self) -> Result<&mut arboard::Clipboard, String> {
-        if self.inner.is_none() {
-            self.inner = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+    pub fn copy(&mut self, text: String) -> Result<Copied, String> {
+        self.last = Some(text.clone());
+        if self.backend == Backend::System {
+            if let Ok(()) = self
+                .system()
+                .and_then(|clipboard| clipboard.set_text(text.clone()).map_err(|e| e.to_string()))
+            {
+                return Ok(Copied::System);
+            }
         }
-        self.inner
-            .as_mut()
-            .ok_or_else(|| "clipboard unavailable".to_string())
-    }
-
-    pub fn copy(&mut self, text: String) -> Result<(), String> {
-        self.inner()?.set_text(text).map_err(|e| e.to_string())
+        let mut out = std::io::stdout();
+        out.write_all(osc52(&text, self.tmux).as_bytes())
+            .and_then(|()| out.flush())
+            .map_err(|error| format!("could not copy through the terminal: {error}"))?;
+        Ok(Copied::Terminal)
     }
 
     pub fn paste(&mut self) -> Result<String, String> {
-        self.inner()?.get_text().map_err(|e| e.to_string())
+        if self.backend == Backend::System {
+            if let Ok(text) = self
+                .system()
+                .and_then(|clipboard| clipboard.get_text().map_err(|e| e.to_string()))
+            {
+                return Ok(text);
+            }
+        }
+        self.last.clone().ok_or_else(|| {
+            "the system clipboard cannot be read here: paste into lazypost with your terminal instead"
+                .to_string()
+        })
+    }
+
+    fn system(&mut self) -> Result<&mut arboard::Clipboard, String> {
+        if self.system.is_none() {
+            self.system = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+        }
+        self.system
+            .as_mut()
+            .ok_or_else(|| "clipboard unavailable".to_string())
     }
 }
 
@@ -31,5 +88,91 @@ impl Host for Clipboard {
 
     fn write_clipboard(&mut self, text: &str) {
         let _ = self.copy(text.to_string());
+    }
+}
+
+pub fn choose_backend(env: &dyn Fn(&str) -> Option<String>) -> Backend {
+    match env(CLIPBOARD_VARIABLE).as_deref() {
+        Some("osc52" | "terminal") => return Backend::Terminal,
+        Some("system") => return Backend::System,
+        _ => {}
+    }
+    if env("SSH_CONNECTION").is_some() || env("SSH_TTY").is_some() {
+        return Backend::Terminal;
+    }
+    if cfg!(any(windows, target_os = "macos")) {
+        return Backend::System;
+    }
+    if env("DISPLAY").is_some() || env("WAYLAND_DISPLAY").is_some() {
+        Backend::System
+    } else {
+        Backend::Terminal
+    }
+}
+
+pub fn osc52(text: &str, tmux: bool) -> String {
+    let sequence = format!("\x1b]52;c;{}\x07", STANDARD.encode(text));
+    if tmux {
+        format!("\x1bPtmux;{}\x1b\\", sequence.replace('\x1b', "\x1b\x1b"))
+    } else {
+        sequence
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.to_string())
+        }
+    }
+
+    #[test]
+    fn ssh_and_headless_sessions_copy_through_the_terminal() {
+        assert_eq!(
+            choose_backend(&env(&[("SSH_TTY", "/dev/pts/1"), ("DISPLAY", ":0")])),
+            Backend::Terminal
+        );
+        assert_eq!(
+            choose_backend(&env(&[("LAZYPOST_CLIPBOARD", "system"), ("SSH_TTY", "x")])),
+            Backend::System
+        );
+        assert_eq!(
+            choose_backend(&env(&[("LAZYPOST_CLIPBOARD", "osc52")])),
+            Backend::Terminal
+        );
+        if cfg!(all(unix, not(target_os = "macos"))) {
+            assert_eq!(choose_backend(&env(&[])), Backend::Terminal);
+            assert_eq!(
+                choose_backend(&env(&[("WAYLAND_DISPLAY", "wayland-0")])),
+                Backend::System
+            );
+        } else {
+            assert_eq!(choose_backend(&env(&[])), Backend::System);
+        }
+    }
+
+    #[test]
+    fn osc52_encodes_the_text_and_wraps_it_for_tmux() {
+        assert_eq!(osc52("hi", false), "\x1b]52;c;aGk=\x07");
+        assert_eq!(osc52("hi", true), "\x1bPtmux;\x1b\x1b]52;c;aGk=\x07\x1b\\");
+    }
+
+    #[test]
+    fn paste_falls_back_to_the_last_copied_text() {
+        let mut clipboard = Clipboard {
+            backend: Backend::Terminal,
+            system: None,
+            last: None,
+            tmux: false,
+        };
+        assert!(clipboard.paste().is_err());
+        clipboard.last = Some("token".into());
+        assert_eq!(clipboard.paste().unwrap(), "token");
     }
 }

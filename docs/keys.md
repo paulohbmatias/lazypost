@@ -171,6 +171,22 @@ Text pasted from the terminal is inserted as it is, without re-indenting.
 Yanks and deletes go to the system clipboard, and `p` pastes what you copied elsewhere,
 like `clipboard=unnamedplus` in Neovim.
 
+## Clipboard
+
+lazypost copies to the system clipboard on Windows, macOS, X11 and Wayland. Over SSH, or
+on a Linux machine without a desktop, it copies through the terminal with the OSC 52
+escape sequence instead, so `yy` and `yc` land on the clipboard of the computer you are
+typing on. Windows Terminal, WezTerm, kitty, Alacritty, iTerm2, foot and tmux
+(`set -g set-clipboard on`) support it; the status line says `copied ... through the
+terminal` when this path is used.
+
+A terminal does not let programs read its clipboard, so in those sessions `p` pastes the
+last text copied inside lazypost. To bring text from elsewhere, paste it with the
+terminal (`Ctrl+Shift+V` or the right button): in the editor it is inserted, and anywhere
+else a curl command or Postman JSON is imported, like `<space>i`.
+
+`LAZYPOST_CLIPBOARD=system` or `LAZYPOST_CLIPBOARD=osc52` overrides the choice.
+
 The editor stays open while you move to other panes with `<C-h>` `<C-j>` `<C-l>` or use the
 leader: `<space>r` saves and sends the request. Moving to another request closes the editor
 when there is nothing to save. `q` and `:qa` refuse to quit with unsaved changes.

@@ -201,7 +201,7 @@ auth:
 | `hawk` | `authId`, `authKey`, `algorithm`, `user`, `nonce`, `extraData`, `app`, `delegation` |
 | `edgegrid` | `accessToken`, `clientToken`, `clientSecret`, `baseURL`, `headersToSign`, `maxBodySize` |
 | `asap` | `alg`, `kid`, `iss`, `aud`, `sub`, `privateKey`, `claims`, `exp` |
-| `ntlm` | kept for export; lazypost cannot send NTLM yet |
+| `ntlm` | `username` (`DOMAIN\\user` works too), `password`, `domain`, `workstation`; NTLMv2 with the negotiate, challenge and authenticate messages on one HTTP/1.1 connection |
 
 Every parameter supports `{{variables}}`. Auth is inherited: a request without `auth` uses
 the one from the closest `folder.yaml`, then `lazypost.yaml`; `auth: { none: true }` turns

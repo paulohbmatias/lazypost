@@ -35,8 +35,17 @@ pub enum ResolvedBody {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Digest {
-    pub params: auth::Params,
+pub enum Handshake {
+    Digest(auth::Params),
+    Ntlm(auth::Params),
+}
+
+impl Handshake {
+    pub fn params(&self) -> &auth::Params {
+        match self {
+            Handshake::Digest(params) | Handshake::Ntlm(params) => params,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -46,7 +55,7 @@ pub struct ResolvedRequest {
     pub headers: Vec<(String, String)>,
     pub body: ResolvedBody,
     pub options: Options,
-    pub digest: Option<Digest>,
+    pub handshake: Option<Handshake>,
 }
 
 pub struct Resolver<'a> {
@@ -90,9 +99,9 @@ impl<'a> Resolver<'a> {
             headers::ensure(&mut headers, CONTENT_TYPE, content_type);
         }
         let body = self.body(&template.body);
-        let mut digest = None;
+        let mut handshake = None;
         if let Some(auth) = &template.auth {
-            digest = self.apply_auth(auth, &method, &mut headers, &mut url, &body)?;
+            handshake = self.apply_auth(auth, &method, &mut headers, &mut url, &body)?;
         }
         Ok(ResolvedRequest {
             method,
@@ -100,7 +109,7 @@ impl<'a> Resolver<'a> {
             headers,
             body,
             options: template.options.clone(),
-            digest,
+            handshake,
         })
     }
 
@@ -133,7 +142,7 @@ impl<'a> Resolver<'a> {
         headers: &mut Vec<(String, String)>,
         url: &mut Url,
         body: &ResolvedBody,
-    ) -> Result<Option<Digest>, String> {
+    ) -> Result<Option<Handshake>, String> {
         if let Some(token) = &auth.bearer {
             let token = self.text(token);
             headers::ensure(headers, AUTHORIZATION, &format!("Bearer {token}"));
@@ -157,7 +166,10 @@ impl<'a> Resolver<'a> {
                 .map(|p| self.params(p))
                 .unwrap_or_default();
             if kind == "digest" && !params.contains_key("nonce") {
-                return Ok(Some(Digest { params }));
+                return Ok(Some(Handshake::Digest(params)));
+            }
+            if kind == "ntlm" {
+                return Ok(Some(Handshake::Ntlm(params)));
             }
             let bytes = match body {
                 ResolvedBody::Bytes(bytes) => Some(bytes.as_slice()),

@@ -435,7 +435,7 @@ mod tests {
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
         let base = base_string("GET", &fixture.url, &parameters);
-        let public = rsa::RsaPrivateKey::from_pkcs8_pem(RSA_KEY)
+        let public = rsa::PrivateKey::from_pkcs8_pem(RSA_KEY)
             .unwrap()
             .to_public_key();
         rsa::pkcs1v15::VerifyingKey::<sha2::Sha256>::new(public)

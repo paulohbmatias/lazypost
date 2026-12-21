@@ -264,9 +264,6 @@ pub fn auth_in(value: Option<&Value>, warnings: &mut Vec<String>) -> AuthIn {
             if let Some(slot) = auth.params_mut(kind) {
                 *slot = Some(map);
             }
-            if kind == "ntlm" {
-                warnings.push("NTLM auth was imported but lazypost cannot send it yet".into());
-            }
         }
         other => {
             warnings.push(format!(

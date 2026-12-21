@@ -6,6 +6,7 @@ mod hawk;
 mod jws;
 mod jwt;
 mod keys;
+mod ntlm;
 mod oauth1;
 mod oauth2;
 mod support;
@@ -15,6 +16,12 @@ mod testing;
 use chrono::{DateTime, Utc};
 
 pub use digest::{digest_authorization, parse_digest_challenge};
+pub use ntlm::{
+    authenticate_header as ntlm_authenticate, negotiate_header as ntlm_negotiate,
+    parse_challenge as parse_ntlm_challenge, Credentials as NtlmCredentials,
+};
+#[cfg(test)]
+pub use ntlm::{challenge_header as ntlm_test_challenge, verify as ntlm_test_verify};
 
 pub type Params = indexmap::IndexMap<String, String>;
 
@@ -44,7 +51,9 @@ fn sign_at(
         "edgegrid" => edgegrid::sign(params, request, now),
         "asap" => asap::sign(params, request, now),
         "digest" => digest::sign(params, request),
-        "ntlm" => Err("NTLM auth is not supported yet".to_string()),
+        "ntlm" => {
+            Err("NTLM needs a handshake with the server and is sent by the HTTP client".to_string())
+        }
         _ => Err(format!("unsupported auth type '{kind}'")),
     }
 }
@@ -54,7 +63,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rejects_unknown_and_ntlm() {
+    fn rejects_unknown_types() {
         let mut url = url::Url::parse("https://example.com/").unwrap();
         let mut headers = Vec::new();
         let mut request = Signable {
@@ -67,10 +76,6 @@ mod tests {
         assert_eq!(
             sign("nope", &params, &mut request),
             Err("unsupported auth type 'nope'".to_string())
-        );
-        assert_eq!(
-            sign("ntlm", &params, &mut request),
-            Err("NTLM auth is not supported yet".to_string())
         );
     }
 }

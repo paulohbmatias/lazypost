@@ -1,4 +1,4 @@
-use crate::http::{PartValue, ResolvedBody, ResolvedRequest};
+use crate::http::{Handshake, PartValue, ResolvedBody, ResolvedRequest};
 
 pub fn to_curl(request: &ResolvedRequest) -> String {
     let mut parts = vec!["curl".to_string()];
@@ -18,18 +18,27 @@ pub fn to_curl(request: &ResolvedRequest) -> String {
         };
         parts.push(format!("--header {}", quote(&header)));
     }
-    if let Some(digest) = &request.digest {
-        let username = digest
-            .params
+    if let Some(handshake) = &request.handshake {
+        let params = handshake.params();
+        let username = params
             .get("username")
             .map(String::as_str)
             .unwrap_or_default();
-        let password = digest
-            .params
+        let password = params
             .get("password")
             .map(String::as_str)
             .unwrap_or_default();
-        parts.push("--digest".into());
+        let domain = params.get("domain").map(String::as_str).unwrap_or_default();
+        let username = match handshake {
+            Handshake::Ntlm(_) if !domain.is_empty() && !username.contains('\\') => {
+                format!("{domain}\\{username}")
+            }
+            _ => username.to_string(),
+        };
+        parts.push(match handshake {
+            Handshake::Digest(_) => "--digest".into(),
+            Handshake::Ntlm(_) => "--ntlm".into(),
+        });
         parts.push(format!(
             "--user {}",
             quote(&format!("{username}:{password}"))
@@ -92,7 +101,7 @@ mod tests {
             headers: vec![("Content-Type".into(), "application/json".into())],
             body,
             options: Options::default(),
-            digest: None,
+            handshake: None,
         }
     }
 

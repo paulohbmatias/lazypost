@@ -41,7 +41,7 @@ impl Payload {
             headers: self.headers,
             body,
             options,
-            digest: None,
+            handshake: None,
         }
     }
 }

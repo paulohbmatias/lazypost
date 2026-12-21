@@ -1,7 +1,7 @@
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::signature::{RandomizedSigner, SignatureEncoding, Signer};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey as RsaPrivateKey;
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
@@ -120,18 +120,18 @@ pub(super) fn sign_rsa_pss(
         return Err("an RSA private key is required".to_string());
     };
     let key = key.as_ref().clone();
-    let mut rng = rand::rngs::OsRng;
+    let mut rng = getrandom::SysRng;
     let signature = match hash {
-        HashKind::Sha1 => rsa::pss::BlindedSigningKey::<Sha1>::new(key)
+        HashKind::Sha1 => rsa::pss::SigningKey::<Sha1>::new(key)
             .try_sign_with_rng(&mut rng, message)
             .map(|signature| signature.to_vec()),
-        HashKind::Sha256 => rsa::pss::BlindedSigningKey::<Sha256>::new(key)
+        HashKind::Sha256 => rsa::pss::SigningKey::<Sha256>::new(key)
             .try_sign_with_rng(&mut rng, message)
             .map(|signature| signature.to_vec()),
-        HashKind::Sha384 => rsa::pss::BlindedSigningKey::<Sha384>::new(key)
+        HashKind::Sha384 => rsa::pss::SigningKey::<Sha384>::new(key)
             .try_sign_with_rng(&mut rng, message)
             .map(|signature| signature.to_vec()),
-        HashKind::Sha512 => rsa::pss::BlindedSigningKey::<Sha512>::new(key)
+        HashKind::Sha512 => rsa::pss::SigningKey::<Sha512>::new(key)
             .try_sign_with_rng(&mut rng, message)
             .map(|signature| signature.to_vec()),
     };
