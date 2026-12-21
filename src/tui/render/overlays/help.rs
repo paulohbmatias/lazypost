@@ -48,6 +48,36 @@ const EDITOR: &[(&str, &str)] = &[
     ),
 ];
 
+const READER: &[(&str, &str)] = &[
+    (
+        "every motion of the editor",
+        "h j k l w b e f t % gg G H M L <C-d> /, with counts",
+    ),
+    (
+        "v V  y yy yiw yi\" ya{  Y",
+        "select and copy; nothing can change the text",
+    ),
+    ("gj gk", "move through a wrapped line"),
+    (
+        "za zo zc zM zR",
+        "fold and unfold objects, arrays and blocks",
+    ),
+    (
+        "K",
+        "open the value under the cursor in a window you can copy from",
+    ),
+    ("<space>w  :set wrap", "wrap long lines inside the pane"),
+    (
+        "<CR> r  H L  [ ]  i",
+        "send, switch request tabs, sections, edit",
+    ),
+    (
+        "yc yP yu yp  yA",
+        "copy as curl / Postman / URL / path, the whole pane",
+    ),
+    ("<space>?", "this help (? searches backward here)"),
+];
+
 const SCRIPT_API: &[(&str, &str)] = &[
     (
         "pm.test(name, fn)",
@@ -123,6 +153,16 @@ fn lines() -> Vec<Line<'static>> {
         "5j  3n  2gt",
         "prefix a motion with a number to repeat it",
     ));
+    lines.push(Line::default());
+    lines.push(Line::styled(
+        "Request and response panes",
+        bold(palette().magenta),
+    ));
+    lines.extend(
+        READER
+            .iter()
+            .map(|(usage, description)| entry(usage, description)),
+    );
     lines.push(Line::default());
     lines.push(Line::styled("Editor (i)", bold(palette().magenta)));
     lines.extend(

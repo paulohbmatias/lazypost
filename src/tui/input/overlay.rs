@@ -35,6 +35,7 @@ impl App {
             Overlay::Variables { cursor } => self.variables_key(cursor, key),
             Overlay::Picker(picker) => self.picker_key(picker, key),
             Overlay::Runner => self.runner_key(key),
+            Overlay::Value(view) => self.value_key(view, key),
         };
     }
 

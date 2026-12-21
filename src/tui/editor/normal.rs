@@ -59,8 +59,36 @@ fn transform(text: &str, operator: Operator) -> String {
     }
 }
 
+fn passes_through(key: &KeyEvent) -> bool {
+    match key.code {
+        KeyCode::Enter | KeyCode::Esc => true,
+        KeyCode::Char(c) if !ctrl(key) => matches!(c, 'H' | 'L' | '[' | ']' | 'r' | 'q' | 'Z'),
+        _ => false,
+    }
+}
+
+fn changes_text(action: Action) -> bool {
+    match action {
+        Action::Operate(operator, _) => operator != Operator::Yank,
+        Action::Insert(_)
+        | Action::Paste { .. }
+        | Action::Replace(_)
+        | Action::ToggleCaseChar
+        | Action::Join
+        | Action::Undo
+        | Action::Redo
+        | Action::Repeat
+        | Action::SaveAndClose
+        | Action::CloseWithoutSaving => true,
+        _ => false,
+    }
+}
+
 impl Editor {
     pub(super) fn normal_key(&mut self, key: KeyEvent, host: &mut dyn Host) -> Event {
+        if self.read_only && self.pending.is_empty() && passes_through(&key) {
+            return Event::Unhandled(vec![key]);
+        }
         if key.code == KeyCode::Esc
             || (ctrl(&key) && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('[')))
         {
@@ -71,11 +99,18 @@ impl Editor {
         match parse(&self.pending) {
             Parsed::Pending => Event::None,
             Parsed::Invalid => {
-                self.pending.clear();
-                Event::None
+                let keys = std::mem::take(&mut self.pending);
+                if self.read_only {
+                    Event::Unhandled(keys)
+                } else {
+                    Event::None
+                }
             }
             Parsed::Done(command) => {
-                self.pending.clear();
+                let keys = std::mem::take(&mut self.pending);
+                if self.read_only && changes_text(command.action) {
+                    return Event::Unhandled(keys);
+                }
                 self.execute(command, host)
             }
         }
@@ -115,6 +150,17 @@ impl Editor {
             Action::SaveAndClose => return Event::SaveAndClose,
             Action::CloseWithoutSaving => return Event::Close { force: true },
             Action::Leader => return Event::Leader,
+            Action::Fold(fold) => {
+                if let Err(message) = self.folds.apply(fold, self.cursor.row) {
+                    return Event::Message(message.to_string());
+                }
+            }
+            Action::Hover => {
+                return match self.hover_text() {
+                    Some(text) => Event::Hover(text),
+                    None => Event::Message("nothing under the cursor".into()),
+                }
+            }
         }
         Event::None
     }
@@ -153,6 +199,9 @@ impl Editor {
         };
         let allow_end = self.mode != EditorMode::Normal;
         self.cursor = self.buffer.clamp(target, allow_end);
+        if matches!(motion, Motion::SearchNext { .. }) {
+            self.folds.open_containing(self.cursor.row);
+        }
         if motion.is_vertical() {
             return Event::None;
         }
@@ -314,6 +363,7 @@ impl Editor {
     }
 
     pub(super) fn apply(&mut self, operator: Operator, region: Region, host: &mut dyn Host) {
+        let region = self.through_folds(region);
         let (first, last) = region.rows();
         match operator {
             Operator::Yank => {
@@ -400,6 +450,21 @@ impl Editor {
                 self.buffer.insert(start, &text);
                 self.set_cursor(start);
             }
+        }
+    }
+
+    fn through_folds(&self, region: Region) -> Region {
+        if !region.linewise || !self.folds.has_closed() {
+            return region;
+        }
+        let start = self.folds.visible_row(region.start.row);
+        let end = self
+            .folds
+            .last_row_of(self.folds.visible_row(region.end.row));
+        Region {
+            start: Pos::new(start, 0),
+            end: Pos::new(end, 0),
+            linewise: true,
         }
     }
 

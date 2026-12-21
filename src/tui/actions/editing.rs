@@ -91,10 +91,15 @@ impl App {
             }
             Event::Leader => self.keys.pending = Some(' '),
             Event::Message(text) => self.notify(text),
+            Event::Hover(text) => self.open_value(text),
+            Event::Unhandled(_) => {}
         }
     }
 
     pub fn editor_search(&mut self, query: &str, forward: bool) {
+        if !self.editor_has_focus() && self.reader_has_focus() {
+            return self.reader_search(query, forward);
+        }
         if let Some(editor) = self.editor.as_mut() {
             let event = editor.search(query, forward);
             self.editor_event(event);
@@ -200,6 +205,7 @@ impl App {
             }
             "e!" | "edit!" => self.discard_editor_changes(),
             other => match other.parse::<usize>() {
+                Ok(_) if !self.editor_has_focus() => return false,
                 Ok(line) => {
                     if let Some(editor) = self.editor.as_mut() {
                         editor.goto_line(line);
@@ -212,6 +218,9 @@ impl App {
     }
 
     pub fn editor_mode(&self) -> Option<EditorMode> {
+        if self.reader_has_focus() {
+            return Some(self.reader(self.focus).editor.mode());
+        }
         self.editor
             .as_ref()
             .filter(|_| self.focus == Focus::Request)

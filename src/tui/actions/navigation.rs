@@ -29,7 +29,6 @@ impl App {
             Motion::PageUp => self.tree.move_by(-(page as isize) * delta, len),
             Motion::Top => self.tree.move_to(0, len),
             Motion::Bottom => self.tree.move_to(len.saturating_sub(1), len),
-            Motion::Left | Motion::Right | Motion::LineStart => {}
         }
         self.sync_selection();
     }

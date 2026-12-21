@@ -30,6 +30,16 @@ impl App {
             "workspace" | "ws" => self.workspace_command(argument),
             "bd" | "bdelete" => self.close_tab(),
             "bo" | "bonly" => self.close_other_tabs(),
+            "set" if matches!(argument, "wrap" | "nowrap" | "wrap!" | "invwrap") => {
+                let wrap = match argument {
+                    "wrap" => true,
+                    "nowrap" => false,
+                    _ => !self.wrap,
+                };
+                if wrap != self.wrap {
+                    self.toggle_wrap();
+                }
+            }
             "set" => self.set_command(argument),
             "unset" => self.unset_command(argument),
             "vars" => self.overlay = Some(Overlay::Variables { cursor: 0 }),
@@ -137,6 +147,7 @@ impl App {
                 self.tree.move_to(target, rows);
                 self.sync_selection();
             }
+            _ if self.reader_has_focus() => self.reader_goto_line(line_number),
             crate::tui::pane::Focus::Request => self.request.viewport.show_line(target, len, wrap),
             crate::tui::pane::Focus::Response => {
                 self.response.viewport.show_line(target, len, wrap)

@@ -82,18 +82,13 @@ impl Tab for ResponseTab {
 pub enum Motion {
     Down,
     Up,
-    Left,
-    Right,
     HalfDown,
     HalfUp,
     PageDown,
     PageUp,
     Top,
     Bottom,
-    LineStart,
 }
-
-const PAN_STEP: u16 = 4;
 
 #[derive(Debug, Default)]
 pub struct Viewport {
@@ -119,22 +114,6 @@ impl Viewport {
             Motion::PageUp => -((page * count) as isize),
             Motion::Top => -(self.top as isize),
             Motion::Bottom => len as isize,
-            Motion::Left => {
-                self.left = self
-                    .left
-                    .saturating_sub(PAN_STEP.saturating_mul(count as u16));
-                0
-            }
-            Motion::Right => {
-                self.left = self
-                    .left
-                    .saturating_add(PAN_STEP.saturating_mul(count as u16));
-                0
-            }
-            Motion::LineStart => {
-                self.left = 0;
-                0
-            }
         };
         let max = self.max_top(len, wrap) as isize;
         self.top = (self.top as isize + delta).clamp(0, max.max(0)) as usize;

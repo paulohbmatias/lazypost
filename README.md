@@ -55,6 +55,10 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   like buffers in LazyVim. Every workspace remembers its tabs, folded folders and the last
   response of each request, and `<space>W` jumps between recent workspaces. See
   [Workspaces, tabs and sessions](docs/workspaces.md).
+- **Responses you can read like code.** The request and response panes are read-only Vim
+  buffers: a cursor, every motion, `v` and `yi"` to copy a token, folds for JSON objects and
+  arrays (`za`, `zM`, `zR`), soft wrap, and `K` to open a long value in a window that shows
+  all of it.
 - **Themes.** Eight color themes (Tokyo Night, Catppuccin Mocha and Latte, Kanagawa, Nord,
   Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
   saved for next time, see [Themes](docs/themes.md).

@@ -1,5 +1,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::fold::FoldCommand;
 use super::motion::Motion;
 use super::object::{ObjectKind, TextObject};
 
@@ -65,6 +66,8 @@ pub enum Action {
     SaveAndClose,
     CloseWithoutSaving,
     Leader,
+    Fold(FoldCommand),
+    Hover,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,6 +202,8 @@ fn motion(cursor: &mut Cursor) -> Parsed<Motion> {
                 KeyCode::Char('e') => Motion::WordEndBackward { big: false },
                 KeyCode::Char('E') => Motion::WordEndBackward { big: true },
                 KeyCode::Char('_') => Motion::LastNonBlank,
+                KeyCode::Char('j') | KeyCode::Down => Motion::DisplayDown,
+                KeyCode::Char('k') | KeyCode::Up => Motion::DisplayUp,
                 _ => return Parsed::Invalid,
             },
             _ => return Parsed::Invalid,
@@ -360,6 +365,7 @@ pub fn parse(keys: &[KeyEvent]) -> Parsed<Command> {
             '?' => Some(Action::Search { forward: false }),
             ':' => Some(Action::CommandLine),
             ' ' => Some(Action::Leader),
+            'K' => Some(Action::Hover),
             _ => None,
         },
         _ => None,
@@ -400,13 +406,18 @@ pub fn parse(keys: &[KeyEvent]) -> Parsed<Command> {
             }
             'z' => {
                 cursor.index += 1;
-                let scroll = match next_or_pending!(cursor).code {
-                    KeyCode::Char('t') | KeyCode::Enter => Scroll::CursorTop,
-                    KeyCode::Char('z') | KeyCode::Char('.') => Scroll::CursorCenter,
-                    KeyCode::Char('b') | KeyCode::Char('-') => Scroll::CursorBottom,
+                let action = match next_or_pending!(cursor).code {
+                    KeyCode::Char('t') | KeyCode::Enter => Action::Scroll(Scroll::CursorTop),
+                    KeyCode::Char('z') | KeyCode::Char('.') => Action::Scroll(Scroll::CursorCenter),
+                    KeyCode::Char('b') | KeyCode::Char('-') => Action::Scroll(Scroll::CursorBottom),
+                    KeyCode::Char('a') => Action::Fold(FoldCommand::Toggle),
+                    KeyCode::Char('o') => Action::Fold(FoldCommand::Open),
+                    KeyCode::Char('c') => Action::Fold(FoldCommand::Close),
+                    KeyCode::Char('M') => Action::Fold(FoldCommand::CloseAll),
+                    KeyCode::Char('R') => Action::Fold(FoldCommand::OpenAll),
                     _ => return Parsed::Invalid,
                 };
-                return build(count, explicit, Action::Scroll(scroll));
+                return build(count, explicit, action);
             }
             'g' => {
                 if let Some(op) = keys

@@ -27,6 +27,7 @@ impl Harness {
         scaffold(&root).unwrap();
         let mut app = App::new(&root);
         app.settings_path = Some(root.join(".settings").join("config.yaml"));
+        app.clipboard = crate::tui::clipboard::Clipboard::internal();
         Harness {
             app,
             terminal: Terminal::new(TestBackend::new(120, 36)).unwrap(),
@@ -467,7 +468,8 @@ fn edits_workspace_files_from_goto_keys() {
     assert!(h.screen().contains("Edit lazypost.yaml"));
     h.keys("ZQ");
     assert!(h.app.editor.is_none());
-    h.keys("ge");
+    h.press(KeyCode::Char('h'), KeyModifiers::CONTROL)
+        .keys("ge");
     assert!(
         h.app
             .editor
@@ -558,7 +560,74 @@ scripts:
         let mut h = h;
         h.app = App::new(&h.root);
         h.app.settings_path = Some(h.root.join(".settings").join("config.yaml"));
+        h.app.clipboard = crate::tui::clipboard::Clipboard::internal();
         h
+    }
+
+    fn show(h: &mut Harness) -> String {
+        let screen = h.screen();
+        if std::env::var_os("LAZYPOST_PRINT").is_some() {
+            println!("{screen}\n");
+        }
+        screen
+    }
+
+    fn send_and_focus_response(h: &mut Harness) {
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(h, |app| app.running.is_empty() && !app.results.is_empty());
+        h.press(KeyCode::Char('j'), KeyModifiers::CONTROL);
+    }
+
+    #[test]
+    fn response_is_a_read_only_vim_buffer() {
+        let mut h = live_harness();
+        let token = format!("eyJ{}ENDMARK", "x".repeat(150));
+        std::fs::write(
+            h.root.join("envs/dev.yaml"),
+            std::fs::read_to_string(h.root.join("envs/dev.yaml"))
+                .unwrap()
+                .replace("user: maria", &format!("user: {token}")),
+        )
+        .unwrap();
+        h.app.reload(true);
+        send_and_focus_response(&mut h);
+        assert!(!h.screen().contains("ENDMARK"));
+
+        h.keys("/path");
+        enter(&mut h);
+        h.keys("f:wyi\"");
+        assert_eq!(h.app.clipboard.last_copied(), Some("/users"));
+        assert!(h.screen().contains("copied 6 chars"));
+
+        h.keys("ggjza");
+        show(&mut h);
+        assert!(h.screen().contains("··· "));
+        h.keys("zR/body");
+        enter(&mut h);
+        h.keys("K");
+        let screen = show(&mut h);
+        assert!(screen.contains("Value"));
+        assert!(screen.contains("ENDMARK"));
+        h.keys("q");
+        assert!(h.app.overlay.is_none());
+
+        h.keys(":set wrap");
+        enter(&mut h);
+        assert!(show(&mut h).contains("ENDMARK"));
+
+        h.keys("dd");
+        assert!(h.screen().contains("read-only here"));
+        assert!(h.app.results.values().next().is_some());
+    }
+
+    #[test]
+    fn i_on_the_yaml_tab_edits_at_the_same_line() {
+        let mut h = live_harness();
+        h.press(KeyCode::Char('l'), KeyModifiers::CONTROL)
+            .keys("]3j");
+        h.keys("i");
+        let editor = h.app.editor.as_ref().expect("editor opened");
+        assert_eq!(editor.cursor().row, 3);
     }
 
     fn wait_until(h: &mut Harness, done: impl Fn(&App) -> bool) {

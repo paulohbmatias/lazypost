@@ -14,7 +14,8 @@ impl App {
             return;
         };
         if editor.is_idle() && is_window_key(&key) {
-            return self.normal_key(&key);
+            self.normal_key(&key);
+            return;
         }
         let event = editor.handle(key, &mut self.clipboard);
         self.editor_event(event);

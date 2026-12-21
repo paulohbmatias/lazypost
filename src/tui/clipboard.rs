@@ -11,12 +11,14 @@ pub const CLIPBOARD_VARIABLE: &str = "LAZYPOST_CLIPBOARD";
 pub enum Backend {
     System,
     Terminal,
+    Internal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Copied {
     System,
     Terminal,
+    Internal,
 }
 
 pub struct Clipboard {
@@ -24,6 +26,8 @@ pub struct Clipboard {
     system: Option<arboard::Clipboard>,
     last: Option<String>,
     tmux: bool,
+    copies: usize,
+    via: Option<Copied>,
 }
 
 impl Default for Clipboard {
@@ -34,13 +38,57 @@ impl Default for Clipboard {
             system: None,
             last: None,
             tmux: env("TMUX").is_some(),
+            copies: 0,
+            via: None,
         }
     }
 }
 
 impl Clipboard {
+    pub fn copies(&self) -> usize {
+        self.copies
+    }
+
+    pub fn describe_last(&self) -> String {
+        let text = self.last.as_deref().unwrap_or_default();
+        let lines = text.lines().count();
+        let amount = if lines > 1 {
+            format!("{lines} lines")
+        } else {
+            format!("{} chars", text.chars().count())
+        };
+        match self.via {
+            Some(Copied::Terminal) => format!("copied {amount} through the terminal"),
+            Some(Copied::Internal) => format!("copied {amount} inside lazypost"),
+            _ => format!("copied {amount}"),
+        }
+    }
+
     pub fn copy(&mut self, text: String) -> Result<Copied, String> {
+        let copied = self.copy_text(text);
+        self.copies += 1;
+        self.via = copied.as_ref().ok().copied();
+        copied
+    }
+
+    #[cfg(test)]
+    pub fn internal() -> Clipboard {
+        Clipboard {
+            backend: Backend::Internal,
+            ..Clipboard::default()
+        }
+    }
+
+    #[cfg(test)]
+    pub fn last_copied(&self) -> Option<&str> {
+        self.last.as_deref()
+    }
+
+    fn copy_text(&mut self, text: String) -> Result<Copied, String> {
         self.last = Some(text.clone());
+        if self.backend == Backend::Internal {
+            return Ok(Copied::Internal);
+        }
         if self.backend == Backend::System {
             if let Ok(()) = self
                 .system()
@@ -95,6 +143,7 @@ pub fn choose_backend(env: &dyn Fn(&str) -> Option<String>) -> Backend {
     match env(CLIPBOARD_VARIABLE).as_deref() {
         Some("osc52" | "terminal") => return Backend::Terminal,
         Some("system") => return Backend::System,
+        Some("off" | "internal") => return Backend::Internal,
         _ => {}
     }
     if env("SSH_CONNECTION").is_some() || env("SSH_TTY").is_some() {
@@ -170,6 +219,8 @@ mod tests {
             system: None,
             last: None,
             tmux: false,
+            copies: 0,
+            via: None,
         };
         assert!(clipboard.paste().is_err());
         clipboard.last = Some("token".into());

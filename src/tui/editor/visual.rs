@@ -21,6 +21,17 @@ impl Editor {
                 done
             }
         };
+        if self.read_only
+            && matches!(
+                action,
+                VisualAction::Operate(operator) if operator != Operator::Yank
+            ) | matches!(
+                action,
+                VisualAction::Paste | VisualAction::Replace(_) | VisualAction::Join
+            )
+        {
+            return Event::Message("read-only: only y copies here".into());
+        }
         match action {
             VisualAction::Move(motion) => return self.move_cursor(motion, count, explicit),
             VisualAction::Select(object) => {

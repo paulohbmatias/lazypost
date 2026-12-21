@@ -21,7 +21,7 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `r` | send the request |
 | `i` | edit the request inside lazypost, see [Editing](#editing) |
 | `e` | open the request in `$EDITOR` |
-| `w` | toggle line wrap |
+| `w` | toggle line wrap (in the request and response panes `w` is a word motion: use `<space>w`) |
 | `/` `n` `N` | search, next match, previous match (`<Esc>` clears) |
 | `:` | command line |
 | `?` | help |
@@ -87,11 +87,41 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 |---|---|
 | `gc` | edit `lazypost.yaml` inside lazypost |
 | `ge` | edit the current environment file inside lazypost |
-| `yy` | copy the pane content (the raw body in the response pane) |
+| `yy` | copy the pane content in the explorer; in the request and response panes it copies the line |
+| `yA` | copy the whole pane (the raw body in the response pane) |
 | `yc` | copy as curl |
 | `yP` | copy as a Postman collection |
 | `yu` | copy the resolved URL |
 | `yp` | copy the file path |
+
+## Request and response panes
+
+The request and response panes are read-only Vim buffers. Every motion of the
+[editor](#editing) works there with a cursor, and nothing can change the text: keys that would
+edit show `read-only here` instead.
+
+| Keys | Action |
+|---|---|
+| `h` `j` `k` `l` `w` `b` `e` `f` `t` `%` `gg` `G` `H` `M` `L` `<C-d>` `<C-u>` | move, with counts |
+| `v` `V`, then `y` | select and copy |
+| `yy` `Y` `yiw` `yi"` `ya{` `y$` | copy a line, a word, a quoted string, an object |
+| `/` `?` `n` `N` `*` `#` | search; matches inside folds open them |
+| `za` `zo` `zc` | toggle, open or close the fold under the cursor |
+| `zM` `zR` | close or open every fold |
+| `<space>w`, `:set wrap`, `:set nowrap` | wrap long lines inside the pane |
+| `gj` `gk` | move through a wrapped line one screen row at a time |
+| `K` | open the value under the cursor in a window |
+| `:120` | go to line 120 |
+| `<CR>` `r`, `H` `L`, `[` `]` | send, switch request tabs, switch sections |
+| `i` | edit the request; on the YAML section the editor opens on the cursor line |
+
+Folds follow the indentation, so they work for JSON, YAML and XML alike: a closed fold shows
+its first line and `··· N lines`, and `yy` on it copies the whole block.
+
+`K` is made for long values such as tokens. On a string it shows the string without quotes or
+escapes, on a key it shows the value, and on an object or array it shows the whole block. The
+window wraps the text so all of it fits, works like the panes (`v`, `y`, `yi"`, search) and
+closes with `q` or `<Esc>`.
 
 ## Popups
 
@@ -170,6 +200,10 @@ Text pasted from the terminal is inserted as it is, without re-indenting.
 
 Yanks and deletes go to the system clipboard, and `p` pastes what you copied elsewhere,
 like `clipboard=unnamedplus` in Neovim.
+
+The editor folds too: `za` `zo` `zc` `zM` `zR` fold YAML blocks, and `dd` on a closed fold
+deletes the whole block. With wrap on, long lines wrap inside the editor and `gj` `gk` move
+through them.
 
 ## Clipboard
 

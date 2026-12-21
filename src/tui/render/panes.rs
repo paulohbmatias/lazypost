@@ -3,12 +3,13 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
 use ratatui::Frame;
 
+use super::buffer::{self, BufferView};
 use super::frame::{key_hint, pane_block, rule, tabs};
-use super::viewer::{self, ViewerOptions};
 use crate::http::format_size;
 use crate::tui::app::App;
 use crate::tui::highlight::with_placeholders;
-use crate::tui::pane::{Focus, RequestTab, ResponseTab};
+use crate::tui::mode::Mode;
+use crate::tui::pane::Focus;
 use crate::tui::theme::{self, badge, bold, fg, palette};
 
 const HEADER_ROWS: u16 = 2;
@@ -31,15 +32,8 @@ pub fn render_request(frame: &mut Frame, area: Rect, app: &App) {
         block = block.padding(Padding::new(1, 1, HEADER_ROWS, 0));
     }
     let inner = block.inner(area);
-    let content = app.content(Focus::Request);
-    viewer::render(
-        frame,
-        area,
-        block,
-        &content,
-        &app.request.viewport,
-        options(app, app.request.tab == RequestTab::Source),
-    );
+    frame.render_widget(block, area);
+    reader(frame, area, inner, app, Focus::Request);
     if let Some(line) = url_bar {
         header(frame, inner, line);
     }
@@ -60,15 +54,8 @@ pub fn render_response(frame: &mut Frame, area: Rect, app: &App) {
     }
     block = block.padding(Padding::new(1, 1, HEADER_ROWS, 0));
     let inner = block.inner(area);
-    let content = app.content(Focus::Response);
-    viewer::render(
-        frame,
-        area,
-        block,
-        &content,
-        &app.response.viewport,
-        options(app, app.response.tab == ResponseTab::Body),
-    );
+    frame.render_widget(block, area);
+    reader(frame, area, inner, app, Focus::Response);
     header(frame, inner, summary);
 }
 
@@ -141,12 +128,37 @@ fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), middle);
 }
 
-fn options(app: &App, numbers: bool) -> ViewerOptions<'_> {
-    ViewerOptions {
-        wrap: app.wrap,
-        search: &app.search.query,
-        numbers,
-    }
+fn reader(frame: &mut Frame, area: Rect, inner: Rect, app: &App, focus: Focus) {
+    let content = app.content(focus);
+    let reader = app.reader(focus);
+    let focused = app.focus == focus;
+    let search = reader
+        .editor
+        .search_query()
+        .filter(|_| !app.search.query.is_empty())
+        .unwrap_or_default();
+    let line = |row: usize| {
+        if row < content.len() {
+            content.line(row)
+        } else {
+            Line::default()
+        }
+    };
+    buffer::render(
+        frame,
+        BufferView {
+            area,
+            inner,
+            focused,
+            show_cursor: focused
+                && app.mode == Mode::Normal
+                && app.overlay.is_none()
+                && app.keys.pending.is_none(),
+            search,
+            line: &line,
+        },
+        &reader.editor,
+    );
 }
 
 fn summary(app: &App) -> Option<Line<'static>> {

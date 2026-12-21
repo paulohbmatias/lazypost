@@ -63,7 +63,9 @@ impl App {
 
     fn copy(&mut self, text: String, what: &str) {
         match self.clipboard.copy(text) {
-            Ok(super::super::clipboard::Copied::System) => self.notify(format!("copied {what}")),
+            Ok(
+                super::super::clipboard::Copied::System | super::super::clipboard::Copied::Internal,
+            ) => self.notify(format!("copied {what}")),
             Ok(super::super::clipboard::Copied::Terminal) => {
                 self.notify(format!("copied {what} through the terminal"))
             }

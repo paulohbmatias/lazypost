@@ -1,6 +1,8 @@
 mod buffer;
 mod command;
+mod fold;
 mod history;
+mod hover;
 mod insert;
 mod motion;
 mod normal;
@@ -17,11 +19,13 @@ use std::path::{Path, PathBuf};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 pub use buffer::Pos;
+pub use fold::Range as FoldRange;
 pub use register::Host;
-pub use view::{column_of, View};
+pub use view::{column_of, Layout, View};
 
 use buffer::Buffer;
 use command::ctrl;
+use fold::Folds;
 use history::{History, Snapshot};
 use motion::{Context, FindSpec};
 use register::Register;
@@ -56,6 +60,8 @@ pub enum Event {
     Search { forward: bool },
     Leader,
     Message(String),
+    Hover(String),
+    Unhandled(Vec<KeyEvent>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +92,9 @@ pub struct Editor {
     dot_eligible: bool,
     auto_indent_row: Option<usize>,
     view: View,
+    folds: Folds,
+    wrap: bool,
+    read_only: bool,
     validator: Validator,
     diagnostic: RefCell<Option<(String, Result<(), String>)>>,
 }
@@ -114,9 +123,63 @@ impl Editor {
             dot_eligible: false,
             auto_indent_row: None,
             view: View::default(),
+            folds: Folds::default(),
+            wrap: false,
+            read_only: false,
             validator,
             diagnostic: RefCell::new(None),
         }
+        .with_folds()
+    }
+
+    pub fn reader(text: &str) -> Editor {
+        let mut editor = Editor::new(Path::new(""), text, Box::new(|_| Ok(())));
+        editor.read_only = true;
+        editor
+    }
+
+    fn with_folds(mut self) -> Editor {
+        self.folds.refresh(&self.buffer);
+        self
+    }
+
+    pub fn set_wrap(&mut self, wrap: bool) {
+        self.wrap = wrap;
+    }
+
+    pub fn wraps(&self) -> bool {
+        self.wrap
+    }
+
+    pub fn closed_fold_at(&self, row: usize) -> Option<FoldRange> {
+        self.folds.closed_at(row)
+    }
+
+    pub fn layout(&self) -> Layout<'_> {
+        Layout {
+            buffer: &self.buffer,
+            folds: &self.folds,
+            wrap: self.wrap.then(|| self.view.width().max(1)),
+        }
+    }
+
+    pub fn set_position(&mut self, pos: Pos) {
+        self.set_cursor(pos);
+        self.normalize_cursor();
+        self.view.scroll_into_view(&self.layout(), self.cursor);
+    }
+
+    fn normalize_cursor(&mut self) {
+        if self.folds.has_closed() {
+            let row = self.folds.visible_row(self.cursor.row);
+            if row != self.cursor.row {
+                self.cursor = self.buffer.clamp(Pos::new(row, self.cursor.col), false);
+            }
+        }
+    }
+
+    fn keep_cursor_visible(&self) {
+        self.view.scroll_into_view(&self.layout(), self.cursor);
     }
 
     pub fn path(&self) -> &Path {
@@ -145,7 +208,7 @@ impl Editor {
 
     pub fn fit(&self, height: usize, width: usize) {
         self.view.resize(height, width);
-        self.view.scroll_into_view(&self.buffer, self.cursor);
+        self.keep_cursor_visible();
     }
 
     pub fn is_idle(&self) -> bool {
@@ -181,6 +244,8 @@ impl Editor {
         self.buffer.set_text(text);
         self.saved_text = self.buffer.text();
         self.cursor = self.buffer.clamp(self.cursor, false);
+        self.folds.refresh(&self.buffer);
+        self.normalize_cursor();
         true
     }
 
@@ -222,7 +287,8 @@ impl Editor {
         match motion::search(&self.buffer, self.cursor, query, forward) {
             Some(pos) => {
                 self.set_cursor(pos);
-                self.view.scroll_into_view(&self.buffer, self.cursor);
+                self.folds.open_containing(self.cursor.row);
+                self.keep_cursor_visible();
                 Event::None
             }
             None => Event::Message(format!("pattern not found: {query}")),
@@ -232,10 +298,14 @@ impl Editor {
     pub fn goto_line(&mut self, line: usize) {
         let row = line.saturating_sub(1).min(self.buffer.last_row());
         self.set_cursor(Pos::new(row, self.buffer.first_non_blank(row)));
-        self.view.scroll_into_view(&self.buffer, self.cursor);
+        self.folds.open_containing(self.cursor.row);
+        self.keep_cursor_visible();
     }
 
     pub fn paste_text(&mut self, text: &str) {
+        if self.read_only {
+            return;
+        }
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         let starting = self.is_idle();
         if starting {
@@ -258,10 +328,14 @@ impl Editor {
         if starting {
             self.finish_change();
         }
-        self.view.scroll_into_view(&self.buffer, self.cursor);
+        self.folds.refresh(&self.buffer);
+        self.keep_cursor_visible();
     }
 
     pub fn handle(&mut self, key: KeyEvent, host: &mut dyn Host) -> Event {
+        if self.read_only && ctrl(&key) && key.code == KeyCode::Char('s') {
+            return Event::Unhandled(vec![key]);
+        }
         if ctrl(&key) && key.code == KeyCode::Char('s') {
             self.pending.clear();
             match self.mode {
@@ -290,7 +364,11 @@ impl Editor {
         if self.is_idle() {
             self.finish_change();
         }
-        self.view.scroll_into_view(&self.buffer, self.cursor);
+        if !self.read_only {
+            self.folds.refresh(&self.buffer);
+        }
+        self.normalize_cursor();
+        self.keep_cursor_visible();
         event
     }
 
@@ -340,6 +418,8 @@ impl Editor {
                 .map(|(query, forward)| (query.as_str(), *forward)),
             view_top: self.view.top(),
             view_height: self.view.height(),
+            folds: &self.folds,
+            wrap: self.wrap.then(|| self.view.width().max(1)),
         }
     }
 }

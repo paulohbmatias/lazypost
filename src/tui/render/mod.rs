@@ -1,3 +1,4 @@
+pub mod buffer;
 mod editor;
 mod explorer;
 pub mod frame;
@@ -6,7 +7,6 @@ pub mod layout;
 mod overlays;
 mod panes;
 mod statusline;
-mod viewer;
 
 use ratatui::style::Style;
 use ratatui::widgets::Block;

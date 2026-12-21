@@ -10,6 +10,7 @@ mod mode;
 mod overview;
 mod pane;
 mod picker;
+mod reader;
 mod render;
 mod runner;
 #[cfg(test)]

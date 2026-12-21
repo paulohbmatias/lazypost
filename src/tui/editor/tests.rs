@@ -302,3 +302,124 @@ fn scrolling_keeps_the_cursor_visible() {
     s.keys("50Gzz");
     assert_eq!(s.editor.view().top(), 44);
 }
+
+fn reader(text: &str) -> Session {
+    let editor = Editor::reader(text);
+    editor.view().resize(10, 20);
+    Session {
+        editor,
+        host: FakeHost::default(),
+        events: Vec::new(),
+    }
+}
+
+const RESPONSE: &str = "{\n  \"token\": \"abcdefghijklmnopqrstuvwxyz0123456789\",\n  \"user\": {\n    \"id\": 7,\n    \"name\": \"Ana\"\n  },\n  \"ok\": true\n}";
+
+#[test]
+fn reader_moves_and_copies_but_never_changes_the_text() {
+    let mut s = reader(RESPONSE);
+    let original = s.text();
+    s.keys("jf:wyi\"");
+    assert_eq!(
+        s.host.clipboard.as_deref(),
+        Some("abcdefghijklmnopqrstuvwxyz0123456789")
+    );
+    s.keys("ddxp");
+    assert_eq!(s.text(), original);
+    assert!(s
+        .events
+        .iter()
+        .any(|event| matches!(event, Event::Unhandled(keys) if keys.len() == 2)));
+    s.keys("vjy");
+    assert!(s.host.clipboard.as_deref().unwrap().contains("\"user\""));
+    s.keys("Vd");
+    assert_eq!(s.text(), original);
+    assert!(s
+        .events
+        .contains(&Event::Message("read-only: only y copies here".into())));
+}
+
+#[test]
+fn reader_passes_app_keys_through() {
+    let mut s = reader(RESPONSE);
+    s.keys("r<CR>Hyc");
+    let passed: Vec<Vec<char>> = s
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Unhandled(keys) => Some(
+                keys.iter()
+                    .filter_map(|key| match key.code {
+                        KeyCode::Char(c) => Some(c),
+                        KeyCode::Enter => Some('⏎'),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        passed,
+        vec![vec!['r'], vec!['⏎'], vec!['H'], vec!['y', 'c']]
+    );
+}
+
+#[test]
+fn folds_hide_blocks_and_yank_them_whole() {
+    let mut s = reader(RESPONSE);
+    s.keys("2jza");
+    assert_eq!(s.editor.closed_fold_at(2).map(|fold| fold.end), Some(5));
+    s.keys("j");
+    assert_eq!(s.cursor(), (6, 0));
+    s.keys("kyy");
+    assert_eq!(
+        s.host.clipboard.as_deref(),
+        Some("  \"user\": {\n    \"id\": 7,\n    \"name\": \"Ana\"\n  },\n")
+    );
+    s.keys("zR");
+    assert!(s.editor.closed_fold_at(2).is_none());
+    s.keys("zMj");
+    assert_eq!(s.cursor(), (0, 0));
+    s.keys("/Ana<CR>");
+    s.editor.search("Ana", true);
+    assert_eq!(s.cursor().0, 4);
+    assert!(s.editor.closed_fold_at(0).is_none());
+}
+
+#[test]
+fn gj_and_gk_move_through_wrapped_lines() {
+    let mut s = reader(RESPONSE);
+    s.editor.set_wrap(true);
+    s.editor.fit(10, 20);
+    s.keys("jgj");
+    assert_eq!(s.cursor(), (1, 20));
+    s.keys("gj");
+    assert_eq!(s.cursor(), (1, 40));
+    s.keys("gj");
+    assert_eq!(s.cursor().0, 2);
+    s.keys("gkgk");
+    assert_eq!(s.cursor(), (1, 20));
+}
+
+#[test]
+fn k_shows_the_value_under_the_cursor() {
+    let mut s = reader(RESPONSE);
+    s.keys("jK");
+    assert!(s
+        .events
+        .contains(&Event::Hover("abcdefghijklmnopqrstuvwxyz0123456789".into())));
+    s.keys("jK");
+    assert!(s.events.contains(&Event::Hover(
+        "{\n  \"id\": 7,\n  \"name\": \"Ana\"\n}".into()
+    )));
+}
+
+#[test]
+fn the_editor_folds_yaml_too() {
+    let mut s = Session::new("name: a\nheaders:\n  X: 1\n  Y: 2\nmethod: GET\n");
+    s.keys("jzaj");
+    assert_eq!(s.cursor(), (4, 0));
+    s.keys("kdd");
+    assert_eq!(s.text(), "name: a\nmethod: GET\n");
+}

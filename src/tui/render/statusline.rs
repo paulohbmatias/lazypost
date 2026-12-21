@@ -47,6 +47,9 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
 
     let mut right = Vec::new();
     let mut keys = app.keys.display();
+    if app.reader_has_focus() {
+        keys.push_str(&app.reader(app.focus).editor.pending_keys());
+    }
     if let Some(editor) = app.editor.as_ref().filter(|_| app.focus == Focus::Request) {
         keys.push_str(&editor.pending_keys());
         if editor.is_modified() {
@@ -149,6 +152,16 @@ fn hints(app: &App) -> Line<'static> {
             (":q", "close"),
             ("<C-h>", "explorer"),
             ("space r", "send"),
+        ]
+    } else if app.reader_has_focus() {
+        &[
+            ("⏎", "send"),
+            ("v y", "copy"),
+            ("K", "full value"),
+            ("za", "fold"),
+            ("space w", "wrap"),
+            ("i", "edit"),
+            ("space ?", "help"),
         ]
     } else {
         &[

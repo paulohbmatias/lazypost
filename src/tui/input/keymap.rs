@@ -196,24 +196,9 @@ pub const EXPLORER: Keymap = Keymap {
 };
 
 pub const VIEWER: Keymap = Keymap {
-    title: "Request and response panes",
+    title: "Pane keys outside the buffer",
     prefix: None,
-    bindings: &[
-        bind(
-            &[Key::char('h'), Key::code(KeyCode::Left)],
-            Move(Left),
-            "scroll left",
-        ),
-        bind(
-            &[Key::char('l'), Key::code(KeyCode::Right)],
-            Move(Right),
-            "scroll right",
-        ),
-        bind(&[Key::char('0')], Move(LineStart), "scroll to line start"),
-        bind(&[Key::ctrl('e')], Move(Down), "scroll down"),
-        bind(&[Key::ctrl('y')], Move(Up), "scroll up"),
-        bind(&[Key::code(KeyCode::Enter)], Run, "send request"),
-    ],
+    bindings: &[bind(&[Key::code(KeyCode::Enter)], Run, "send request")],
 };
 
 pub const LEADER: Keymap = Keymap {
@@ -274,6 +259,7 @@ pub const YANK: Keymap = Keymap {
     prefix: Some('y'),
     bindings: &[
         bind(&[Key::char('y')], CopyContent, "copy pane content"),
+        bind(&[Key::char('A')], CopyContent, "copy the whole pane"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
         bind(&[Key::char('P')], CopyPostman, "copy as Postman collection"),
         bind(&[Key::char('u')], CopyUrl, "copy resolved URL"),

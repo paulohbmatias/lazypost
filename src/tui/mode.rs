@@ -26,6 +26,7 @@ pub enum Overlay {
     Variables { cursor: usize },
     Picker(Picker),
     Runner,
+    Value(Box<crate::tui::reader::ValueView>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,8 @@
+use unicode_width::UnicodeWidthChar;
+
 use super::buffer::{Buffer, Pos};
+use super::fold::Folds;
+use super::view::{breaks, column_of};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motion {
@@ -6,6 +10,8 @@ pub enum Motion {
     Right,
     Up,
     Down,
+    DisplayUp,
+    DisplayDown,
     NextLineStart,
     PreviousLineStart,
     WordForward {
@@ -100,6 +106,8 @@ pub struct Context<'a> {
     pub search: Option<(&'a str, bool)>,
     pub view_top: usize,
     pub view_height: usize,
+    pub folds: &'a Folds,
+    pub wrap: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,6 +419,64 @@ fn row_motion(buffer: &Buffer, row: usize) -> Pos {
     Pos::new(row, buffer.first_non_blank(row))
 }
 
+fn col_at_width(line: &str, start: usize, end: usize, offset: usize) -> usize {
+    let mut used = 0;
+    for (index, ch) in line.chars().enumerate().skip(start) {
+        if index >= end {
+            return end.saturating_sub(1).max(start);
+        }
+        used += ch.width().unwrap_or(0);
+        if used > offset {
+            return index;
+        }
+    }
+    end.saturating_sub(1).max(start)
+}
+
+fn display_step(context: &Context, width: usize, down: bool) -> Pos {
+    let buffer = context.buffer;
+    let folds = context.folds;
+    let mut row = folds.visible_row(context.cursor.row);
+    let starts = |row: usize| {
+        if folds.closed_at(row).is_some() {
+            vec![0]
+        } else {
+            breaks(buffer.line(row), width)
+        }
+    };
+    let mut segments = starts(row);
+    let mut segment = segments
+        .partition_point(|start| *start <= context.cursor.col)
+        .saturating_sub(1);
+    let line = buffer.line(row);
+    let offset = column_of(line, context.cursor.col) - column_of(line, segments[segment]);
+    for _ in 0..context.count {
+        if down {
+            if segment + 1 < segments.len() {
+                segment += 1;
+            } else if let Some(next) = folds.next_visible(row, buffer.last_row()) {
+                row = next;
+                segments = starts(row);
+                segment = 0;
+            }
+        } else if segment > 0 {
+            segment -= 1;
+        } else if let Some(previous) = folds.previous_visible(row) {
+            row = previous;
+            segments = starts(row);
+            segment = segments.len() - 1;
+        }
+    }
+    let end = segments
+        .get(segment + 1)
+        .copied()
+        .unwrap_or_else(|| buffer.line_len(row));
+    Pos::new(
+        row,
+        col_at_width(buffer.line(row), segments[segment], end, offset),
+    )
+}
+
 pub fn target(context: &Context, motion: Motion) -> Option<Pos> {
     let Context {
         buffer,
@@ -425,11 +491,30 @@ pub fn target(context: &Context, motion: Motion) -> Option<Pos> {
             cursor.row,
             (cursor.col + count).min(buffer.line_len(cursor.row)),
         ),
-        Motion::Up => Pos::new(cursor.row.saturating_sub(count), context.want_col),
-        Motion::Down => Pos::new(
-            (cursor.row + count).min(buffer.last_row()),
+        Motion::Up => Pos::new(
+            context
+                .folds
+                .step(cursor.row, count, false, buffer.last_row()),
             context.want_col,
         ),
+        Motion::Down => Pos::new(
+            context
+                .folds
+                .step(cursor.row, count, true, buffer.last_row()),
+            context.want_col,
+        ),
+        Motion::DisplayUp | Motion::DisplayDown => match context.wrap {
+            Some(width) => display_step(context, width, motion == Motion::DisplayDown),
+            None => Pos::new(
+                context.folds.step(
+                    cursor.row,
+                    count,
+                    motion == Motion::DisplayDown,
+                    buffer.last_row(),
+                ),
+                context.want_col,
+            ),
+        },
         Motion::NextLineStart => row_motion(buffer, cursor.row + count),
         Motion::PreviousLineStart => row_motion(buffer, cursor.row.saturating_sub(count)),
         Motion::WordForward { big } => repeat(&|pos| word_forward(buffer, pos, big)),
@@ -518,6 +603,8 @@ mod tests {
             search: None,
             view_top: 0,
             view_height: 20,
+            folds: &Folds::default(),
+            wrap: None,
         };
         target(&context, motion).unwrap()
     }

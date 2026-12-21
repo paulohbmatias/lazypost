@@ -6,24 +6,27 @@ use crate::tui::app::App;
 use crate::tui::pane::Focus;
 
 impl App {
-    pub(super) fn normal_key(&mut self, key: &KeyEvent) {
+    pub(crate) fn normal_key(&mut self, key: &KeyEvent) -> bool {
         if let Some(prefix) = self.keys.pending.take() {
             let count = self.keys.take_count();
-            if let Some(action) = prefix_keymap(prefix).and_then(|keymap| keymap.find(key)) {
+            let action = prefix_keymap(prefix).and_then(|keymap| keymap.find(key));
+            if let Some(action) = action {
                 self.perform(action, count);
             }
-            return;
+            return action.is_some();
         }
         if let Some(digit) = digit(key) {
             if self.keys.accepts_digit(digit) {
                 self.keys.push_digit(digit);
-                return;
+                return true;
             }
         }
         let count = self.keys.take_count();
-        if let Some(action) = self.lookup(key) {
+        let action = self.lookup(key);
+        if let Some(action) = action {
             self.perform(action, count);
         }
+        action.is_some()
     }
 
     fn lookup(&self, key: &KeyEvent) -> Option<Action> {

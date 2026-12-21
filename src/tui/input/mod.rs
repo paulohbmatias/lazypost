@@ -96,6 +96,8 @@ impl App {
                 }
                 if self.editor_has_focus() {
                     self.editor_key(key);
+                } else if self.reader_has_focus() {
+                    self.reader_key(key);
                 } else {
                     self.normal_key(&key);
                 }
