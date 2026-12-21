@@ -1,11 +1,12 @@
 use std::cell::RefMut;
 use std::path::PathBuf;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::app::App;
 use super::content::Content;
 use super::editor::{Editor, Event, Pos};
+use super::input::is_window_key;
 use super::mode::{Mode, Overlay};
 use super::pane::{Focus, RequestTab, Tab};
 
@@ -43,11 +44,38 @@ impl Readers {
             _ => &mut self.request,
         }
     }
+
+    pub fn take_jumped(&mut self) -> bool {
+        [&mut self.request, &mut self.response]
+            .into_iter()
+            .flatten()
+            .filter_map(|reader| reader.editor.take_jumped().then_some(()))
+            .count()
+            > 0
+    }
 }
 
 pub struct ValueView {
     pub title: String,
     pub editor: Editor,
+    pub variables_cursor: Option<usize>,
+}
+
+impl ValueView {
+    pub fn new(title: String, text: &str) -> ValueView {
+        let mut editor = Editor::reader(text);
+        editor.set_wrap(true);
+        ValueView {
+            title,
+            editor,
+            variables_cursor: None,
+        }
+    }
+
+    fn parent(&self) -> Option<Overlay> {
+        self.variables_cursor
+            .map(|cursor| Overlay::Variables { cursor })
+    }
 }
 
 impl std::fmt::Debug for ValueView {
@@ -65,12 +93,6 @@ fn signature(content: &Content) -> Signature {
         }
         Content::Styled(_) => Signature::Text(content.full_text()),
     }
-}
-
-fn is_window_key(key: &KeyEvent) -> bool {
-    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
-        || (ctrl && matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l')))
 }
 
 impl App {
@@ -157,6 +179,7 @@ impl App {
             Event::Leader => self.keys.pending = Some(' '),
             Event::Message(text) => self.notify(text),
             Event::Hover(text) => self.open_value(text),
+            Event::Variable(name) => self.open_variable(&name),
         }
     }
 
@@ -191,9 +214,7 @@ impl App {
 
     pub fn open_value(&mut self, text: String) {
         let title = format!("Value · {} chars", text.chars().count());
-        let mut editor = Editor::reader(&text);
-        editor.set_wrap(true);
-        self.overlay = Some(Overlay::Value(Box::new(ValueView { title, editor })));
+        self.overlay = Some(Overlay::Value(Box::new(ValueView::new(title, &text))));
     }
 
     pub(super) fn value_key(
@@ -202,7 +223,7 @@ impl App {
         key: &KeyEvent,
     ) -> Option<Overlay> {
         if matches!(key.code, KeyCode::Esc | KeyCode::Char('q')) && view.editor.is_idle() {
-            return None;
+            return view.parent();
         }
         let copies = self.clipboard.copies();
         let event = view.editor.handle(*key, &mut self.clipboard);
@@ -216,8 +237,12 @@ impl App {
                     .iter()
                     .any(|key| matches!(key.code, KeyCode::Esc | KeyCode::Char('q'))) =>
             {
-                return None
+                return view.parent()
             }
+            Event::Variable(name) => match self.variable_view(&name) {
+                Ok(variable) => return Some(Overlay::Value(Box::new(variable))),
+                Err(message) => self.fail(message),
+            },
             _ => {}
         }
         Some(Overlay::Value(view))

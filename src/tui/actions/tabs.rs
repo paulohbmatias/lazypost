@@ -63,6 +63,7 @@ impl App {
             .unwrap_or(0) as isize;
         let next = (current + step).rem_euclid(tabs.len() as isize) as usize;
         let path = tabs[next].path.clone();
+        self.jumps.settle_in_explorer();
         self.select(&path);
     }
 
@@ -80,6 +81,7 @@ impl App {
         let Some(index) = self.tabs.iter().position(|tab| *tab == selected) else {
             return;
         };
+        self.jumps.settle_in_explorer();
         self.tabs.remove(index);
         if let Some(path) = self
             .tabs

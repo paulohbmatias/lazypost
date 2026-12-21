@@ -67,6 +67,16 @@ impl App {
                             self.notify(format!("copied {}", entry.name));
                         }
                     }
+                    KeyCode::Char('K') | KeyCode::Enter => {
+                        match entry.map(|entry| self.variable_view(&entry.name)) {
+                            Some(Ok(mut view)) => {
+                                view.variables_cursor = Some(cursor);
+                                return Some(Overlay::Value(Box::new(view)));
+                            }
+                            Some(Err(message)) => self.fail(message),
+                            None => {}
+                        }
+                    }
                     KeyCode::Char('?') => return Some(Overlay::Help { scroll: 0 }),
                     _ => {}
                 }

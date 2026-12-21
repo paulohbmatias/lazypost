@@ -47,6 +47,11 @@ impl Areas {
 pub fn centered(area: Rect, width_percent: u16, height_percent: u16) -> Rect {
     let width = (area.width * width_percent / 100).max(30).min(area.width);
     let height = (area.height * height_percent / 100).max(8).min(area.height);
+    sized(area, width, height)
+}
+
+pub fn sized(area: Rect, width: u16, height: u16) -> Rect {
+    let (width, height) = (width.min(area.width), height.min(area.height));
     Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,

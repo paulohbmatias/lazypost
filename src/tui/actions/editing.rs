@@ -92,7 +92,12 @@ impl App {
             Event::Leader => self.keys.pending = Some(' '),
             Event::Message(text) => self.notify(text),
             Event::Hover(text) => self.open_value(text),
-            Event::Unhandled(_) => {}
+            Event::Variable(name) => self.open_variable(&name),
+            Event::Unhandled(keys) => {
+                for key in &keys {
+                    self.normal_key(key);
+                }
+            }
         }
     }
 

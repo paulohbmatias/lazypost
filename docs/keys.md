@@ -16,6 +16,7 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `gg` `G` | top / bottom |
 | `<C-h>` `<C-l>` `<C-k>` `<C-j>` | focus explorer / detail / request / response |
 | `<Tab>` `<S-Tab>` | next / previous pane |
+| `<C-o>` `<C-i>` | previous / next position, see [Jump list](#jump-list) |
 | `H` `L` | previous / next open request tab |
 | `[` `]`, `gT` `gt` | previous / next section of the request or response pane |
 | `r` | send the request |
@@ -74,6 +75,7 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>bp` | keep the request open as a tab, or unpin it |
 | `<space>bn` `<space>bb` | next / previous tab |
 | `<space>v` | variables |
+| `<space>k` | values of the variables used by this request |
 | `<space>n` | new request |
 | `<space>c` | copy as curl |
 | `<space>i` | import a curl command or Postman JSON from the clipboard |
@@ -111,7 +113,7 @@ edit show `read-only here` instead.
 | `zM` `zR` | close or open every fold |
 | `<space>w`, `:set wrap`, `:set nowrap` | wrap long lines inside the pane |
 | `gj` `gk` | move through a wrapped line one screen row at a time |
-| `K` | open the value under the cursor in a window |
+| `K` | open the value under the cursor in a window; on `{{name}}` it shows the value of the variable |
 | `:120` | go to line 120 |
 | `<CR>` `r`, `H` `L`, `[` `]` | send, switch request tabs, switch sections |
 | `i` | edit the request; on the YAML section the editor opens on the cursor line |
@@ -127,12 +129,20 @@ escapes, on a key it shows the value, and on an object or array it shows the who
 window wraps the text so all of it fits, works like the panes (`v`, `y`, `yi"`, search) and
 closes with `q` or `<Esc>`.
 
+### Reveal variables
+
+`K` on `{{base_url}}` shows its final value, with the variables inside it resolved, and the
+layer it comes from. It works in the request pane, in the editor and in the `K` window.
+`<space>k` lists every variable the request uses, including the ones in the URL bar and the ones
+referenced by other variables, with their values; `(not defined)` marks the missing ones.
+Nothing is masked in these windows, secrets included.
+
 ## Popups
 
 | Popup | Keys |
 |---|---|
 | Finder and environment picker | type to filter, `<C-j>` `<C-k>` or arrows to move, `<CR>` to choose, `<Esc>` to close |
-| Variables | `j` `k`, `d` remove a runtime variable, `y` copy its value, `q` close |
+| Variables | `j` `k`, `K` or `<CR>` open the full value, `d` remove a runtime variable, `y` copy its value, `q` close |
 | Runner | `j` `k`, `<CR>` open the result, `x` cancel, `r` run again, `q` close |
 | Help | `j` `k` `<C-d>` `<C-u>` `g` `G`, `q` close |
 
@@ -222,6 +232,22 @@ match gets a letter. Press that letter and the cursor lands there.
 - After `v` it extends the selection, and after an operator it is the target: `ys`, `ds`, `cs`.
   Jumps are not repeated by `.`.
 - It only reaches what is visible. Use `/` for the rest of the text.
+
+## Jump list
+
+`<C-o>` goes back to where you were and `<C-i>` goes forward again, like in Neovim, across the
+whole app: requests, request and response panes, sections, and files open in the editor. The
+cursor returns to the same line and column. Counts work: `3<C-o>`.
+
+- A position is recorded when you change request, section or file, and on long motions: `gg`
+  `G` `{` `}` `%` `H` `M` `L` `/` `n` `N` `*` `#` `s` and `:120`. In the panes, where `H` and
+  `L` switch tabs, only the others apply. Moving with `j` and `k` in the explorer records nothing.
+- Going back and then jumping somewhere else starts a new path from there, and the positions
+  ahead are dropped. The list keeps the last 100 positions and starts empty in each session.
+- With unsaved changes in the editor, a jump that would leave the file is refused.
+- Many terminals send the same code for `<C-i>` and `<Tab>`. There, `<Tab>` goes forward while
+  there is a newer position, and changes pane otherwise. Once lazypost sees a real `<C-i>`,
+  `<Tab>` only changes panes. `<C-j>` and `<C-k>` always change panes.
 
 ## Clipboard
 

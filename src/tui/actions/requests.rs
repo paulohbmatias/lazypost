@@ -25,6 +25,7 @@ impl App {
             return;
         }
         self.pin(&path);
+        self.jumps.settle_in_explorer();
         self.running.insert(path.clone());
         self.worker.run(self.job(&path), self.state.vars.clone());
     }

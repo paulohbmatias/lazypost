@@ -588,6 +588,157 @@ scripts:
         h.press(KeyCode::Char('j'), KeyModifiers::CONTROL);
     }
 
+    fn older(h: &mut Harness) {
+        h.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+    }
+
+    fn newer(h: &mut Harness) {
+        h.press(KeyCode::Char('i'), KeyModifiers::CONTROL);
+    }
+
+    #[test]
+    fn travels_through_positions_sections_and_panes() {
+        let mut h = live_harness();
+        send_and_focus_response(&mut h);
+        h.screen();
+        h.keys("G");
+        let bottom = h.app.reader_cursor(Focus::Response);
+        assert_ne!(bottom.row, 0);
+        h.keys("]");
+        h.screen();
+        assert_eq!(h.app.response.tab, ResponseTab::Headers);
+
+        older(&mut h);
+        assert_eq!(h.app.response.tab, ResponseTab::Body);
+        assert_eq!(h.app.reader_cursor(Focus::Response), bottom);
+        older(&mut h);
+        assert_eq!(h.app.reader_cursor(Focus::Response).row, 0);
+        newer(&mut h);
+        assert_eq!(h.app.reader_cursor(Focus::Response), bottom);
+        h.keys("gg");
+        newer(&mut h);
+        assert!(h.screen().contains("no newer position"));
+        h.keys("G2");
+        older(&mut h);
+        assert_eq!(h.app.response.tab, ResponseTab::Body);
+    }
+
+    #[test]
+    fn travels_between_requests_and_skips_explorer_browsing() {
+        let mut h = live_harness();
+        let first = h.selected();
+        h.keys("jj");
+        let third = h.selected();
+        assert_ne!(first, third);
+        h.keys("l");
+        assert_eq!(h.app.focus, Focus::Request);
+        h.keys("G");
+        let place = h.app.reader_cursor(Focus::Request);
+        h.keys(" fwho");
+        enter(&mut h);
+        assert_eq!(h.selected(), "02-auth/02-me.yaml");
+
+        older(&mut h);
+        assert_eq!(h.selected(), third);
+        assert_eq!(h.app.reader_cursor(Focus::Request), place);
+        h.keys("9");
+        older(&mut h);
+        assert_eq!(h.selected(), first);
+        older(&mut h);
+        assert!(h.screen().contains("no older position"));
+        h.keys("9");
+        newer(&mut h);
+        assert_eq!(h.selected(), "02-auth/02-me.yaml");
+    }
+
+    #[test]
+    fn tab_goes_forward_only_when_ctrl_i_is_not_distinct() {
+        let mut h = live_harness();
+        h.keys("lG");
+        older(&mut h);
+        h.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(h.app.focus, Focus::Request);
+        assert_ne!(h.app.reader_cursor(Focus::Request).row, 0);
+        h.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(h.app.focus, Focus::Response);
+
+        let mut h = live_harness();
+        newer(&mut h);
+        h.keys("lG");
+        older(&mut h);
+        h.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(h.app.focus, Focus::Response);
+    }
+
+    #[test]
+    fn traveling_never_loses_unsaved_edits() {
+        let mut h = live_harness();
+        h.keys("li");
+        assert!(h.app.editor.is_some());
+        older(&mut h);
+        assert!(h.app.editor.is_none());
+        newer(&mut h);
+        assert!(h.app.editor.is_some());
+        h.keys("x");
+        older(&mut h);
+        assert!(h.app.has_unsaved_changes());
+        assert!(h.screen().contains("unsaved changes"));
+        h.keys("u");
+        older(&mut h);
+        assert!(h.app.editor.is_none());
+    }
+
+    #[test]
+    fn traveling_skips_deleted_requests() {
+        let mut h = live_harness();
+        let first = h.selected();
+        h.keys("ljk fpost");
+        enter(&mut h);
+        let deleted = h.app.selected.clone().unwrap();
+        h.keys(" fwho");
+        enter(&mut h);
+        std::fs::remove_file(&deleted).unwrap();
+        h.app.reload(false);
+        older(&mut h);
+        assert_eq!(h.selected(), first);
+    }
+
+    #[test]
+    fn reveals_variables() {
+        let mut h = live_harness();
+        h.keys("l/user}}");
+        enter(&mut h);
+        h.keys("K");
+        let screen = h.screen();
+        assert!(screen.contains("user · env:dev"), "{screen}");
+        assert!(screen.contains("maria"));
+        h.snapshot("variable");
+        h.keys("yyq");
+        assert_eq!(h.app.clipboard.last_copied().map(str::trim), Some("maria"));
+
+        h.keys(" k");
+        let screen = h.screen();
+        assert!(screen.contains("Variables used · env dev"), "{screen}");
+        assert!(screen.contains("base_url  http://127.0.0.1:"));
+        assert!(screen.contains("user      maria"));
+        h.snapshot("used-variables");
+        h.keys("q vK");
+        assert!(matches!(h.app.overlay, Some(Overlay::Value(_))));
+        h.keys("q");
+        assert!(matches!(h.app.overlay, Some(Overlay::Variables { .. })));
+        h.keys("q");
+
+        h.app.set_environment(None);
+        h.keys("K");
+        let screen = h.screen();
+        assert!(
+            screen.contains("{{user}} is not defined (no environment)"),
+            "{screen}"
+        );
+        h.keys(" k");
+        assert!(h.screen().contains("(not defined)"));
+    }
+
     #[test]
     fn response_is_a_read_only_vim_buffer() {
         let mut h = live_harness();

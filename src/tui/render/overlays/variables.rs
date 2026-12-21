@@ -38,7 +38,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
         })
         .collect();
     let block = popup_block("Variables").title_bottom(Line::styled(
-        " d remove runtime var · y copy value · q close ",
+        " ⏎ full value · d remove runtime var · y copy value · q close ",
         fg(palette().muted),
     ));
     let list = List::new(items)

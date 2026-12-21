@@ -142,6 +142,8 @@ pub const GLOBAL: Keymap = Keymap {
             FocusPrevious,
             "previous pane",
         ),
+        bind(&[Key::ctrl('o')], JumpOlder, "previous position"),
+        bind(&[Key::ctrl('i')], JumpNewer, "next position"),
         bind(
             &[Key::char('H')],
             PreviousRequestTab,
@@ -224,6 +226,11 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('W')], SwitchWorkspace, "switch workspace"),
         bind(&[Key::char('b')], Prefix('b'), "+tabs"),
         bind(&[Key::char('v')], ShowVariables, "variables"),
+        bind(
+            &[Key::char('k')],
+            ShowUsedVariables,
+            "values of the variables in this request",
+        ),
         bind(&[Key::char('n')], NewRequest, "new request"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
         bind(

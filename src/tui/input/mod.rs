@@ -21,6 +21,12 @@ pub enum CursorShape {
     Bar,
 }
 
+pub fn is_window_key(key: &KeyEvent) -> bool {
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
+        || (ctrl && matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l' | 'o' | 'i')))
+}
+
 fn burst_text(keys: &[KeyEvent]) -> Option<String> {
     keys.iter()
         .map(|key| {
@@ -69,18 +75,29 @@ impl App {
     }
 
     pub fn handle_paste(&mut self, text: &str) {
+        self.ensure_settled();
         match self.mode {
             Mode::Command | Mode::Search | Mode::Prompt(_) => self.line.insert_str(text),
             Mode::Normal if self.editor_has_focus() => self.editor_paste(text),
             Mode::Normal if self.overlay.is_none() => self.import_text(text),
             Mode::Normal => {}
         }
+        self.track_location();
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) {
         if key.kind == KeyEventKind::Release {
             return;
         }
+        if key.code == KeyCode::Char('i') && key.modifiers == KeyModifiers::CONTROL {
+            self.jumps.saw_ctrl_i();
+        }
+        self.ensure_settled();
+        self.dispatch_key(key);
+        self.track_location();
+    }
+
+    fn dispatch_key(&mut self, key: KeyEvent) {
         match self.mode.clone() {
             Mode::Command => self.command_key(&key),
             Mode::Search => self.search_key(&key),

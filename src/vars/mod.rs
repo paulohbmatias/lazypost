@@ -10,6 +10,8 @@ pub type VarMap = IndexMap<String, String>;
 
 pub const RUNTIME_LAYER: &str = "runtime";
 pub const LOCAL_LAYER: &str = "local";
+const GENERATED: &str = "new value each time";
+const PROCESS: &str = "process environment";
 const MAX_DEPTH: usize = 8;
 
 #[derive(Debug, Clone, Default)]
@@ -41,6 +43,29 @@ impl Vars {
             Some(dynamic_name) => dynamic::is_dynamic(dynamic_name),
             None => self.get(name).is_some(),
         }
+    }
+
+    pub fn find(&self, name: &str) -> Option<ResolvedVar> {
+        let (value, source) = match name.strip_prefix('$') {
+            Some(dynamic_name) => {
+                let source = if dynamic_name.starts_with("env.") {
+                    PROCESS
+                } else {
+                    GENERATED
+                };
+                (dynamic::resolve(dynamic_name)?, source.to_string())
+            }
+            None => self
+                .layers
+                .iter()
+                .rev()
+                .find_map(|(source, map)| Some((map.get(name)?.clone(), source.clone())))?,
+        };
+        Some(ResolvedVar {
+            name: name.to_string(),
+            value,
+            source,
+        })
     }
 
     pub fn set(&mut self, name: &str, value: String) {

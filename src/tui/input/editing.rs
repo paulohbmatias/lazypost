@@ -1,12 +1,7 @@
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::KeyEvent;
 
+use super::is_window_key;
 use crate::tui::app::App;
-
-fn is_window_key(key: &KeyEvent) -> bool {
-    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
-        || (ctrl && matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l')))
-}
 
 impl App {
     pub(super) fn editor_key(&mut self, key: KeyEvent) {

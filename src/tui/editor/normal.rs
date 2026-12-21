@@ -1,11 +1,14 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::buffer::{Buffer, Pos};
-use super::command::{ctrl, parse, Action, Command, InsertAt, Operator, Parsed, Scroll, Target};
+use super::command::{
+    ctrl, parse, plain_char, Action, Command, InsertAt, Operator, Parsed, Scroll, Target,
+};
 use super::motion::{self, FindSpec, Motion, MotionKind};
 use super::object;
 use super::register::{Host, Register};
 use super::{Editor, EditorMode, Event, Selection};
+use crate::tui::input::is_window_key;
 
 pub const INDENT: &str = "  ";
 
@@ -76,6 +79,15 @@ fn transform(text: &str, operator: Operator) -> String {
     }
 }
 
+fn is_counted_window_key(keys: &[KeyEvent]) -> bool {
+    keys.split_last().is_some_and(|(last, count)| {
+        is_window_key(last)
+            && count
+                .iter()
+                .all(|key| plain_char(key).is_some_and(|c| c.is_ascii_digit()))
+    })
+}
+
 fn passes_through(key: &KeyEvent) -> bool {
     match key.code {
         KeyCode::Enter | KeyCode::Esc => true,
@@ -119,7 +131,7 @@ impl Editor {
             Parsed::Pending => Event::None,
             Parsed::Invalid => {
                 let keys = std::mem::take(&mut self.pending);
-                if self.read_only {
+                if self.read_only || is_counted_window_key(&keys) {
                     Event::Unhandled(keys)
                 } else {
                     Event::None
@@ -177,10 +189,13 @@ impl Editor {
             Action::Jump => self.start_jump(None),
             Action::OperateToJump(operator) => self.start_jump(Some(operator)),
             Action::Hover => {
+                if let Some(name) = self.hover_variable() {
+                    return Event::Variable(name);
+                }
                 return match self.hover_text() {
                     Some(text) => Event::Hover(text),
                     None => Event::Message("nothing under the cursor".into()),
-                }
+                };
             }
         }
         Event::None
@@ -218,6 +233,7 @@ impl Editor {
                 _ => Event::None,
             };
         };
+        self.jumped |= motion.is_jump();
         let allow_end = self.mode != EditorMode::Normal;
         self.cursor = self.buffer.clamp(target, allow_end);
         if matches!(motion, Motion::SearchNext { .. }) {

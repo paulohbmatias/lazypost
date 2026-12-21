@@ -1,6 +1,7 @@
 use super::buffer::{Buffer, Pos};
 use super::fold;
 use super::Editor;
+use crate::vars::placeholders;
 
 fn quoted_spans(line: &str) -> Vec<(usize, usize)> {
     let chars: Vec<char> = line.chars().collect();
@@ -95,7 +96,19 @@ pub fn value_at(buffer: &Buffer, cursor: Pos) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
+pub fn variable_at(line: &str, col: usize) -> Option<String> {
+    let offset = line.char_indices().nth(col)?.0;
+    placeholders(line)
+        .into_iter()
+        .find(|found| (found.start..found.end).contains(&offset))
+        .map(|found| found.name.to_string())
+}
+
 impl Editor {
+    pub(super) fn hover_variable(&self) -> Option<String> {
+        variable_at(self.buffer.line(self.cursor.row), self.cursor.col)
+    }
+
     pub(super) fn hover_text(&self) -> Option<String> {
         value_at(&self.buffer, self.cursor).filter(|text| !text.is_empty())
     }
@@ -116,6 +129,17 @@ mod tests {
     fn reads_the_string_under_the_cursor_unescaped() {
         assert_eq!(at(1, 14), "eyJhAbc");
         assert_eq!(at(1, 4), "eyJhAbc");
+    }
+
+    #[test]
+    fn finds_the_variable_under_the_cursor() {
+        let line = "é {{ base_url }}/{{id}}";
+        assert_eq!(variable_at(line, 1), None);
+        assert_eq!(variable_at(line, 2).as_deref(), Some("base_url"));
+        assert_eq!(variable_at(line, 15).as_deref(), Some("base_url"));
+        assert_eq!(variable_at(line, 16), None);
+        assert_eq!(variable_at(line, 20).as_deref(), Some("id"));
+        assert_eq!(variable_at("", 0), None);
     }
 
     #[test]

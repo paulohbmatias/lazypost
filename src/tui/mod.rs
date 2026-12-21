@@ -6,6 +6,7 @@ mod editor;
 mod external;
 mod highlight;
 mod input;
+mod jumplist;
 mod mode;
 mod overview;
 mod pane;

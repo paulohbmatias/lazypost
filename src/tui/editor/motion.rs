@@ -84,6 +84,21 @@ impl Motion {
         }
     }
 
+    pub fn is_jump(self) -> bool {
+        matches!(
+            self,
+            Motion::FileStart
+                | Motion::FileEnd
+                | Motion::MatchPair
+                | Motion::ParagraphForward
+                | Motion::ParagraphBackward
+                | Motion::ScreenTop
+                | Motion::ScreenMiddle
+                | Motion::ScreenBottom
+                | Motion::SearchNext { .. }
+        )
+    }
+
     pub fn is_vertical(self) -> bool {
         matches!(self, Motion::Up | Motion::Down)
     }

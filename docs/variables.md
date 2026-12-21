@@ -20,6 +20,9 @@ request can pin a value for itself with `vars:`.
 `<leader>v` lists every variable with the layer it comes from. Runtime variables can be
 removed there with `d`, with `:unset name` or all at once with `:clearvars`.
 
+`<leader>k` shows only the variables the current request uses, and `K` on a `{{name}}` shows
+that one. See [Keys](keys.md#reveal-variables).
+
 Values may reference other variables, for example `api: "{{base_url}}/v2"`; references are
 resolved recursively up to eight levels deep.
 

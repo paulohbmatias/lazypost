@@ -8,6 +8,7 @@ use ratatui::text::Line;
 use super::clipboard::Clipboard;
 use super::editor::Editor;
 use super::input::LineInput;
+use super::jumplist::JumpList;
 use super::mode::{KeyState, Mode, Notice, NoticeLevel, Overlay, SearchState};
 use super::pane::{Focus, Pane, RequestTab, ResponseTab};
 use super::runner::Runner;
@@ -62,6 +63,7 @@ pub struct App {
     pub tabs: Vec<PathBuf>,
     pub saved: SavedResponses,
     pub session_written: Option<String>,
+    pub jumps: JumpList,
 }
 
 impl App {
@@ -105,6 +107,7 @@ impl App {
             tabs: Vec::new(),
             saved: SavedResponses::default(),
             session_written: None,
+            jumps: JumpList::default(),
         };
         if let Some(first) = app.rows().iter().position(|row| !row.is_dir) {
             app.tree.cursor = first;

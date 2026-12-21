@@ -63,6 +63,7 @@ pub enum Event {
     Leader,
     Message(String),
     Hover(String),
+    Variable(String),
     Unhandled(Vec<KeyEvent>),
 }
 
@@ -71,6 +72,12 @@ pub struct Selection {
     pub start: Pos,
     pub end: Pos,
     pub linewise: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Place {
+    pub cursor: Pos,
+    pub top: usize,
 }
 
 const FLASH_DURATION: Duration = Duration::from_millis(400);
@@ -101,6 +108,7 @@ pub struct Editor {
     read_only: bool,
     flash: Option<(Selection, Instant)>,
     jump: Option<Jump>,
+    jumped: bool,
     validator: Validator,
     diagnostic: RefCell<Option<(String, Result<(), String>)>>,
 }
@@ -134,6 +142,7 @@ impl Editor {
             read_only: false,
             flash: None,
             jump: None,
+            jumped: false,
             validator,
             diagnostic: RefCell::new(None),
         }
@@ -171,6 +180,24 @@ impl Editor {
         self.set_cursor(pos);
         self.normalize_cursor();
         self.view.scroll_into_view(&self.layout(), self.cursor);
+    }
+
+    pub fn place(&self) -> Place {
+        Place {
+            cursor: self.cursor,
+            top: self.view.top(),
+        }
+    }
+
+    pub fn go_to_place(&mut self, place: Place) {
+        self.set_cursor(place.cursor);
+        self.folds.open_containing(self.cursor.row);
+        self.view.set_top(place.top, &self.buffer);
+        self.keep_cursor_visible();
+    }
+
+    pub fn take_jumped(&mut self) -> bool {
+        std::mem::take(&mut self.jumped)
     }
 
     fn normalize_cursor(&mut self) {
@@ -311,6 +338,7 @@ impl Editor {
         self.last_search = Some((query.to_string(), forward));
         match motion::search(&self.buffer, self.cursor, query, forward) {
             Some(pos) => {
+                self.jumped = true;
                 self.set_cursor(pos);
                 self.folds.open_containing(self.cursor.row);
                 self.keep_cursor_visible();
@@ -321,6 +349,7 @@ impl Editor {
     }
 
     pub fn goto_line(&mut self, line: usize) {
+        self.jumped = true;
         let row = line.saturating_sub(1).min(self.buffer.last_row());
         self.set_cursor(Pos::new(row, self.buffer.first_non_blank(row)));
         self.folds.open_containing(self.cursor.row);

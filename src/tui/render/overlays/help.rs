@@ -38,6 +38,8 @@ const EDITOR: &[(&str, &str)] = &[
     ("v V", "visual and visual line, then any operator"),
     ("/ ? n N * #", "search"),
     ("s + text + label", "jump to any text on the screen"),
+    ("K  on {{name}}", "show the value of the variable"),
+    ("<C-o> <C-i>", "previous and next position, across requests"),
     ("<C-s>  :w  :wq  ZZ", "save, save and close"),
     (
         ":q  :q!  ZQ  :e!",
@@ -65,7 +67,7 @@ const READER: &[(&str, &str)] = &[
     ),
     (
         "K",
-        "open the value under the cursor in a window you can copy from",
+        "open the value under the cursor in a window; on {{name}}, the variable",
     ),
     ("<space>w  :set wrap", "wrap long lines inside the pane"),
     (

@@ -9,6 +9,7 @@ mod session;
 mod tabs;
 mod theme;
 mod transfer;
+mod variables;
 mod workspaces;
 mod yank;
 
@@ -17,6 +18,7 @@ pub use commands::COMMANDS;
 pub use tabs::OpenTab;
 
 use super::app::App;
+use super::jumplist::Travel;
 use super::mode::{Mode, Overlay};
 use crate::workspace::CONFIG_FILE;
 
@@ -28,7 +30,10 @@ impl App {
                 self.keys.pending = Some(prefix);
                 self.keys.restore_count(count);
             }
+            Action::FocusNext if self.jumps.tab_goes_forward() => self.travel(Travel::Newer, count),
             Action::FocusNext => self.cycle_focus(1),
+            Action::JumpOlder => self.travel(Travel::Older, count),
+            Action::JumpNewer => self.travel(Travel::Newer, count),
             Action::FocusPrevious => self.cycle_focus(-1),
             Action::FocusLeft => self.focus_explorer(),
             Action::FocusRight => self.focus_detail(self.detail_focus),
@@ -63,6 +68,7 @@ impl App {
             Action::FindRequest => self.open_request_picker(),
             Action::SelectEnvironment => self.open_environment_picker(),
             Action::ShowVariables => self.overlay = Some(Overlay::Variables { cursor: 0 }),
+            Action::ShowUsedVariables => self.show_used_variables(),
             Action::ShowRunner => self.show_runner(),
             Action::Reload => self.reload(true),
             Action::CopyContent => self.copy_content(),

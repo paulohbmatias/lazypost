@@ -114,6 +114,7 @@ impl Editor {
         let Some(operator) = operator else {
             self.cursor = target;
             self.want_col = target.col;
+            self.jumped = true;
             return;
         };
         let region = Region {
