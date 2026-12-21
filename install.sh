@@ -3,6 +3,7 @@ set -eu
 
 repo="paulohbmatias/lazypost"
 dir="${LAZYPOST_INSTALL_DIR:-$HOME/.local/bin}"
+docdir="${LAZYPOST_DOC_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/doc/lazypost}"
 version="${LAZYPOST_VERSION:-latest}"
 
 fail() {
@@ -54,8 +55,18 @@ fi
 tar -xzf "$tmp/$asset" -C "$tmp"
 mkdir -p "$dir"
 install -m 755 "$tmp/lazypost-$target/lazypost" "$dir/lazypost"
+
+rm -rf "$docdir"
+mkdir -p "$docdir"
+if [ -d "$tmp/lazypost-$target/docs" ]; then
+    cp -R "$tmp/lazypost-$target/README.md" "$tmp/lazypost-$target/docs" "$docdir/"
+else
+    "$dir/lazypost" docs --write "$docdir" >/dev/null
+fi
+
 printf 'Installed %s\n' "$("$dir/lazypost" --version)"
-printf 'Location: %s/lazypost\n' "$dir"
+printf 'Binary: %s/lazypost\n' "$dir"
+printf 'Guides: %s (or run: lazypost docs)\n' "$docdir"
 
 case ":$PATH:" in
     *":$dir:"*) ;;

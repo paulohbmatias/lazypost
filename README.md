@@ -74,8 +74,13 @@ curl -fsSL https://github.com/paulohbmatias/lazypost/releases/latest/download/in
 ```
 
 The script picks the build for your machine, checks its SHA-256 and puts `lazypost` in
-`~/.local/bin`. `LAZYPOST_INSTALL_DIR=/usr/local/bin` changes the folder and
-`LAZYPOST_VERSION=v0.1.0` pins a release. Running it again updates to the latest one.
+`~/.local/bin`, with the guides as Markdown in `~/.local/share/doc/lazypost`.
+`LAZYPOST_INSTALL_DIR=/usr/local/bin` changes the binary folder, `LAZYPOST_DOC_DIR` the
+guides folder and `LAZYPOST_VERSION=v0.1.1` pins a release. Running it again updates to the
+latest one.
+
+The guides are also built into the binary: `lazypost docs` lists them and
+`lazypost docs keys` opens one in your pager, offline, however you installed it.
 
 To do it by hand, download `lazypost-x86_64-unknown-linux-musl.tar.gz` (or the
 `aarch64` one) from the [releases](https://github.com/paulohbmatias/lazypost/releases)

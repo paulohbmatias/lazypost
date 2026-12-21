@@ -39,11 +39,13 @@ jobs:
           "$bin" --version
           "$bin" init smoke >/dev/null
           test -f smoke/lazypost.yaml
+          "$bin" docs keys | grep -q "^# Keys"
       - name: Package
         run: |
           name=lazypost-${{ matrix.target }}
           mkdir -p "dist/$name"
           cp target/${{ matrix.target }}/release/lazypost README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          cp -R docs "dist/$name/docs"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
       - uses: actions/upload-artifact@v4

@@ -36,6 +36,13 @@ pub enum Command {
         about = "Export the workspace to Postman or a request to curl"
     )]
     Export(ExportFormat),
+    #[command(about = "Read the guides: list them, show one, or save them as Markdown")]
+    Docs {
+        #[arg(help = "Guide name or prefix, such as keys or scripting")]
+        name: Option<String>,
+        #[arg(long, value_name = "DIR", help = "Write README.md and docs/ into DIR")]
+        write: Option<PathBuf>,
+    },
     #[command(about = "Print a request as a curl command (same as `export curl`)")]
     Curl {
         #[arg(help = "Request file")]

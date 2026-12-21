@@ -1,4 +1,5 @@
 mod args;
+mod docs;
 mod run;
 mod style;
 mod transfer;
@@ -32,6 +33,11 @@ pub fn execute(command: Command) -> Result<i32> {
         }
         Command::Init { dir } => init(&dir.unwrap_or_else(|| PathBuf::from("."))),
         Command::Curl { file, env } => curl(&file, env),
+        Command::Docs { name, write } => match (name, write) {
+            (_, Some(dir)) => docs::write(&dir),
+            (Some(name), None) => docs::show(&name),
+            (None, None) => docs::list(),
+        },
         Command::Import(args) => transfer::import(args),
         Command::Export(ExportFormat::Curl { file, env }) => curl(&file, env),
         Command::Export(ExportFormat::Postman {

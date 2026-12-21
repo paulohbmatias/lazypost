@@ -8,6 +8,7 @@ lazypost import FILE...        import Postman collections, environments, globals
 lazypost export postman [DIR]  write a Postman collection (and environments)
 lazypost export curl FILE      print a request as a curl command
 lazypost curl FILE [-e ENV]    same as export curl
+lazypost docs [NAME]           list the guides or read one
 ```
 
 Without `DIR`, lazypost uses the nearest folder (current or parent) with a
@@ -69,3 +70,19 @@ the current workspace is used. See [import-export.md](import-export.md).
 - run: cargo install --git https://github.com/paulohbmatias/lazypost
 - run: lazypost run api-tests -e staging --var api_key=${{ secrets.API_KEY }}
 ```
+
+## docs
+
+Every guide is built into the binary, so it works offline whatever way lazypost was
+installed.
+
+```sh
+lazypost docs                  list the guides
+lazypost docs keys             read one; a prefix works too (lazypost docs script)
+lazypost docs keys | grep yank pipe it like any text
+lazypost docs --write DIR      save README.md and docs/ as Markdown files
+```
+
+On a terminal the guide opens in `$PAGER`, or `less -R` when it is not set. The Linux
+installer also copies the guides to `~/.local/share/doc/lazypost`, so you can open them
+in your editor, for example `nvim ~/.local/share/doc/lazypost/docs/keys.md`.
