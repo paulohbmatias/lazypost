@@ -1,0 +1,49 @@
+*lazypost.txt*  Postman in the terminal, inside Neovim
+
+==============================================================================
+CONTENTS                                                     *lazypost*
+
+  Commands ............................................. |lazypost-commands|
+  Keys ..................................................... |lazypost-keys|
+  Options ............................................... |lazypost-options|
+
+The full guide is docs/neovim.md in the repository, and `lazypost docs neovim`
+prints it.
+
+==============================================================================
+COMMANDS                                            *lazypost-commands*
+
+:Lazypost [DIR]                                              *:Lazypost*
+    Toggle lazypost in a floating window, for the workspace of the current
+    file or DIR. A request in the current buffer starts selected.
+
+:LazypostRun [PATH]                                       *:LazypostRun*
+    Run the current request, or PATH, with `lazypost run` in a split.
+    `q` closes it.
+
+==============================================================================
+KEYS                                                    *lazypost-keys*
+
+Inside the floating window:
+
+  gf, <space>E    open the request file in this Neovim and hide lazypost
+  <C-q>           hide the window; :Lazypost brings it back
+  q               quit lazypost
+
+==============================================================================
+OPTIONS                                              *lazypost-options*
+
+>lua
+    require("lazypost").setup({
+      cmd = "lazypost",
+      width = 0.9,
+      height = 0.9,
+      border = "rounded",
+      hide_key = "<C-q>",
+      run_split = "botright 15split",
+    })
+<
+require("lazypost").schema(name) returns the path of the bundled JSON schema
+"workspace", "folder" or "request", for yamlls.
+
+ vim:tw=78:ts=8:ft=help:norl:

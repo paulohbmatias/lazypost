@@ -214,6 +214,11 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('R')], RunAll, "run collection"),
         bind(&[Key::char('t')], ShowRunner, "show last run"),
         bind(&[Key::char('e')], ToggleExplorer, "toggle explorer"),
+        bind(
+            &[Key::char('E')],
+            Edit,
+            "open the request file in $EDITOR or Neovim",
+        ),
         bind(&[Key::char('s')], SelectEnvironment, "select environment"),
         bind(&[Key::char('T')], SelectTheme, "choose theme"),
         bind(&[Key::char('W')], SwitchWorkspace, "switch workspace"),
@@ -246,6 +251,11 @@ pub const GOTO: Keymap = Keymap {
         bind(&[Key::char('t')], NextTab, "next section"),
         bind(&[Key::char('T')], PreviousTab, "previous section"),
         bind(&[Key::char('c')], EditConfig, "edit lazypost.yaml"),
+        bind(
+            &[Key::char('f')],
+            Edit,
+            "open the request file in $EDITOR or the Neovim around lazypost",
+        ),
         bind(
             &[Key::char('e')],
             EditEnvironment,

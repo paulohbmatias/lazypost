@@ -25,11 +25,35 @@ pub fn resolve_root(dir: Option<PathBuf>) -> PathBuf {
     }
 }
 
+fn run_target(dir: Option<PathBuf>) -> (PathBuf, Option<PathBuf>) {
+    let Some(target) = dir else {
+        return (resolve_root(None), None);
+    };
+    if target.join(crate::workspace::CONFIG_FILE).is_file() {
+        return (target, None);
+    }
+    let start = if target.is_file() {
+        target.parent().map(Path::to_path_buf).unwrap_or_default()
+    } else {
+        target.clone()
+    };
+    let root = Workspace::find_root(&absolute(&start));
+    if root.join(crate::workspace::CONFIG_FILE).is_file() {
+        (root, Some(absolute(&target)))
+    } else {
+        (target, None)
+    }
+}
+
+fn absolute(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
 pub fn execute(command: Command) -> Result<i32> {
     match command {
         Command::Run(args) => {
-            let root = resolve_root(args.dir.clone());
-            run::run(args, &root)
+            let (root, scope) = run_target(args.dir.clone());
+            run::run(args, &root, scope.as_deref())
         }
         Command::Init { dir } => init(&dir.unwrap_or_else(|| PathBuf::from("."))),
         Command::Curl { file, env } => curl(&file, env),

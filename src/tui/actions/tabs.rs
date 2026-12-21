@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::tui::app::App;
+use crate::tui::pane::Focus;
 
 pub struct OpenTab {
     pub path: PathBuf,
@@ -24,6 +25,24 @@ impl App {
             });
         }
         tabs
+    }
+
+    pub fn open_file(&mut self, file: &Path) -> bool {
+        let wanted = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
+        let found = self
+            .workspace
+            .order
+            .iter()
+            .find(|path| path.canonicalize().is_ok_and(|path| path == wanted))
+            .cloned();
+        let Some(path) = found else {
+            return false;
+        };
+        self.focus = Focus::Tree;
+        self.select(&path);
+        self.pin(&path);
+        self.focus = self.detail_focus;
+        true
     }
 
     pub fn pin(&mut self, path: &Path) {

@@ -59,6 +59,10 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   buffers: a cursor, every motion, `v` and `yi"` to copy a token, folds for JSON objects and
   arrays (`za`, `zM`, `zR`), soft wrap, and `K` to open a long value in a window that shows
   all of it.
+- **Neovim integration.** A plugin in this repository opens lazypost in a floating window,
+  like lazygit in LazyVim: `gf` opens the request in the Neovim around it, the session keeps
+  running while you edit, and `:LazypostRun` runs the current request in a split. See
+  [Neovim](docs/neovim.md).
 - **Themes.** Eight color themes (Tokyo Night, Catppuccin Mocha and Latte, Kanagawa, Nord,
   Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
   saved for next time, see [Themes](docs/themes.md).

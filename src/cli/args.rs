@@ -16,6 +16,12 @@ pub struct Args {
         help = "Workspace folder (default: nearest folder with lazypost.yaml, or the current one)"
     )]
     pub dir: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Select this request on start (its workspace is used when no folder is given)"
+    )]
+    pub open: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -104,7 +110,7 @@ pub enum ExportFormat {
 
 #[derive(Debug, clap::Args)]
 pub struct RunArgs {
-    #[arg(help = "Workspace folder")]
+    #[arg(help = "Workspace folder, or a request file or folder inside one to run only that")]
     pub dir: Option<PathBuf>,
     #[arg(short, long, help = "Environment name")]
     pub env: Option<String>,

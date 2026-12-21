@@ -1,8 +1,8 @@
 # Command line
 
 ```
-lazypost [DIR]                open the interface
-lazypost run [DIR] [OPTIONS]  run requests headlessly
+lazypost [DIR] [--open FILE]  open the interface, optionally on one request
+lazypost run [PATH] [OPTIONS] run requests headlessly
 lazypost init [DIR]           create an example workspace
 lazypost import FILE...        import Postman collections, environments, globals or curl
 lazypost export postman [DIR]  write a Postman collection (and environments)
@@ -12,9 +12,13 @@ lazypost docs [NAME]           list the guides or read one
 ```
 
 Without `DIR`, lazypost uses the nearest folder (current or parent) with a
-`lazypost.yaml`, or the current folder.
+`lazypost.yaml`, or the current folder. `--open FILE` selects that request on start, and its
+workspace is used when no `DIR` is given.
 
 ## run
+
+`PATH` is a workspace, or a request file or folder inside one: `lazypost run api/auth/login.yaml`
+runs just that request, with the workspace's variables and environments.
 
 | Option | |
 |---|---|

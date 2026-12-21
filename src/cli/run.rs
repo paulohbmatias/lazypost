@@ -10,7 +10,7 @@ use super::style::{paint, status, Tone};
 use crate::http::{next_index, Job, RunOutput, MAX_STEPS};
 use crate::workspace::{State, Workspace};
 
-pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
+pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
     let workspace = Workspace::load(root);
     if let Some(error) = &workspace.config_error {
         bail!("{error}");
@@ -40,6 +40,7 @@ pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
         .order
         .iter()
         .filter(|path| matches_filters(&workspace, path, &args.filters))
+        .filter(|path| in_scope(path, scope))
         .cloned()
         .collect();
     if paths.is_empty() {
@@ -92,6 +93,13 @@ pub fn run(args: RunArgs, root: &Path) -> Result<i32> {
     }
     summary.print(started.elapsed().as_millis());
     Ok(if summary.is_success() { 0 } else { 1 })
+}
+
+fn in_scope(path: &Path, scope: Option<&Path>) -> bool {
+    scope.is_none_or(|scope| {
+        path.canonicalize()
+            .is_ok_and(|path| path.starts_with(scope))
+    })
 }
 
 fn matches_filters(workspace: &Workspace, path: &Path, filters: &[String]) -> bool {

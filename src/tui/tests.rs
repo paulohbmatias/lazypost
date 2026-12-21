@@ -778,3 +778,24 @@ scripts:
         assert!(screen.contains("tests"));
     }
 }
+
+#[test]
+fn opens_a_request_given_on_the_command_line() {
+    let mut h = Harness::new();
+    let target = h.app.workspace.order[3].clone();
+    assert!(h.app.open_file(&target));
+    assert_eq!(h.app.selected.as_ref(), Some(&target));
+    assert!(h.app.tabs.contains(&target));
+    assert!(!h.app.open_file(&h.root.join("lazypost.yaml")));
+}
+
+#[test]
+fn gf_in_a_pane_opens_the_request_file() {
+    let mut h = Harness::new();
+    h.press(KeyCode::Char('l'), KeyModifiers::CONTROL)
+        .keys("gf");
+    assert!(h.app.pending_edit.is_some());
+    h.app.pending_edit = None;
+    h.keys(" E");
+    assert!(h.app.pending_edit.is_some());
+}

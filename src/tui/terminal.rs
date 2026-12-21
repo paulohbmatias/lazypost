@@ -66,6 +66,7 @@ fn dispatch(app: &mut App, events: Vec<Event>) {
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
     let mut shape = CursorShape::Default;
+    let neovim = external::Neovim::detect();
     while !app.should_quit {
         terminal.draw(|frame| render::draw(frame, app))?;
         if app.cursor_shape() != shape {
@@ -78,6 +79,16 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
         app.process_worker_events();
         app.tick();
         if let Some(path) = app.pending_edit.take() {
+            if let Some(neovim) = &neovim {
+                match neovim.open(&path) {
+                    Ok(()) => app.notify(format!(
+                        "opened {} in Neovim",
+                        app.workspace.relative(&path)
+                    )),
+                    Err(error) => app.fail(error),
+                }
+                continue;
+            }
             let outcome = suspend(terminal, || external::open(&path))?;
             if let Err(error) = outcome {
                 app.fail(error);

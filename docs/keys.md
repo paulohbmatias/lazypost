@@ -20,7 +20,7 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `[` `]`, `gT` `gt` | previous / next section of the request or response pane |
 | `r` | send the request |
 | `i` | edit the request inside lazypost, see [Editing](#editing) |
-| `e` | open the request in `$EDITOR` |
+| `e` | open the request in `$EDITOR` (in the request and response panes, where `e` is a motion: `gf` or `<space>E`); inside Neovim it opens there, see [Neovim](neovim.md) |
 | `w` | toggle line wrap (in the request and response panes `w` is a word motion: use `<space>w`) |
 | `/` `n` `N` | search, next match, previous match (`<Esc>` clears) |
 | `:` | command line |

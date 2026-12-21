@@ -41,6 +41,7 @@ pub const GUIDES: &[Guide] = &[
     guide!("import-export", "docs/import-export.md"),
     guide!("workspaces", "docs/workspaces.md"),
     guide!("themes", "docs/themes.md"),
+    guide!("neovim", "docs/neovim.md"),
     guide!("cli", "docs/cli.md"),
     guide!("architecture", "docs/architecture.md"),
 ];
