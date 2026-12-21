@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys"
 readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/paulohbmatias/lazypost"
+keywords = ["http", "api", "postman", "tui", "rest"]
+categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 anyhow = "1"

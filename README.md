@@ -64,17 +64,32 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 
 ## Install
 
-Requires a recent stable Rust toolchain.
+### Linux
+
+One static binary for x86_64 and arm64 that runs on any distribution, with nothing else
+to install:
+
+```sh
+curl -fsSL https://github.com/paulohbmatias/lazypost/releases/latest/download/install.sh | sh
+```
+
+The script picks the build for your machine, checks its SHA-256 and puts `lazypost` in
+`~/.local/bin`. `LAZYPOST_INSTALL_DIR=/usr/local/bin` changes the folder and
+`LAZYPOST_VERSION=v0.1.0` pins a release. Running it again updates to the latest one.
+
+To do it by hand, download `lazypost-x86_64-unknown-linux-musl.tar.gz` (or the
+`aarch64` one) from the [releases](https://github.com/paulohbmatias/lazypost/releases)
+and copy `lazypost` to a folder on your `PATH`.
+
+### From source
+
+On Windows, macOS or anywhere else, with a stable Rust toolchain and a C compiler:
 
 ```sh
 cargo install --git https://github.com/paulohbmatias/lazypost
 ```
 
-Or from a clone:
-
-```sh
-cargo install --path .
-```
+Or from a clone: `cargo install --path .`
 
 ## Coming from Postman
 
@@ -166,5 +181,14 @@ cargo run -- init demo
 cargo run -- demo
 ```
 
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the static Linux
+binaries and publishes them with `install.sh`.
+
 `src/script/tests.rs` runs Postman-style scripts against the sandbox. The interface tests render the app into an in-memory terminal and drive it with real key
 events, including requests sent to a local HTTP server, so they need no network.
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) at your option.
+The bundled lodash, crypto-js and moment keep their MIT licenses in
+[`src/script/js/vendor`](src/script/js/vendor).
