@@ -86,7 +86,9 @@ fn passes_through(key: &KeyEvent) -> bool {
 
 fn changes_text(action: Action) -> bool {
     match action {
-        Action::Operate(operator, _) => operator != Operator::Yank,
+        Action::Operate(operator, _) | Action::OperateToJump(operator) => {
+            operator != Operator::Yank
+        }
         Action::Insert(_)
         | Action::Paste { .. }
         | Action::Replace(_)
@@ -172,6 +174,8 @@ impl Editor {
                     return Event::Message(message.to_string());
                 }
             }
+            Action::Jump => self.start_jump(None),
+            Action::OperateToJump(operator) => self.start_jump(Some(operator)),
             Action::Hover => {
                 return match self.hover_text() {
                     Some(text) => Event::Hover(text),

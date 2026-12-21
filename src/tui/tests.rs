@@ -617,6 +617,16 @@ scripts:
         h.snapshot("visual");
         h.keys("y");
         h.snapshot("yank");
+        h.keys("ggsus");
+        h.snapshot("jump");
+        assert!(h.screen().contains("sus"));
+        let labels = painted(&h, crate::tui::theme::palette().magenta);
+        let label = labels.chars().next().expect("a label is painted");
+        let before = h.app.reader_cursor(Focus::Response);
+        h.keys(&label.to_string());
+        assert_ne!(h.app.reader_cursor(Focus::Response), before);
+        h.screen();
+        assert!(painted(&h, crate::tui::theme::palette().magenta).is_empty());
 
         h.keys("ggjza");
         show(&mut h);

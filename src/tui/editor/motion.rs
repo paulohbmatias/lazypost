@@ -357,29 +357,26 @@ fn paragraph(buffer: &Buffer, row: usize, forward: bool) -> Pos {
     Pos::new(row, 0)
 }
 
-pub fn search(buffer: &Buffer, from: Pos, query: &str, forward: bool) -> Option<Pos> {
-    if query.is_empty() {
-        return None;
-    }
+pub fn occurrences(line: &str, query: &str) -> Vec<usize> {
     let fold = !query.chars().any(char::is_uppercase);
-    let needle: Vec<char> = if fold {
-        query.to_lowercase().chars().collect()
-    } else {
-        query.chars().collect()
-    };
-    let matches_at = |row: usize| -> Vec<usize> {
-        let line: Vec<char> = if fold {
-            buffer.line(row).to_lowercase().chars().collect()
+    let normalize = |c: char| {
+        if fold {
+            c.to_lowercase().next().unwrap_or(c)
         } else {
-            buffer.line(row).chars().collect()
-        };
-        if line.len() < needle.len() {
-            return Vec::new();
+            c
         }
-        (0..=line.len() - needle.len())
-            .filter(|&i| line[i..i + needle.len()] == needle[..])
-            .collect()
     };
+    let needle: Vec<char> = query.chars().map(normalize).collect();
+    let line: Vec<char> = line.chars().map(normalize).collect();
+    if needle.is_empty() || line.len() < needle.len() {
+        return Vec::new();
+    }
+    (0..=line.len() - needle.len())
+        .filter(|&i| line[i..i + needle.len()] == needle[..])
+        .collect()
+}
+
+pub fn search(buffer: &Buffer, from: Pos, query: &str, forward: bool) -> Option<Pos> {
     let rows = buffer.len();
     for offset in 0..=rows {
         let row = if forward {
@@ -387,7 +384,7 @@ pub fn search(buffer: &Buffer, from: Pos, query: &str, forward: bool) -> Option<
         } else {
             (from.row + rows * 2 - offset) % rows
         };
-        let cols = matches_at(row);
+        let cols = occurrences(buffer.line(row), query);
         let found = if forward {
             cols.into_iter().find(|&c| offset > 0 || c > from.col)
         } else {

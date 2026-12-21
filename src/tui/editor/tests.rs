@@ -138,6 +138,91 @@ fn operators_with_motions_and_objects() {
     assert_eq!(after("abc\n", "r-"), "-bc\n");
 }
 
+fn labels(s: &Session) -> Vec<(char, usize, usize)> {
+    let jump = s.editor.jump().expect("jump is active");
+    (0..s.editor.lines().len())
+        .flat_map(|row| jump.matches_in(row))
+        .filter_map(|found| {
+            found
+                .label
+                .map(|label| (label.key, found.start.row, found.start.col))
+        })
+        .collect()
+}
+
+#[test]
+fn jumps_to_a_labeled_match() {
+    let mut s = Session::new("token: one\nname: x\ntoken: two\nToken: end\n");
+    s.keys("sto");
+    assert_eq!(labels(&s), vec![('a', 2, 0), ('s', 3, 0)]);
+    assert_eq!(s.editor.pending_keys(), "sto");
+    s.keys("s");
+    assert_eq!(s.cursor(), (3, 0));
+    assert!(s.editor.is_idle());
+    s.keys("ggsT<CR>");
+    assert_eq!(s.cursor(), (3, 0));
+    s.keys("ggstw<BS>ok<CR>");
+    assert_eq!(s.cursor(), (2, 0));
+    s.keys("ggsto<Esc>j");
+    assert_eq!(s.cursor(), (1, 0));
+    assert_eq!(s.text(), "token: one\nname: x\ntoken: two\nToken: end\n");
+}
+
+#[test]
+fn jump_labels_never_continue_the_query() {
+    let mut s = Session::new("x\nta\nts\ntD\n");
+    s.keys("st");
+    assert_eq!(labels(&s), vec![('f', 1, 0), ('g', 2, 0), ('h', 3, 0)]);
+    s.keys("s<CR>");
+    assert_eq!(s.cursor(), (2, 0));
+}
+
+#[test]
+fn jump_reports_text_that_is_not_visible() {
+    let mut s = Session::new(&format!("{}needle\n", "x\n".repeat(30)));
+    s.keys("sn");
+    assert_eq!(s.events, vec![Event::Message("not on screen: n".into())]);
+    assert!(s.editor.is_idle());
+}
+
+#[test]
+fn jump_only_reaches_visible_columns_and_wrapped_rows() {
+    let line = format!("{}needle", "x".repeat(30));
+    let mut s = Session::new(&line);
+    s.editor.fit(3, 10);
+    s.keys("sne");
+    assert!(s.editor.jump().is_none());
+    s.editor.set_wrap(true);
+    s.editor.fit(4, 10);
+    s.keys("snee<CR>");
+    assert_eq!(s.cursor(), (0, 30));
+}
+
+#[test]
+fn jump_label_stays_on_screen_at_the_right_edge() {
+    let mut s = Session::new("x 23456 ab cd");
+    s.editor.fit(3, 10);
+    s.keys("sab");
+    let jump = s.editor.jump().expect("jump is active");
+    let label = jump.matches_in(0).next().and_then(|found| found.label);
+    assert_eq!(label.map(|label| label.col), Some(9));
+}
+
+#[test]
+fn jump_works_with_visual_mode_and_operators() {
+    let mut s = Session::new("one two three four\n");
+    s.keys("vsthr<CR>y");
+    assert_eq!(s.host.clipboard.as_deref(), Some("one two t"));
+    s.keys("0ystwo<CR>");
+    assert_eq!(s.host.clipboard.as_deref(), Some("one "));
+    s.keys("0dsthree<CR>");
+    assert_eq!(s.text(), "three four\n");
+    s.keys("u");
+    assert_eq!(s.text(), "one two three four\n");
+    s.keys("0csthree<CR>new <Esc>");
+    assert_eq!(s.text(), "new three four\n");
+}
+
 #[test]
 fn indent_and_paragraph_operators() {
     assert_eq!(after("a\nb\n", ">j"), "  a\n  b\n");
@@ -369,7 +454,7 @@ fn reader_passes_app_keys_through() {
 fn folds_hide_blocks_and_yank_them_whole() {
     let mut s = reader(RESPONSE);
     s.keys("2jza");
-    assert_eq!(s.editor.closed_fold_at(2).map(|fold| fold.end), Some(5));
+    assert_eq!(s.editor.folds.closed_at(2).map(|fold| fold.end), Some(5));
     s.keys("j");
     assert_eq!(s.cursor(), (6, 0));
     s.keys("kyy");
@@ -378,13 +463,13 @@ fn folds_hide_blocks_and_yank_them_whole() {
         Some("  \"user\": {\n    \"id\": 7,\n    \"name\": \"Ana\"\n  },\n")
     );
     s.keys("zR");
-    assert!(s.editor.closed_fold_at(2).is_none());
+    assert!(s.editor.folds.closed_at(2).is_none());
     s.keys("zMj");
     assert_eq!(s.cursor(), (0, 0));
     s.keys("/Ana<CR>");
     s.editor.search("Ana", true);
     assert_eq!(s.cursor().0, 4);
-    assert!(s.editor.closed_fold_at(0).is_none());
+    assert!(s.editor.folds.closed_at(0).is_none());
 }
 
 #[test]

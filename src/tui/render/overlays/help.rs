@@ -29,7 +29,7 @@ const EDITOR: &[(&str, &str)] = &[
         "d c y > < gu gU g~ + motion",
         "operators: dw ciw yi\" >j gUiw",
     ),
-    ("dd cc yy >> <<  D C Y  x X s S", "line and shortcut forms"),
+    ("dd cc yy >> <<  D C Y  x X S", "line and shortcut forms"),
     ("iw aw i\" a' i( a{ i[ a<", "text objects"),
     (
         "p P  r  ~  J  u <C-r>  .",
@@ -37,6 +37,7 @@ const EDITOR: &[(&str, &str)] = &[
     ),
     ("v V", "visual and visual line, then any operator"),
     ("/ ? n N * #", "search"),
+    ("s + text + label", "jump to any text on the screen"),
     ("<C-s>  :w  :wq  ZZ", "save, save and close"),
     (
         ":q  :q!  ZQ  :e!",

@@ -106,6 +106,7 @@ edit show `read-only here` instead.
 | `v` `V`, then `y` | select and copy |
 | `yy` `Y` `yiw` `yi"` `ya{` `y$` | copy a line, a word, a quoted string, an object |
 | `/` `?` `n` `N` `*` `#` | search; matches inside folds open them |
+| `s` + text + label | [jump](#jump) to any text on the screen |
 | `za` `zo` `zc` | toggle, open or close the fold under the cursor |
 | `zM` `zR` | close or open every fold |
 | `<space>w`, `:set wrap`, `:set nowrap` | wrap long lines inside the pane |
@@ -185,13 +186,14 @@ while there are unsaved changes; the bottom border validates the YAML as you typ
 | `H` `M` `L`, `<C-d>` `<C-u>` `<C-f>` `<C-b>` `<C-e>` `<C-y>`, `zz` `zt` `zb` | screen motions and scrolling |
 | `i` `a` `I` `A` `o` `O` | insert |
 | `d` `c` `y` `>` `<` `gu` `gU` `g~` + motion or text object | operators, for example `dw` `ci"` `yap` `>j` `gUiw` |
-| `dd` `cc` `yy` `>>` `<<` `D` `C` `Y` `x` `X` `s` `S` | line and shortcut forms |
+| `dd` `cc` `yy` `>>` `<<` `D` `C` `Y` `x` `X` `S` | line and shortcut forms |
 | `iw` `aw` `iW` `i"` `a'` `` i` `` `i(` `ib` `i{` `iB` `i[` `i<` (and `a…`) | text objects |
 | `p` `P` | paste after / before |
 | `r` `~` `J` | replace a character, toggle case, join lines |
 | `u` `<C-r>` `.` | undo, redo, repeat the last change |
 | `v` `V` | visual and visual line mode, then `d` `c` `y` `>` `<` `u` `U` `~` `r` `J` `p` `o` |
 | `/` `?` `n` `N` `*` `#` | search (smart case, wraps around) |
+| `s` + text + label | [jump](#jump) to any text on the screen; `cl` changes a character |
 | `<C-s>`, `:w` | save |
 | `:wq` `:x` `ZZ` | save and close |
 | `:q` `ZQ` `:q!` `:e!` | close, discard changes, reload from disk |
@@ -207,6 +209,19 @@ like `clipboard=unnamedplus` in Neovim.
 The editor folds too: `za` `zo` `zc` `zM` `zR` fold YAML blocks, and `dd` on a closed fold
 deletes the whole block. With wrap on, long lines wrap inside the editor and `gj` `gk` move
 through them.
+
+## Jump
+
+`s` works like flash.nvim in LazyVim, in the request and response panes, in the `K` window and
+in the editor. Type the beginning of the text you want: the rest of the screen dims and every
+match gets a letter. Press that letter and the cursor lands there.
+
+- `<CR>` goes to the next match, `<BS>` corrects the text and `<Esc>` cancels.
+- A letter that could continue your text is never used as a label, so keep typing to narrow down.
+- Lowercase text ignores case; an uppercase letter makes it exact.
+- After `v` it extends the selection, and after an operator it is the target: `ys`, `ds`, `cs`.
+  Jumps are not repeated by `.`.
+- It only reaches what is visible. Use `/` for the rest of the text.
 
 ## Clipboard
 

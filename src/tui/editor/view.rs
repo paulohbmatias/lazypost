@@ -34,6 +34,14 @@ pub fn breaks(line: &str, width: usize) -> Vec<usize> {
     starts
 }
 
+pub struct ScreenRow {
+    pub row: usize,
+    pub start: usize,
+    pub end: usize,
+    pub first: bool,
+    pub folded: Option<usize>,
+}
+
 pub struct Layout<'a> {
     pub buffer: &'a Buffer,
     pub folds: &'a Folds,
@@ -48,6 +56,28 @@ impl Layout<'_> {
             }
             _ => vec![0],
         }
+    }
+
+    pub fn screen_rows(&self, top: usize, height: usize) -> Vec<ScreenRow> {
+        let mut rows = Vec::new();
+        let mut row = Some(top.min(self.buffer.last_row()));
+        while let Some(current) = row.filter(|_| rows.len() < height) {
+            let len = self.buffer.line_len(current);
+            let folded = self.folds.closed_at(current).map(|fold| fold.len());
+            let starts = self.segments(current);
+            for (index, start) in starts.iter().enumerate() {
+                rows.push(ScreenRow {
+                    row: current,
+                    start: *start,
+                    end: starts.get(index + 1).copied().unwrap_or(len),
+                    first: index == 0,
+                    folded,
+                });
+            }
+            row = self.next(current);
+        }
+        rows.truncate(height);
+        rows
     }
 
     pub fn height_of(&self, row: usize) -> usize {

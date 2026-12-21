@@ -4,6 +4,7 @@ mod fold;
 mod history;
 mod hover;
 mod insert;
+mod jump;
 mod motion;
 mod normal;
 mod object;
@@ -20,7 +21,7 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 pub use buffer::Pos;
-pub use fold::Range as FoldRange;
+pub use jump::Jump;
 pub use register::Host;
 pub use view::{column_of, Layout, View};
 
@@ -99,6 +100,7 @@ pub struct Editor {
     wrap: bool,
     read_only: bool,
     flash: Option<(Selection, Instant)>,
+    jump: Option<Jump>,
     validator: Validator,
     diagnostic: RefCell<Option<(String, Result<(), String>)>>,
 }
@@ -131,6 +133,7 @@ impl Editor {
             wrap: false,
             read_only: false,
             flash: None,
+            jump: None,
             validator,
             diagnostic: RefCell::new(None),
         }
@@ -154,10 +157,6 @@ impl Editor {
 
     pub fn wraps(&self) -> bool {
         self.wrap
-    }
-
-    pub fn closed_fold_at(&self, row: usize) -> Option<FoldRange> {
-        self.folds.closed_at(row)
     }
 
     pub fn layout(&self) -> Layout<'_> {
@@ -217,10 +216,13 @@ impl Editor {
     }
 
     pub fn is_idle(&self) -> bool {
-        self.mode == EditorMode::Normal && self.pending.is_empty()
+        self.mode == EditorMode::Normal && self.pending.is_empty() && self.jump.is_none()
     }
 
     pub fn pending_keys(&self) -> String {
+        if let Some(jump) = &self.jump {
+            return format!("s{}", jump.query());
+        }
         self.pending
             .iter()
             .filter_map(|key| match key.code {
@@ -329,6 +331,7 @@ impl Editor {
         if self.read_only {
             return;
         }
+        self.jump = None;
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         let starting = self.is_idle();
         if starting {
@@ -357,6 +360,9 @@ impl Editor {
 
     pub fn handle(&mut self, key: KeyEvent, host: &mut dyn Host) -> Event {
         self.flash = None;
+        if ctrl(&key) && key.code == KeyCode::Char('s') {
+            self.jump = None;
+        }
         if self.read_only && ctrl(&key) && key.code == KeyCode::Char('s') {
             return Event::Unhandled(vec![key]);
         }
@@ -378,6 +384,7 @@ impl Editor {
         }
         self.recording.push(key);
         let event = match self.mode {
+            _ if self.jump.is_some() => self.jump_key(key, host),
             EditorMode::Normal => self.normal_key(key, host),
             EditorMode::Insert => self.insert_key(key),
             EditorMode::Visual { line } => {

@@ -157,6 +157,7 @@ fn hints(app: &App) -> Line<'static> {
         &[
             ("⏎", "send"),
             ("v y", "copy"),
+            ("s", "jump"),
             ("K", "full value"),
             ("za", "fold"),
             ("space w", "wrap"),

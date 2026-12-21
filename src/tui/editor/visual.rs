@@ -131,6 +131,7 @@ impl Editor {
                 self.set_cursor(self.cursor);
             }
             VisualAction::Search { forward } => return Event::Search { forward },
+            VisualAction::Jump => self.start_jump(None),
         }
         Event::None
     }

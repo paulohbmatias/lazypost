@@ -68,6 +68,8 @@ pub enum Action {
     Leader,
     Fold(FoldCommand),
     Hover,
+    Jump,
+    OperateToJump(Operator),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -265,6 +267,10 @@ fn operate(
         cursor.index += 1;
         return Parsed::Done((count, explicit, Action::Operate(operator, Target::Lines)));
     }
+    if plain_char(&key) == Some('s') {
+        cursor.index += 1;
+        return Parsed::Done((count, explicit, Action::OperateToJump(operator)));
+    }
     match object(cursor) {
         Parsed::Done(Some(object)) => {
             return Parsed::Done((
@@ -339,10 +345,7 @@ pub fn parse(keys: &[KeyEvent]) -> Parsed<Command> {
                 Operator::Delete,
                 Target::Chars { before: true },
             )),
-            's' => Some(Action::Operate(
-                Operator::Change,
-                Target::Chars { before: false },
-            )),
+            's' => Some(Action::Jump),
             'S' => Some(Action::Operate(Operator::Change, Target::Lines)),
             'C' => Some(Action::Operate(
                 Operator::Change,
@@ -469,6 +472,7 @@ pub enum VisualAction {
     Switch { line: bool },
     Exit,
     Search { forward: bool },
+    Jump,
 }
 
 pub fn parse_visual(keys: &[KeyEvent]) -> Parsed<(usize, bool, VisualAction)> {
@@ -485,7 +489,8 @@ pub fn parse_visual(keys: &[KeyEvent]) -> Parsed<(usize, bool, VisualAction)> {
     let action = match plain_char(&key) {
         Some('d') | Some('x') => Some(VisualAction::Operate(Operator::Delete)),
         Some('X') | Some('D') => Some(VisualAction::Operate(Operator::Delete)),
-        Some('c') | Some('s') => Some(VisualAction::Operate(Operator::Change)),
+        Some('s') => Some(VisualAction::Jump),
+        Some('c') => Some(VisualAction::Operate(Operator::Change)),
         Some('y') => Some(VisualAction::Operate(Operator::Yank)),
         Some('>') => Some(VisualAction::Operate(Operator::Indent)),
         Some('<') => Some(VisualAction::Operate(Operator::Outdent)),

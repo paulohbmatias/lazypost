@@ -1,11 +1,12 @@
 use ratatui::layout::{Position, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
+use unicode_width::UnicodeWidthChar;
 
 use super::frame::scrollbar;
-use crate::tui::editor::{column_of, Editor, Selection};
+use crate::tui::editor::{column_of, Editor, Jump, Selection};
 use crate::tui::highlight::{mark_search, paint};
 use crate::tui::theme::{bold, fg, palette};
 
@@ -18,14 +19,6 @@ pub struct BufferView<'a> {
     pub show_cursor: bool,
     pub search: &'a str,
     pub line: &'a dyn Fn(usize) -> Line<'static>,
-}
-
-struct ScreenRow {
-    row: usize,
-    start: usize,
-    end: usize,
-    first: bool,
-    folded: Option<usize>,
 }
 
 fn byte_offset(text: &str, col: usize) -> usize {
@@ -77,45 +70,37 @@ pub fn slice_chars(line: &Line<'static>, start: usize, end: usize) -> Line<'stat
     Line::from(spans).style(line.style)
 }
 
-fn screen_rows(editor: &Editor, height: usize) -> Vec<ScreenRow> {
-    let layout = editor.layout();
-    let mut rows = Vec::new();
-    let mut row = Some(
-        editor
-            .view()
-            .top()
-            .min(editor.lines().len().saturating_sub(1)),
-    );
-    while let Some(current) = row {
-        if rows.len() >= height {
-            break;
-        }
-        let len = editor.lines()[current].chars().count();
-        if let Some(fold) = editor.closed_fold_at(current) {
-            rows.push(ScreenRow {
-                row: current,
-                start: 0,
-                end: len,
-                first: true,
-                folded: Some(fold.len()),
-            });
-        } else {
-            let starts = layout.segments(current);
-            for (index, start) in starts.iter().enumerate() {
-                let end = starts.get(index + 1).copied().unwrap_or(len);
-                rows.push(ScreenRow {
-                    row: current,
-                    start: *start,
-                    end,
-                    first: index == 0,
-                    folded: None,
-                });
-            }
-        }
-        row = layout.next(current);
+fn mark_jump(line: Line<'static>, text: &str, row: usize, jump: &Jump) -> Line<'static> {
+    let everything = line.spans.iter().map(|s| s.content.len()).sum();
+    let matched: Vec<(usize, usize)> = jump
+        .matches_in(row)
+        .map(|found| {
+            let start = found.start.col;
+            (
+                byte_offset(text, start),
+                byte_offset(text, start + found.len),
+            )
+        })
+        .collect();
+    let dimmed = paint(line, &[(0, everything)], fg(palette().muted));
+    let mut line = paint(dimmed, &matched, bold(palette().accent));
+    let style = Style::new()
+        .bg(palette().magenta)
+        .fg(palette().base)
+        .add_modifier(Modifier::BOLD);
+    for label in jump.matches_in(row).filter_map(|found| found.label) {
+        let covered = text
+            .chars()
+            .nth(label.col)
+            .and_then(|c| c.width())
+            .unwrap_or(1)
+            .max(1);
+        let mut spans = slice_chars(&line, 0, label.col).spans;
+        spans.push(Span::styled(format!("{:<covered$}", label.key), style));
+        spans.extend(slice_chars(&line, label.col + 1, usize::MAX).spans);
+        line.spans = spans;
     }
-    rows.truncate(height);
-    rows
+    line
 }
 
 fn decorate(
@@ -142,7 +127,10 @@ fn decorate(
         };
         line = paint(line, &[(byte_offset(text, range.0), end)], style);
     }
-    mark_search(line, view.search)
+    match editor.jump() {
+        Some(jump) => mark_jump(line, text, row, jump),
+        None => mark_search(line, view.search),
+    }
 }
 
 pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
@@ -165,7 +153,7 @@ pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
             let style = Style::new().bg(palette().green).fg(palette().base);
             editor.yanked().map(|yanked| (yanked, style))
         });
-    let rows = screen_rows(editor, height);
+    let rows = editor.layout().screen_rows(editor.view().top(), height);
     let mut visible: Vec<usize> = rows.iter().filter(|r| r.first).map(|r| r.row).collect();
     visible.dedup();
     let cursor_index = visible.iter().position(|row| *row == cursor.row);
