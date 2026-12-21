@@ -59,7 +59,7 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
   saved for next time, see [Themes](docs/themes.md).
 - **Batteries included.** Cookies, redirects, timeouts, every Postman auth type (bearer,
-  basic, API key, OAuth 1 and 2, AWS Signature, Digest, JWT, Hawk, Akamai EdgeGrid, ASAP),
+  basic, API key, OAuth 1 and 2, AWS Signature, Digest, NTLM, JWT, Hawk, Akamai EdgeGrid, ASAP),
   JSON, form, multipart, raw, file and GraphQL bodies, response search.
 
 ## Install
