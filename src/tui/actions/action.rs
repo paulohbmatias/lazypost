@@ -71,6 +71,10 @@ pub enum Action {
     SaveResponse,
     ContextMenu,
     MainMenu,
+    ShowHistory,
+    Compare,
+    EditCookies,
+    OpenVisual,
 }
 
 impl Action {
@@ -112,6 +116,10 @@ impl Action {
             Action::TogglePin => Icon::Pin,
             Action::SwitchWorkspace => Icon::Workspace,
             Action::SaveResponse => Icon::Save,
+            Action::ShowHistory => Icon::Clock,
+            Action::Compare => Icon::Compare,
+            Action::EditCookies => Icon::Cookies,
+            Action::OpenVisual => Icon::Export,
             Action::ContextMenu | Action::MainMenu | Action::Prefix(_) => Icon::Menu,
             _ => return None,
         })

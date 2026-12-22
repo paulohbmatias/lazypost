@@ -3,6 +3,7 @@ use std::fs;
 use crate::tui::app::App;
 use crate::tui::menu;
 use crate::tui::mode::Overlay;
+use crate::tui::picker::PickerKind;
 use crate::vars::Scope;
 
 impl App {
@@ -28,6 +29,10 @@ impl App {
             "r" | "run" => self.run_current(),
             "ra" | "runall" => self.run_all(argument),
             "rf" | "runfolder" => self.run_folder(argument),
+            "history" if argument == "clear" => self.clear_history(),
+            "history" => self.open_history_picker(PickerKind::History),
+            "diff" | "compare" => self.open_history_picker(PickerKind::Compare),
+            "cookies" => self.edit_cookies(),
             "visualize" => self.open_visual(),
             "vault" => self.vault_command(argument),
             "env" => self.env_command(argument),
@@ -68,6 +73,7 @@ impl App {
             "reload" => self.reload(true),
             "clearcookies" => {
                 self.worker.session().cookies.clear();
+                self.save_cookies();
                 self.notify("cookies cleared");
             }
             "cancel" => self.cancel_current(),
@@ -277,7 +283,13 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":wrap", "toggle line wrap"),
     (":reload", "reload the workspace"),
     (":clearvars", "remove all saved variables"),
+    (":cookies", "see and edit the cookies"),
     (":clearcookies", "forget cookies"),
+    (
+        ":history [clear]",
+        "previous responses of the request, or forget them",
+    ),
+    (":diff", "compare the response with a previous one"),
     (":cancel", "stop the request or run in progress"),
     (":signout", "forget the OAuth 2 tokens"),
     (":N", "go to line N"),

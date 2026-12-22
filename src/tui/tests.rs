@@ -844,6 +844,61 @@ scripts:
     }
 
     #[test]
+    fn keeps_and_compares_previous_responses() {
+        let mut h = live_harness();
+        for user in ["maria", "joana"] {
+            h.app.execute_command(&format!("set user {user}"));
+            h.app.run_current();
+            wait_until(&mut h, |app| app.running.is_empty());
+        }
+        h.app.execute_command("diff");
+        let screen = h.screen();
+        assert!(screen.contains("Compare the response with"), "{screen}");
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        let screen = h.screen();
+        assert!(
+            screen
+                .lines()
+                .any(|l| l.contains("-") && l.contains("maria")),
+            "{screen}"
+        );
+        assert!(
+            screen
+                .lines()
+                .any(|l| l.contains("+") && l.contains("joana")),
+            "{screen}"
+        );
+        h.press(KeyCode::Char('q'), KeyModifiers::NONE);
+        h.keys(" h");
+        assert!(h.screen().contains("Previous responses"));
+        h.press(KeyCode::Down, KeyModifiers::NONE)
+            .press(KeyCode::Enter, KeyModifiers::NONE);
+        let shown = h.app.result().and_then(|r| r.response.as_ref()).unwrap();
+        assert!(shown.text.contains("maria"));
+        h.app.execute_command("history clear");
+        h.app.execute_command("history");
+        assert!(h.app.overlay.is_none());
+    }
+
+    #[test]
+    fn edits_cookies_as_text() {
+        let mut h = live_harness();
+        h.app.execute_command("cookies");
+        h.keys("i127.0.0.1:")
+            .press(KeyCode::Enter, KeyModifiers::NONE)
+            .keys("- session=abc")
+            .press(KeyCode::Esc, KeyModifiers::NONE);
+        h.app.execute_command("wq");
+        assert_eq!(h.app.worker.session().cookies.len(), 1);
+        h.app = App::new(&h.root);
+        let yaml = h.app.worker.session().cookies.to_yaml();
+        assert!(yaml.contains("session=abc"), "{yaml}");
+        h.app.execute_command("clearcookies");
+        h.app = App::new(&h.root);
+        assert_eq!(h.app.worker.session().cookies.len(), 0);
+    }
+
+    #[test]
     fn runs_once_per_data_row_and_shows_the_visualization() {
         let mut h = live_harness();
         let root = h.app.workspace.root.clone();

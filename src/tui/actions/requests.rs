@@ -207,6 +207,7 @@ impl App {
         if self.selected.as_ref() == Some(&path) {
             self.response.viewport.reset();
         }
+        self.save_cookies();
         self.remember_result(&path, &output);
         self.results.insert(path, output);
     }

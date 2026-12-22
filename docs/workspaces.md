@@ -39,11 +39,36 @@ Each workspace keeps its own state in `.lazypost/`, which is ignored by git:
 
 | File | |
 |---|---|
-| `state.yaml` | active environment and runtime variables |
+| `state.yaml` | active environment and the variables stored by scripts and `:set` |
+| `vault.yaml` | [vault](variables.md#vault) secrets |
+| `cookies.yaml` | cookies, see below |
 | `session.yaml` | open tabs, active request, folded folders, selected sections, wrap, explorer, pane sizes |
 | `responses.json` | the last response of every request: status, headers, body, tests, console |
+| `history/` | the last 20 responses of each request |
 
 The session is written once a second while it changes and when you quit, so closing the
 terminal loses at most a second. Responses are written as soon as they arrive. Bodies over
 2 MB are cut to their first 2 MB. The **Sent** tab is not kept, since it can carry secrets
 resolved from variables; send the request again to see it.
+
+### Previous responses
+
+`<space>h` (or `:history`) lists the previous responses of the request with their time, size
+and tests; Enter shows one in the response pane. `<space>d` (or `:diff`) compares the
+response on screen with another one, line by line: `-` is the older, `+` the newer. It
+compares bodies, or headers when the **Headers** section is open. `:history clear` forgets
+them. Bodies over 512 KB are cut in the history.
+
+### Cookies
+
+Cookies from responses are sent back automatically and kept between sessions. `<space>C`
+(or `:cookies`) opens them in the editor, as one list per host:
+
+```yaml
+api.example.com:
+  - session=abc123; Path=/; Secure; HttpOnly
+  - theme=dark; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT
+```
+
+Change, add or remove lines and save with `:w`: they are used from the next request on.
+`:clearcookies` forgets all of them. `lazypost run` starts without cookies.

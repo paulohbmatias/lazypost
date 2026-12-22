@@ -63,6 +63,7 @@ pub struct ValueView {
     pub title: String,
     pub editor: Editor,
     pub variables_cursor: Option<usize>,
+    pub is_diff: bool,
 }
 
 impl ValueView {
@@ -73,6 +74,14 @@ impl ValueView {
             title,
             editor,
             variables_cursor: None,
+            is_diff: false,
+        }
+    }
+
+    pub fn diff(title: String, text: &str) -> ValueView {
+        ValueView {
+            is_diff: true,
+            ..ValueView::new(title, text)
         }
     }
 

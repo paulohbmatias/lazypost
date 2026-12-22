@@ -1,7 +1,9 @@
 mod action;
 mod commands;
+mod cookies;
 mod editing;
 mod files;
+mod history;
 mod menus;
 mod navigation;
 mod pickers;
@@ -23,6 +25,7 @@ pub use tabs::OpenTab;
 use super::app::App;
 use super::jumplist::Travel;
 use super::mode::{Mode, Overlay};
+use super::picker::PickerKind;
 use crate::workspace::CONFIG_FILE;
 
 impl App {
@@ -98,6 +101,10 @@ impl App {
             Action::SelectIcons => self.open_icon_picker(),
             Action::CopySelection => self.copy_selection(),
             Action::SaveResponse => self.prompt_save_response(),
+            Action::ShowHistory => self.open_history_picker(PickerKind::History),
+            Action::Compare => self.open_history_picker(PickerKind::Compare),
+            Action::EditCookies => self.edit_cookies(),
+            Action::OpenVisual => self.open_visual(),
             Action::ContextMenu => self.open_context_menu(None),
             Action::MainMenu => self.open_menu("lazypost".to_string(), super::menu::MAIN, None),
         }

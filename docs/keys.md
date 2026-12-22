@@ -94,6 +94,9 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>W` | switch to a recent workspace |
 | `<space>m` `<space>M` | menu for what is focused / main menu |
 | `<space>I` | choose icons, see [themes and icons](themes.md#icons) |
+| `<space>h` | previous responses of the request, Enter shows one |
+| `<space>d` | compare the response with a previous one |
+| `<space>C` | see and edit cookies |
 | `<space>bd` | close the tab |
 | `<space>bo` | close the other tabs |
 | `<space>bp` | keep the request open as a tab, or unpin it |
@@ -205,6 +208,8 @@ Nothing is masked in these windows, secrets included.
 | `:wrap` | toggle wrap |
 | `:reload` | reload the workspace |
 | `:clearvars` | remove every saved variable |
+| `:history [clear]`, `:diff` | previous responses, or forget them / compare |
+| `:cookies` | see and edit cookies |
 | `:clearcookies` | forget cookies |
 | `:cancel` | stop the request or run in progress |
 | `:signout` | forget the OAuth 2 tokens |

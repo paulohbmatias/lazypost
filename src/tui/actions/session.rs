@@ -1,7 +1,9 @@
 use crate::http::{RunOutput, SavedOutput};
 use crate::tui::app::App;
 use crate::tui::pane::Tab;
-use crate::workspace::{load_responses, relative_key, resolve_key, save_responses, Session};
+use crate::workspace::{
+    load_responses, relative_key, resolve_key, save_responses, History, Session,
+};
 
 impl App {
     pub fn restore_session(&mut self) {
@@ -60,8 +62,12 @@ impl App {
         let Some(key) = relative_key(&self.workspace.root, path) else {
             return;
         };
+        let saved = SavedOutput::capture(output);
+        if let Err(error) = History::add(&self.workspace.root, path, saved.clone()) {
+            self.fail(format!("could not save the history: {error}"));
+        }
         self.saved.shift_remove(&key);
-        self.saved.insert(key, SavedOutput::capture(output));
+        self.saved.insert(key, saved);
         let requests = &self.workspace.requests;
         let root = &self.workspace.root;
         self.saved

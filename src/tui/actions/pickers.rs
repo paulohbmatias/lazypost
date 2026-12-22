@@ -63,6 +63,8 @@ impl App {
                 self.set_environment(Some(value).filter(|v| v != NO_ENVIRONMENT))
             }
             PickerKind::Workspace => self.switch_workspace(&PathBuf::from(value)),
+            PickerKind::History => self.show_past_response(&value),
+            PickerKind::Compare => self.compare_with_past(&value),
             PickerKind::Icons => self.icons_command(&value),
             PickerKind::Theme => {
                 self.theme_before_preview = None;

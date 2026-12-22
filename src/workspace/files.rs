@@ -4,7 +4,11 @@ use super::config::{FolderConfig, WorkspaceConfig, CONFIG_FILE, FOLDER_FILE, GLO
 use super::env::{is_yaml, ENVS_DIR};
 use super::fields::KeyValues;
 use super::request::RequestDef;
+use super::state::STATE_DIR;
 use super::yaml::parse_document;
+use crate::http::validate_cookies;
+
+pub const COOKIES_FILE: &str = "cookies.yaml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
@@ -13,6 +17,7 @@ pub enum FileKind {
     Folder,
     Environment,
     Request,
+    Cookies,
     Other,
 }
 
@@ -36,6 +41,7 @@ impl FileKind {
             [single] if single == CONFIG_FILE => FileKind::Config,
             [single] if single == GLOBALS_FILE => FileKind::Globals,
             [first, ..] if first == ENVS_DIR && parts.len() == 2 => FileKind::Environment,
+            [dir, file] if dir == STATE_DIR && file == COOKIES_FILE => FileKind::Cookies,
             _ if name == FOLDER_FILE => FileKind::Folder,
             _ if parts.iter().any(|part| part.starts_with('.')) => FileKind::Other,
             _ => FileKind::Request,
@@ -50,6 +56,7 @@ impl FileKind {
             }
             FileKind::Folder => parse_document::<FolderConfig>(text).map(drop),
             FileKind::Request => RequestDef::parse(text).map(drop),
+            FileKind::Cookies => validate_cookies(text),
             FileKind::Other => Ok(()),
         }
     }

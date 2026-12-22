@@ -115,7 +115,7 @@ impl App {
                     if let Some(value) = choice {
                         self.choose(picker.kind, value);
                     }
-                    return None;
+                    return self.overlay.take();
                 }
                 LineEvent::Cancel => {
                     self.cancel_theme_preview();

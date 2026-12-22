@@ -241,6 +241,13 @@ pub const LEADER: Keymap = Keymap {
             ShowUsedVariables,
             "values of the variables in this request",
         ),
+        bind(&[Key::char('h')], ShowHistory, "previous responses"),
+        bind(
+            &[Key::char('d')],
+            Compare,
+            "compare with a previous response",
+        ),
+        bind(&[Key::char('C')], EditCookies, "cookies"),
         bind(&[Key::char('n')], NewRequest, "new request"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
         bind(

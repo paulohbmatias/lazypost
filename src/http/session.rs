@@ -23,6 +23,11 @@ impl HttpSession {
         }
     }
 
+    pub fn with_saved_cookies(self, text: &str) -> HttpSession {
+        let _ = self.cookies.load_yaml(text);
+        self
+    }
+
     pub fn with_cancel(&self, cancel: Cancel) -> HttpSession {
         HttpSession {
             cancel,

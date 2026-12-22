@@ -10,7 +10,7 @@ use crate::script::TestResult;
 
 const MAX_BODY: usize = 2 * 1024 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SavedOutput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<SavedResponse>,
@@ -56,18 +56,14 @@ impl SavedOutput {
     pub fn capture(output: &RunOutput) -> SavedOutput {
         SavedOutput {
             response: output.response.as_ref().map(|response| {
-                let truncated = response.text.len() > MAX_BODY;
-                let mut end = response.text.len().min(MAX_BODY);
-                while !response.text.is_char_boundary(end) {
-                    end -= 1;
-                }
+                let body = shortened(&response.text, MAX_BODY);
                 SavedResponse {
                     status: response.status,
                     reason: response.reason.clone(),
                     url: response.url.clone(),
                     headers: response.headers.clone(),
-                    body: response.text[..end].to_string(),
-                    truncated,
+                    body: body.to_string(),
+                    truncated: body.len() < response.text.len(),
                     elapsed_ms: u64::try_from(response.elapsed.as_millis()).unwrap_or(u64::MAX),
                 }
             }),
@@ -88,6 +84,16 @@ impl SavedOutput {
                 data: visual.data.clone(),
             }),
         }
+    }
+
+    pub fn shortened(mut self, limit: usize) -> SavedOutput {
+        if let Some(response) = self.response.as_mut() {
+            if response.body.len() > limit {
+                response.body = shortened(&response.body, limit).to_string();
+                response.truncated = true;
+            }
+        }
+        self
     }
 
     pub fn restore(self) -> RunOutput {
@@ -123,6 +129,14 @@ impl SavedOutput {
             ..RunOutput::default()
         }
     }
+}
+
+fn shortened(text: &str, limit: usize) -> &str {
+    let mut end = text.len().min(limit);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 #[cfg(test)]

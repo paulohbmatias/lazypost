@@ -84,6 +84,8 @@ pub enum Icon {
     Sidebar,
     Icons,
     Settings,
+    Compare,
+    Cookies,
 }
 
 impl Icon {
@@ -131,6 +133,8 @@ impl Icon {
             Icon::Sidebar => ("\u{f0db}", "▌"),
             Icon::Icons => ("\u{f031}", "◇"),
             Icon::Settings => ("\u{f013}", "◇"),
+            Icon::Compare => ("\u{f0ec}", "±"),
+            Icon::Cookies => ("\u{f111}", "○"),
         }
     }
 

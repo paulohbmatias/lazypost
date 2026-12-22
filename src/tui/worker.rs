@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::thread;
 
 use crate::http::{next_step, Cancel, HttpSession, Iteration, Job, RunOutput, MAX_STEPS};
-use crate::workspace::State;
+use crate::workspace::{State, COOKIES_FILE, STATE_DIR};
 
 pub enum WorkerEvent {
     Finished {
@@ -33,9 +33,11 @@ impl Worker {
     pub fn new(root: &Path) -> Worker {
         let (sender, receiver) = mpsc::channel();
         let requests = sender.clone();
-        let session = HttpSession::new(root).with_sign_in(Arc::new(move |url: &str| {
-            let _ = requests.send(WorkerEvent::SignIn(url.to_string()));
-        }));
+        let session = HttpSession::new(root)
+            .with_saved_cookies(&saved_cookies(root))
+            .with_sign_in(Arc::new(move |url: &str| {
+                let _ = requests.send(WorkerEvent::SignIn(url.to_string()));
+            }));
         Worker {
             sender,
             receiver,
@@ -101,4 +103,8 @@ impl Worker {
     pub fn drain(&self) -> Vec<WorkerEvent> {
         self.receiver.try_iter().collect()
     }
+}
+
+fn saved_cookies(root: &Path) -> String {
+    std::fs::read_to_string(root.join(STATE_DIR).join(COOKIES_FILE)).unwrap_or_default()
 }

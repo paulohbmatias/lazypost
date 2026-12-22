@@ -18,6 +18,7 @@ mod tls_tests;
 mod visual;
 
 pub use cancel::Cancel;
+pub use cookies::validate as validate_cookies;
 pub use flow::{next_step, MAX_STEPS};
 pub use iteration::{load_rows, Iteration};
 pub use pipeline::{layered, Job, RunOutput};

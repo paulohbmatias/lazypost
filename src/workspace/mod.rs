@@ -2,6 +2,7 @@ mod config;
 mod env;
 mod fields;
 mod files;
+mod history;
 mod naming;
 mod request;
 mod scaffold;
@@ -19,7 +20,8 @@ use crate::vars::{VarMap, COLLECTION_LAYER, GLOBALS_LAYER};
 pub use config::{FolderConfig, WorkspaceConfig, CONFIG_FILE, FOLDER_FILE, GLOBALS_FILE};
 pub use env::{Environment, ENVS_DIR, LOCAL_SUFFIX};
 pub use fields::{Entry, KeyValues};
-pub use files::FileKind;
+pub use files::{FileKind, COOKIES_FILE};
+pub use history::History;
 pub use naming::set_document_name;
 pub use request::{
     file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, ClientCertificate,

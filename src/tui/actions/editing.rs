@@ -129,6 +129,13 @@ impl App {
         editor.mark_saved();
         let diagnostic = editor.diagnostic();
         let lines = editor.lines().len();
+        let text = editor.text();
+        if FileKind::of(&self.workspace.root, &path) == FileKind::Cookies {
+            if let Err(error) = self.apply_edited_cookies(&text) {
+                self.fail(format!("cookies not changed: {error}"));
+                return false;
+            }
+        }
         self.reload(false);
         if self.workspace.requests.contains_key(&path) && self.selected.as_ref() != Some(&path) {
             self.select(&path);

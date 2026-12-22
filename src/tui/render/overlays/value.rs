@@ -44,6 +44,16 @@ fn fitted(area: Rect, view: &ValueView) -> Rect {
     sized(area, width as u16, height as u16)
 }
 
+fn diff_line(text: String) -> Line<'static> {
+    let color = match text.chars().next() {
+        Some('+') => palette().green,
+        Some('-') => palette().red,
+        Some('@') => palette().magenta,
+        _ => palette().subtle,
+    };
+    Line::styled(text, fg(color))
+}
+
 pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
     let popup = fitted(area, view);
     frame.render_widget(Clear, popup);
@@ -51,11 +61,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
     let block = popup_block(&view.title).title_bottom(Line::styled(HINTS, fg(palette().muted)));
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
-    let json = serde_json::from_str::<serde_json::Value>(&view.editor.text()).is_ok();
+    let json =
+        !view.is_diff && serde_json::from_str::<serde_json::Value>(&view.editor.text()).is_ok();
     let lines = view.editor.lines();
     let line = |row: usize| {
         let text = lines[row].clone();
-        if json {
+        if view.is_diff {
+            diff_line(text)
+        } else if json {
             Line::from(json_line(&text))
         } else {
             Line::styled(text, fg(palette().text))
