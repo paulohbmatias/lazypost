@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crate::http::{Cancel, RunOutput};
+use crate::http::{Cancel, Iteration, RunOutput};
 
 #[derive(Debug, Clone)]
 pub struct ItemReport {
@@ -33,9 +33,16 @@ pub struct RunItem {
     pub state: ItemState,
 }
 
+#[derive(Debug, Clone)]
+pub struct Plan {
+    pub title: String,
+    pub paths: Vec<PathBuf>,
+    pub iterations: Vec<Iteration>,
+}
+
 #[derive(Debug)]
 pub struct Runner {
-    pub title: String,
+    pub plan: Plan,
     pub items: Vec<RunItem>,
     pub cursor: usize,
     started: Instant,
@@ -44,9 +51,9 @@ pub struct Runner {
 }
 
 impl Runner {
-    pub fn new(title: String, items: Vec<RunItem>) -> Runner {
+    pub fn new(plan: Plan, items: Vec<RunItem>) -> Runner {
         Runner {
-            title,
+            plan,
             items,
             cursor: 0,
             started: Instant::now(),

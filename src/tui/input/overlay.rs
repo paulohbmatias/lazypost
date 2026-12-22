@@ -5,7 +5,7 @@ use crate::tui::app::App;
 use crate::tui::menu::Menu;
 use crate::tui::mode::Overlay;
 use crate::tui::pane::Focus;
-use crate::vars::RUNTIME_LAYER;
+use crate::vars::{ResolvedVar, Scope};
 
 enum Nav {
     Down,
@@ -41,6 +41,19 @@ impl App {
         };
     }
 
+    fn remove_variable(&mut self, entry: &ResolvedVar) {
+        let Some(scope) = Scope::stored_in(&entry.source) else {
+            return self.fail(format!(
+                "{} comes from {}, edit that file instead",
+                entry.name, entry.source
+            ));
+        };
+        let env = self.state.env.clone();
+        self.state.remove(scope, env.as_deref(), &entry.name);
+        self.save_state();
+        self.notify(format!("{} removed", entry.name));
+    }
+
     fn variables_key(&mut self, cursor: usize, key: &KeyEvent) -> Option<Overlay> {
         let entries = self.vars_for(self.selected.as_deref()).entries();
         let last = entries.len().saturating_sub(1);
@@ -51,21 +64,18 @@ impl App {
             Nav::Other => {
                 let entry = entries.get(cursor);
                 match key.code {
-                    KeyCode::Char('d') | KeyCode::Char('x') => match entry {
-                        Some(entry) if entry.source == RUNTIME_LAYER => {
-                            self.state.vars.shift_remove(&entry.name);
-                            self.save_state();
-                            self.notify(format!("{} removed", entry.name));
+                    KeyCode::Char('d') | KeyCode::Char('x') => {
+                        if let Some(entry) = entry {
+                            self.remove_variable(entry);
                         }
-                        Some(entry) => self.fail(format!(
-                            "{} comes from {}, edit that file instead",
-                            entry.name, entry.source
-                        )),
-                        None => {}
-                    },
+                    }
                     KeyCode::Char('y') => {
                         if let Some(entry) = entry {
-                            let _ = self.clipboard.copy(entry.value.clone());
+                            let value = self
+                                .vars_for(self.selected.as_deref())
+                                .find(&entry.name)
+                                .map_or(entry.value.clone(), |variable| variable.value);
+                            let _ = self.clipboard.copy(value);
                             self.notify(format!("copied {}", entry.name));
                         }
                     }
@@ -167,7 +177,7 @@ impl App {
                 }
                 KeyCode::Char('r') => {
                     self.overlay = None;
-                    self.run_all();
+                    self.run_again();
                     return self.overlay.take();
                 }
                 _ => {}

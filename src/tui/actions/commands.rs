@@ -3,6 +3,7 @@ use std::fs;
 use crate::tui::app::App;
 use crate::tui::menu;
 use crate::tui::mode::Overlay;
+use crate::vars::Scope;
 
 impl App {
     pub fn execute_command(&mut self, line: &str) {
@@ -25,7 +26,10 @@ impl App {
             "e" | "edit" => self.edit_command(argument),
             "ext" | "external" => self.external_command(argument),
             "r" | "run" => self.run_current(),
-            "ra" | "runall" => self.run_all(),
+            "ra" | "runall" => self.run_all(argument),
+            "rf" | "runfolder" => self.run_folder(argument),
+            "visualize" => self.open_visual(),
+            "vault" => self.vault_command(argument),
             "env" => self.env_command(argument),
             "icons" => self.icons_command(argument),
             "menu" => self.open_menu("lazypost".to_string(), menu::MAIN, None),
@@ -72,9 +76,9 @@ impl App {
                 self.notify("OAuth 2 tokens forgotten");
             }
             "clearvars" => {
-                self.state.vars.clear();
+                self.state.clear_variables();
                 self.save_state();
-                self.notify("runtime variables cleared");
+                self.notify("saved variables cleared");
             }
             "h" | "help" => self.overlay = Some(Overlay::Help { scroll: 0 }),
             other => match other.parse::<usize>() {
@@ -124,11 +128,45 @@ impl App {
     }
 
     fn unset_command(&mut self, argument: &str) {
-        if self.state.vars.shift_remove(argument).is_some() {
+        let env = self.state.env.clone();
+        let removed = Scope::STORED
+            .into_iter()
+            .filter(|scope| self.state.remove(*scope, env.as_deref(), argument))
+            .count();
+        if removed > 0 {
             self.save_state();
             self.notify(format!("{argument} removed"));
         } else {
-            self.fail(format!("no runtime variable named {argument}"));
+            self.fail(format!("no saved variable named {argument}"));
+        }
+    }
+
+    fn vault_command(&mut self, argument: &str) {
+        let (action, rest) = argument
+            .split_once(char::is_whitespace)
+            .unwrap_or((argument, ""));
+        let rest = rest.trim();
+        match (action, rest.split_once(char::is_whitespace)) {
+            ("" | "list", _) if self.state.vault.is_empty() => {
+                self.notify("the vault is empty, :vault set NAME VALUE adds a secret")
+            }
+            ("" | "list", _) => {
+                let names: Vec<&str> = self.state.vault.keys().map(String::as_str).collect();
+                self.notify(format!("vault: {}", names.join(", ")))
+            }
+            ("set", Some((name, value))) => {
+                self.state
+                    .vault
+                    .insert(name.to_string(), value.trim().to_string());
+                self.save_state();
+                self.notify(format!("saved, use it as {{{{vault:{name}}}}}"));
+            }
+            ("unset", _) if self.state.vault.shift_remove(rest).is_some() => {
+                self.save_state();
+                self.notify(format!("{rest} removed from the vault"));
+            }
+            ("unset", _) => self.fail(format!("no secret named {rest}")),
+            _ => self.fail("usage: :vault [set NAME VALUE | unset NAME]"),
         }
     }
 
@@ -179,7 +217,14 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (":e!", "discard the editor changes and reload the file"),
     (":run, :r", "send the current request"),
-    (":runall, :ra", "run the whole collection"),
+    (
+        ":runall [FILE] [N], :ra",
+        "run the collection, once per row of a CSV or JSON file, or N times",
+    ),
+    (
+        ":runfolder [FILE] [N], :rf",
+        "the same for the folder under the cursor",
+    ),
     (":env [name|none]", "switch environment"),
     (":theme [name]", "choose a color theme, saved for next time"),
     (
@@ -188,8 +233,13 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (":bd, :bo", "close the tab / close the other tabs"),
     (":set NAME VALUE", "set a runtime variable"),
-    (":unset NAME", "remove a runtime variable"),
+    (":unset NAME", "remove a saved variable"),
     (":vars", "list variables"),
+    (
+        ":vault [set NAME VALUE]",
+        "secrets for {{vault:NAME}} and pm.vault; :vault unset NAME",
+    ),
+    (":visualize", "open pm.visualizer output in the browser"),
     (":new PATH", "create a request file"),
     (
         ":e [PATH]",
@@ -226,7 +276,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":save PATH", "save the response body to a file"),
     (":wrap", "toggle line wrap"),
     (":reload", "reload the workspace"),
-    (":clearvars", "remove all runtime variables"),
+    (":clearvars", "remove all saved variables"),
     (":clearcookies", "forget cookies"),
     (":cancel", "stop the request or run in progress"),
     (":signout", "forget the OAuth 2 tokens"),

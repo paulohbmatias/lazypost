@@ -9,16 +9,26 @@ Variables are looked up from the highest layer down:
 | Layer | Source | Lifetime |
 |---|---|---|
 | `local` | `pm.variables.set()` in scripts | that run of the request |
+| `data` | the current row of a [data file](cli.md#data-files) | that iteration |
 | `request` | `vars:` in the request file | that request |
-| `runtime` | `pm.environment.set()`, `pm.collectionVariables.set()` or `pm.globals.set()` in scripts, `:set` in the app, `--var` in the CLI | saved in `.lazypost/state.yaml` |
+| `runtime` | `:set` in the app, `--var` in the CLI, the `set()` script shortcut | saved |
+| `saved:env` | `pm.environment.set()` | saved for that environment |
 | `env:<name>` | `envs/<name>.yaml` plus `envs/<name>.local.yaml` | while the environment is active |
+| `folder:<name>` | `vars:` in `folder.yaml` | requests in that folder |
+| `saved:collection` | `pm.collectionVariables.set()` | saved |
 | `collection` | `vars:` in `lazypost.yaml` | always |
+| `saved:globals` | `pm.globals.set()` | saved |
+| `globals` | `globals.yaml` | always |
 
-So a token stored by a login script overrides a placeholder token in the environment, and a
+Saved layers live in `.lazypost/state.yaml`, out of git. A token stored by a login script
+overrides a placeholder token in the environment file, only for that environment, and a
 request can pin a value for itself with `vars:`.
 
-`<leader>v` lists every variable with the layer it comes from. Runtime variables can be
-removed there with `d`, with `:unset name` or all at once with `:clearvars`.
+When a script stores a variable that also exists in `runtime`, the `runtime` one is dropped,
+so the newest value always wins.
+
+`<leader>v` lists every variable with the layer it comes from. Saved variables can
+be removed there with `d`, with `:unset name` or all at once with `:clearvars`.
 
 `<leader>k` shows only the variables the current request uses, and `K` on a `{{name}}` shows
 that one. See [Keys](keys.md#reveal-variables).
@@ -50,4 +60,16 @@ Preview tab, in the Tests tab and in the CLI output, and drawn in red in the YAM
 2. Variables are substituted.
 3. The request is sent.
 4. Collection `post` script, then request `post` script.
-5. Runtime variables changed by the scripts are saved.
+5. Variables changed by the scripts are saved.
+
+## Vault
+
+Secrets that should not be in the YAML files can go in the vault: `:vault set NAME VALUE` in
+the app, or `await pm.vault.set("NAME", value)` in a script. Use them as `{{vault:NAME}}`.
+`:vault` lists the names and `:vault unset NAME` removes one.
+
+The variables list and `pm.variables.toObject()` do not show vault values. They are still
+visible in what is sent: the Resolved and Sent sections, and `K` on the placeholder.
+
+The vault is the file `.lazypost/vault.yaml`: ignored by git and, on Linux and macOS,
+readable only by you, but **not encrypted**. It is used by `lazypost run` as well.

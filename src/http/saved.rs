@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::pipeline::RunOutput;
 use super::response::HttpResponse;
+use super::visual::Visual;
 use crate::script::TestResult;
 
 const MAX_BODY: usize = 2 * 1024 * 1024;
@@ -21,6 +22,14 @@ pub struct SavedOutput {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual: Option<SavedVisual>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedVisual {
+    pub html: String,
+    pub data: serde_json::Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -74,6 +83,10 @@ impl SavedOutput {
             logs: output.logs.clone(),
             error: output.error.clone(),
             finished_at: output.finished_at.map(|at| at.to_rfc3339()),
+            visual: output.visual.as_ref().map(|visual| SavedVisual {
+                html: visual.html.clone(),
+                data: visual.data.clone(),
+            }),
         }
     }
 
@@ -104,6 +117,9 @@ impl SavedOutput {
                 .finished_at
                 .and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
                 .map(|at| at.with_timezone(&Local)),
+            visual: self
+                .visual
+                .map(|visual| Visual::new(visual.html, visual.data)),
             ..RunOutput::default()
         }
     }

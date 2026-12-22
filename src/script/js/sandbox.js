@@ -6,19 +6,26 @@ delete global.__bindings;
 const info = bindings.info || {};
 const runtime = { error: undefined, timers: [], clock: 0, nextTimer: 1 };
 
-function variableScope(persist, name) {
+function variableScope(scope, name) {
   return {
     name,
-    get: (key) => host.get(String(key)),
-    set: (key, value) => host.set(String(key), toText(value), persist),
-    unset: (key) => host.unset(String(key)),
-    has: (key) => host.get(String(key)) !== undefined,
-    clear: () => host.clear(),
-    toObject: () => JSON.parse(host.all()),
-    toJSON: () => JSON.parse(host.all()),
+    get: (key) => host.get(scope, String(key)),
+    set: (key, value) => host.set(scope, String(key), toText(value)),
+    unset: (key) => host.unset(scope, String(key)),
+    has: (key) => host.get(scope, String(key)) !== undefined,
+    clear: () => host.clear(scope),
+    toObject: () => JSON.parse(host.all(scope)),
+    toJSON: () => JSON.parse(host.all(scope)),
     replaceIn: (template) => host.interpolate(toText(template)),
   };
 }
+
+const iterationRow = info.data || {};
+const vault = {
+  get: async (key) => host.get("vault", String(key)),
+  set: async (key, value) => host.set("vault", String(key), toText(value)),
+  unset: async (key) => host.unset("vault", String(key)),
+};
 
 function runTest(name, callback) {
   const label = String(name);
@@ -133,19 +140,23 @@ const pm = {
     requestName: info.requestName || "",
     requestId: info.requestId || "",
     eventName: info.eventName || "",
-    iteration: 0,
-    iterationCount: 1,
+    iteration: info.iteration || 0,
+    iterationCount: info.iterationCount || 1,
   },
-  environment: variableScope(true, info.environment || ""),
-  collectionVariables: variableScope(true, "collection"),
-  globals: variableScope(true, "globals"),
-  variables: variableScope(false, "variables"),
+  environment: variableScope("environment", info.environment || ""),
+  collectionVariables: variableScope("collection", "collection"),
+  globals: variableScope("globals", "globals"),
+  variables: variableScope("all", "variables"),
   iterationData: {
-    get: () => undefined,
-    has: () => false,
-    toObject: () => ({}),
-    toJSON: () => ({}),
+    get: (key) => (hasOwn(iterationRow, key) ? iterationRow[key] : undefined),
+    has: (key) => hasOwn(iterationRow, key),
+    unset: (key) => {
+      delete iterationRow[key];
+    },
+    toObject: () => ({ ...iterationRow }),
+    toJSON: () => ({ ...iterationRow }),
   },
+  vault,
   test: pmTest,
   expect,
   sendRequest,
@@ -155,8 +166,8 @@ const pm = {
     skipRequest: () => host.skip(),
   },
   visualizer: {
-    set: () => host.log("info", "pm.visualizer is not supported in lazypost"),
-    clear: () => {},
+    set: (template, data) => host.visualize(String(template), JSON.stringify(data === undefined ? {} : data)),
+    clear: () => host.visualize(null, "null"),
   },
   require: () => {
     throw new Error("pm.require (Postman package library) is not supported, use require() for bundled modules");
@@ -271,8 +282,6 @@ function setTimer(callback, delay, args) {
   return id;
 }
 
-const environmentSnapshot = () => JSON.parse(host.all());
-
 Object.assign(global, {
   pm,
   console: consoleObject,
@@ -284,10 +293,10 @@ Object.assign(global, {
   tv4,
   test: quickTest,
   log: (...values) => consoleObject.log(...values),
-  get: (key) => host.get(String(key)),
-  set: (key, value) => host.set(String(key), toText(value), true),
-  unset: (key) => host.unset(String(key)),
-  has: (key) => host.get(String(key)) !== undefined,
+  get: (key) => host.get("all", String(key)),
+  set: (key, value) => host.set("runtime", String(key), toText(value)),
+  unset: (key) => host.unset("runtime", String(key)),
+  has: (key) => host.get("all", String(key)) !== undefined,
   env: (name) => host.env(String(name)),
   uuid: () => host.uuid(),
   setTimeout: (callback, delay, ...args) => setTimer(callback, delay, args),
@@ -312,10 +321,10 @@ Object.assign(global, {
     },
   },
   tests: {},
-  iteration: 0,
-  data: {},
-  environment: environmentSnapshot(),
-  globals: environmentSnapshot(),
+  iteration: info.iteration || 0,
+  data: iterationRow,
+  environment: pm.environment.toObject(),
+  globals: pm.globals.toObject(),
 });
 defineLazyGlobal("_", () => requireModule("lodash"));
 defineLazyGlobal("CryptoJS", () => requireModule("crypto-js"));

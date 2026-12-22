@@ -2,7 +2,20 @@ use crate::script::NextRequest;
 
 pub const MAX_STEPS: usize = 10_000;
 
-pub fn next_index(names: &[String], current: usize, next: Option<&NextRequest>) -> Option<usize> {
+pub fn next_step(
+    names: &[String],
+    iterations: usize,
+    current: (usize, usize),
+    next: Option<&NextRequest>,
+) -> Option<(usize, usize)> {
+    let (iteration, index) = current;
+    match next_index(names, index, next) {
+        Some(index) => Some((iteration, index)),
+        None => (iteration + 1 < iterations && !names.is_empty()).then_some((iteration + 1, 0)),
+    }
+}
+
+fn next_index(names: &[String], current: usize, next: Option<&NextRequest>) -> Option<usize> {
     match next {
         None => (current + 1 < names.len()).then_some(current + 1),
         Some(NextRequest::Stop) => None,
@@ -34,5 +47,17 @@ mod tests {
             None
         );
         assert_eq!(next_index(&names, 0, Some(&NextRequest::Stop)), None);
+    }
+
+    #[test]
+    fn goes_through_every_iteration() {
+        let names = vec!["a".to_string(), "b".to_string()];
+        assert_eq!(next_step(&names, 2, (0, 0), None), Some((0, 1)));
+        assert_eq!(next_step(&names, 2, (0, 1), None), Some((1, 0)));
+        assert_eq!(
+            next_step(&names, 2, (0, 0), Some(&NextRequest::Stop)),
+            Some((1, 0))
+        );
+        assert_eq!(next_step(&names, 2, (1, 1), None), None);
     }
 }

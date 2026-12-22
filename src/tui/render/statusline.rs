@@ -80,7 +80,7 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
         .target(
             Target::Perform(Action::ShowVariables),
             vec![Span::styled(
-                format!(" {} vars ", app.state.vars.len()),
+                format!(" {} vars ", app.state.variable_count(app.env_name())),
                 segment.fg(palette().subtle),
             )],
         )

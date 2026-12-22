@@ -22,7 +22,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .iter()
         .map(|item| ListItem::new(item_line(app, item)))
         .collect();
-    let block = popup_block(&format!("Run · {}", runner.title))
+    let block = popup_block(&format!("Run · {}", runner.plan.title))
         .title(header(app, runner).right_aligned())
         .title_bottom(Line::styled(
             " <CR> open · x cancel · r run again · q close ",

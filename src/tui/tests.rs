@@ -495,6 +495,7 @@ mod live {
 
     use super::*;
     use crate::tui::pane::ResponseTab;
+    use crate::vars::Scope;
 
     fn serve() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -843,6 +844,35 @@ scripts:
     }
 
     #[test]
+    fn runs_once_per_data_row_and_shows_the_visualization() {
+        let mut h = live_harness();
+        let root = h.app.workspace.root.clone();
+        std::fs::write(root.join("users.csv"), "user,age\nana,31\nlia,28\n").unwrap();
+        std::fs::create_dir_all(root.join("only")).unwrap();
+        std::fs::write(
+            root.join("only/row.yaml"),
+            "name: Row\nmethod: POST\nurl: \"{{base_url}}/{{user}}\"\nscripts:\n  post: |\n    pm.test(\"age\", () => pm.expect(Number(pm.iterationData.get(\"age\"))).to.be.above(18));\n    pm.visualizer.set(\"<h1>Hello {{who}}</h1>\", { who: pm.iterationData.get(\"user\") });\n",
+        )
+        .unwrap();
+        h.app.reload(false);
+        h.app.select(&root.join("only/row.yaml"));
+        h.app.execute_command("runfolder users.csv");
+        wait_until(&mut h, |app| {
+            app.runner.as_ref().is_some_and(|r| !r.is_running())
+        });
+        let screen = h.screen();
+        assert!(screen.contains("1/2 Row"), "{screen}");
+        assert!(screen.contains("2/2 Row"), "{screen}");
+        assert!(screen.contains("tests 2/2"), "{screen}");
+        h.press(KeyCode::Esc, KeyModifiers::NONE);
+        h.app.response.tab = ResponseTab::Visual;
+        let screen = h.screen();
+        assert!(screen.contains("Hello lia"), "{screen}");
+        h.app.execute_command("runall missing.csv");
+        assert!(h.screen().contains("missing.csv"));
+    }
+
+    #[test]
     fn sends_request_and_shows_response() {
         let mut h = live_harness();
         h.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -857,7 +887,11 @@ scripts:
         assert!(screen.contains(r#""path": "/users""#));
         assert!(screen.contains("✓ 2/2"));
         assert_eq!(
-            h.app.state.vars.get("created_path").map(String::as_str),
+            h.app
+                .state
+                .stored(Scope::Environment, h.app.env_name())
+                .get("created_path")
+                .map(String::as_str),
             Some("/users")
         );
         h.press(KeyCode::Char('j'), KeyModifiers::CONTROL)

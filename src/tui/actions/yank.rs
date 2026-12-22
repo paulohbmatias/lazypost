@@ -53,7 +53,7 @@ impl App {
         };
         let (resolved, missing) = self
             .job(&path)
-            .preview_with_token(&self.state.vars, self.worker.session());
+            .preview_with_token(&self.state, self.worker.session());
         match resolved {
             Ok(request) => {
                 self.copy(render(&request), what);

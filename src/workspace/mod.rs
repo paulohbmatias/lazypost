@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::vars::VarMap;
+use crate::vars::{VarMap, COLLECTION_LAYER, GLOBALS_LAYER};
 
 pub use config::{FolderConfig, WorkspaceConfig, CONFIG_FILE, FOLDER_FILE, GLOBALS_FILE};
 pub use env::{Environment, ENVS_DIR, LOCAL_SUFFIX};
@@ -145,8 +145,8 @@ impl Workspace {
             .map(|e| e.vars.clone())
             .unwrap_or_default();
         vec![
-            ("globals".to_string(), to_var_map(&self.globals)),
-            ("collection".to_string(), to_var_map(&self.config.vars)),
+            (GLOBALS_LAYER.to_string(), to_var_map(&self.globals)),
+            (COLLECTION_LAYER.to_string(), to_var_map(&self.config.vars)),
             (format!("env:{}", env.unwrap_or("none")), env_vars),
         ]
     }

@@ -99,7 +99,7 @@ impl App {
         }
         let (resolved, missing) = self
             .job(path)
-            .preview_with_token(&self.state.vars, self.worker.session());
+            .preview_with_token(&self.state, self.worker.session());
         let vars = self.vars_for(Some(path));
         let mut lines = Vec::new();
         if let Some(description) = self
@@ -173,6 +173,13 @@ impl App {
                     .map(|r| header_lines(&r.headers))
                     .unwrap_or_default(),
             ),
+            ResponseTab::Visual => match &output.visual {
+                Some(visual) => Content::Plain(&visual.lines),
+                None => Content::Styled(vec![Line::styled(
+                    "nothing to show, call pm.visualizer.set(template, data) in a post script",
+                    fg(palette().muted),
+                )]),
+            },
             ResponseTab::Tests => Content::Styled(test_lines(output)),
             ResponseTab::Console => Content::Styled(console_lines(output)),
             ResponseTab::Sent => Content::Styled(
@@ -271,6 +278,13 @@ fn request_lines(
 
 fn test_lines(output: &RunOutput) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
+    if let Some(iteration) = &output.iteration {
+        lines.push(Line::styled(
+            format!("iteration {iteration}"),
+            fg(palette().muted),
+        ));
+        lines.push(Line::default());
+    }
     if let Some(error) = &output.error {
         lines.extend(error_lines("error", error));
         lines.push(Line::default());

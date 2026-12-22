@@ -1,5 +1,6 @@
 mod args;
 mod docs;
+mod junit;
 mod run;
 mod style;
 mod transfer;
@@ -96,8 +97,7 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     let state = State::load(&workspace.root);
     let env_name = env.or_else(|| workspace.initial_env(&state));
     let job = Job::new(&workspace, &file, env_name.as_deref());
-    let (resolved, missing) =
-        job.preview_with_token(&state.vars, &HttpSession::new(&workspace.root));
+    let (resolved, missing) = job.preview_with_token(&state, &HttpSession::new(&workspace.root));
     if !missing.is_empty() {
         eprintln!("missing vars: {}", missing.join(", "));
     }

@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
-use super::{Event, NextRequest, ScriptRunner, Services, TestResult};
-use crate::vars::Vars;
+use super::{Event, NextRequest, ScriptRunner, Services, TestResult, VarChange};
+use crate::http::Iteration;
+use crate::vars::{Scope, Vars};
 
 fn response() -> Value {
     json!({
@@ -172,7 +173,10 @@ fn variables_scopes_and_changes() {
                 pm.expect(pm.environment.get("userId")).to.equal("7");
                 pm.expect(pm.variables.get("local")).to.equal("only here");
                 pm.expect(pm.variables.replaceIn("user {{userId}}")).to.equal("user 7");
-                pm.expect(pm.environment.has("name")).to.be.true;
+                pm.expect(pm.environment.has("name")).to.be.false;
+                pm.expect(pm.collectionVariables.get("name")).to.equal("Ana");
+                pm.expect(pm.variables.get("flag")).to.equal("true");
+                pm.expect(pm.globals.toObject()).to.eql({ flag: "true" });
             });
             "#,
             json!({ "response": response() }),
@@ -183,16 +187,15 @@ fn variables_scopes_and_changes() {
     let changes: Vec<_> = host
         .changes
         .iter()
-        .map(|(k, v)| (k.as_str(), v.as_deref()))
+        .map(|change| (change.scope, change.name.as_str(), change.value.as_deref()))
         .collect();
     assert_eq!(
         changes,
         vec![
-            ("userId", Some("7")),
-            ("name", Some("Ana")),
-            ("flag", Some("true")),
-            ("legacy", Some("yes")),
-            ("gone", None),
+            (Scope::Environment, "userId", Some("7")),
+            (Scope::Collection, "name", Some("Ana")),
+            (Scope::Globals, "flag", Some("true")),
+            (Scope::Environment, "legacy", Some("yes")),
         ]
     );
 }
@@ -406,6 +409,56 @@ fn send_request_uses_the_host() {
     assert!(host.tests.iter().all(|t| t.passed), "{:?}", host.tests);
     assert_eq!(
         host.changes,
-        vec![("token".to_string(), Some("t-1".to_string()))]
+        vec![VarChange {
+            scope: Scope::Environment,
+            name: "token".to_string(),
+            value: Some("t-1".to_string()),
+        }]
     );
+}
+
+#[test]
+fn iteration_data_vault_and_visualizer() {
+    let row = json!({ "id": 7, "name": "Ana" });
+    let runner = ScriptRunner::new(
+        Vars::default(),
+        Services {
+            iteration: Iteration {
+                index: 1,
+                count: 3,
+                data: row.as_object().unwrap().clone(),
+            },
+            ..Services::default()
+        },
+    )
+    .unwrap();
+    runner
+        .run(
+            Event::Test,
+            r#"
+            pm.test("row", () => {
+                pm.expect(pm.info.iteration).to.equal(1);
+                pm.expect(pm.info.iterationCount).to.equal(3);
+                pm.expect(pm.iterationData.get("id")).to.equal(7);
+                pm.expect(data.name).to.equal("Ana");
+            });
+            await pm.vault.set("key", "s3cret");
+            const key = await pm.vault.get("key");
+            pm.test("vault", () => {
+                pm.expect(key).to.equal("s3cret");
+                pm.expect(pm.variables.toObject()).to.eql({});
+                pm.expect(pm.variables.replaceIn("{{vault:key}}")).to.equal("s3cret");
+            });
+            pm.visualizer.set("<b>{{name}}</b>", { name: "Ana" });
+            "#,
+            json!({ "response": response() }),
+        )
+        .unwrap();
+    let host = runner.finish();
+    assert_eq!(host.tests.len(), 2);
+    assert!(host.tests.iter().all(|t| t.passed), "{:?}", host.tests);
+    assert_eq!(host.changes[0].scope, Scope::Vault);
+    let visualization = host.visualization.unwrap();
+    assert_eq!(visualization.template, "<b>{{name}}</b>");
+    assert_eq!(visualization.data, json!({ "name": "Ana" }));
 }

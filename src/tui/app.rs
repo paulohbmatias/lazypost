@@ -16,7 +16,7 @@ use super::render::layout::Sizes;
 use super::runner::Runner;
 use super::tree::{Row, TreeState};
 use super::worker::Worker;
-use crate::http::{Cancel, Job, RunOutput};
+use crate::http::{layered, Cancel, Job, RunOutput};
 use crate::vars::{VarMap, Vars};
 use crate::workspace::{fingerprint, SavedResponses, State, Workspace};
 
@@ -181,15 +181,8 @@ impl App {
 
     pub fn vars_for(&self, path: Option<&Path>) -> Vars {
         match path {
-            Some(path) => self.job(path).vars(&self.state.vars),
-            None => {
-                let mut layers = self.base_layers();
-                layers.push((
-                    crate::vars::RUNTIME_LAYER.to_string(),
-                    self.state.vars.clone(),
-                ));
-                Vars::new(layers)
-            }
+            Some(path) => self.job(path).vars(&self.state),
+            None => Vars::new(layered(self.base_layers(), &self.state, self.env_name())),
         }
     }
 

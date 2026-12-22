@@ -3,8 +3,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
 
-use crate::http::{next_index, Cancel, HttpSession, Job, RunOutput, MAX_STEPS};
-use crate::vars::VarMap;
+use crate::http::{next_step, Cancel, HttpSession, Iteration, Job, RunOutput, MAX_STEPS};
+use crate::workspace::State;
 
 pub enum WorkerEvent {
     Finished {
@@ -47,11 +47,11 @@ impl Worker {
         &self.session
     }
 
-    pub fn run(&self, job: Job, runtime: VarMap, cancel: Cancel) {
+    pub fn run(&self, job: Job, state: State, cancel: Cancel) {
         let sender = self.sender.clone();
         let session = self.session.with_cancel(cancel);
         thread::spawn(move || {
-            let output = job.execute(&runtime, &session);
+            let output = job.execute(&state, &session, &Iteration::default());
             let _ = sender.send(WorkerEvent::Finished {
                 job,
                 output: Box::new(output),
@@ -59,23 +59,35 @@ impl Worker {
         });
     }
 
-    pub fn run_batch(&self, jobs: Vec<Job>, mut runtime: VarMap, cancel: Cancel) {
+    pub fn run_batch(
+        &self,
+        jobs: Vec<Job>,
+        iterations: Vec<Iteration>,
+        mut state: State,
+        cancel: Cancel,
+    ) {
         let sender = self.sender.clone();
         let session = self.session.with_cancel(cancel.clone());
         thread::spawn(move || {
             let names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
-            let mut current = (!jobs.is_empty()).then_some(0);
+            let mut current = (!jobs.is_empty() && !iterations.is_empty()).then_some((0, 0));
             let mut steps = 0;
-            while let Some(index) = current {
+            while let Some((round, item)) = current {
                 if cancel.is_cancelled() || steps == MAX_STEPS {
                     break;
                 }
                 steps += 1;
-                let job = jobs[index].clone();
+                let job = jobs[item].clone();
+                let index = round * jobs.len() + item;
                 let _ = sender.send(WorkerEvent::BatchItemStarted { index });
-                let output = job.execute(&runtime, &session);
-                apply_changes(&mut runtime, &output);
-                current = next_index(&names, index, output.next.as_ref());
+                let output = job.execute(&state, &session, &iterations[round]);
+                state.apply(&output.changes, job.environment.as_deref());
+                current = next_step(
+                    &names,
+                    iterations.len(),
+                    (round, item),
+                    output.next.as_ref(),
+                );
                 let _ = sender.send(WorkerEvent::BatchItemFinished {
                     index,
                     job,
@@ -88,18 +100,5 @@ impl Worker {
 
     pub fn drain(&self) -> Vec<WorkerEvent> {
         self.receiver.try_iter().collect()
-    }
-}
-
-fn apply_changes(runtime: &mut VarMap, output: &RunOutput) {
-    for (key, value) in &output.changes {
-        match value {
-            Some(value) => {
-                runtime.insert(key.clone(), value.clone());
-            }
-            None => {
-                runtime.shift_remove(key);
-            }
-        }
     }
 }

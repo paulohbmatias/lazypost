@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 
 use super::host::{Host, NextRequest};
 use super::modules::{self, PRELUDE};
-use crate::http::Cancel;
-use crate::vars::Vars;
+use crate::http::{Cancel, Iteration};
+use crate::vars::{Scope, Vars};
 
 const MEMORY_LIMIT: usize = 256 * 1024 * 1024;
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -36,6 +36,7 @@ pub struct Services {
     pub environment: Option<String>,
     pub send: Option<SendFn>,
     pub cancel: Cancel,
+    pub iteration: Iteration,
 }
 
 pub struct ScriptRunner {
@@ -114,6 +115,9 @@ impl ScriptRunner {
                     "requestName": self.services.request_name,
                     "requestId": uuid::Uuid::new_v4().to_string(),
                     "environment": self.services.environment,
+                    "iteration": self.services.iteration.index,
+                    "iterationCount": self.services.iteration.count,
+                    "data": self.services.iteration.data,
                 }),
             );
         }
@@ -147,8 +151,8 @@ impl ScriptRunner {
         let h = self.host.clone();
         object.set(
             "get",
-            Function::new(ctx.clone(), move |name: String| {
-                h.borrow().vars.get(&name).map(str::to_string)
+            Function::new(ctx.clone(), move |scope: String, name: String| {
+                h.borrow().get(Scope::named(&scope), &name)
             })?,
         )?;
         let h = self.host.clone();
@@ -156,27 +160,41 @@ impl ScriptRunner {
             "set",
             Function::new(
                 ctx.clone(),
-                move |name: String, value: String, persist: bool| {
-                    h.borrow_mut().set(&name, value, persist)
+                move |scope: String, name: String, value: String| {
+                    h.borrow_mut().set(Scope::named(&scope), &name, value)
                 },
             )?,
         )?;
         let h = self.host.clone();
         object.set(
             "unset",
-            Function::new(ctx.clone(), move |name: String| h.borrow_mut().unset(&name))?,
+            Function::new(ctx.clone(), move |scope: String, name: String| {
+                h.borrow_mut().unset(Scope::named(&scope), &name)
+            })?,
         )?;
         let h = self.host.clone();
         object.set(
             "clear",
-            Function::new(ctx.clone(), move || h.borrow_mut().clear())?,
+            Function::new(ctx.clone(), move |scope: String| {
+                h.borrow_mut().clear(Scope::named(&scope))
+            })?,
         )?;
         let h = self.host.clone();
         object.set(
             "all",
-            Function::new(ctx.clone(), move || {
-                serde_json::to_string(&h.borrow().vars.resolved()).unwrap_or_default()
+            Function::new(ctx.clone(), move |scope: String| {
+                h.borrow().all(Scope::named(&scope))
             })?,
+        )?;
+        let h = self.host.clone();
+        object.set(
+            "visualize",
+            Function::new(
+                ctx.clone(),
+                move |template: Option<String>, data: String| {
+                    h.borrow_mut().visualize(template, &data)
+                },
+            )?,
         )?;
         let h = self.host.clone();
         object.set(

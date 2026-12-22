@@ -55,6 +55,7 @@ pub enum ResponseTab {
     Headers,
     Tests,
     Console,
+    Visual,
     Sent,
 }
 
@@ -64,6 +65,7 @@ impl Tab for ResponseTab {
         ResponseTab::Headers,
         ResponseTab::Tests,
         ResponseTab::Console,
+        ResponseTab::Visual,
         ResponseTab::Sent,
     ];
 
@@ -73,6 +75,7 @@ impl Tab for ResponseTab {
             ResponseTab::Headers => "Headers",
             ResponseTab::Tests => "Tests",
             ResponseTab::Console => "Console",
+            ResponseTab::Visual => "Visual",
             ResponseTab::Sent => "Sent",
         }
     }

@@ -132,4 +132,20 @@ pub struct RunArgs {
     pub state: bool,
     #[arg(long, help = "Stop at the first failure")]
     pub bail: bool,
+    #[arg(
+        short,
+        long,
+        value_name = "FILE",
+        help = "Run once per row of this CSV or JSON file; columns become variables"
+    )]
+    pub data: Option<PathBuf>,
+    #[arg(
+        short = 'n',
+        long,
+        value_name = "N",
+        help = "How many times to run (default: once, or once per data row)"
+    )]
+    pub iterations: Option<usize>,
+    #[arg(long, value_name = "FILE", help = "Write a JUnit XML report")]
+    pub junit: Option<PathBuf>,
 }

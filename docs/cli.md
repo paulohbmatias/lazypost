@@ -28,6 +28,9 @@ runs just that request, with the workspace's variables and environments.
 | `-v, --verbose` | print script logs |
 | `--state` | read and write `.lazypost/state.yaml`, off by default so runs are reproducible |
 | `--bail` | stop at the first failing request |
+| `-d, --data FILE` | run once per row of a CSV or JSON file, see below |
+| `-n, --iterations N` | run `N` times |
+| `--junit FILE` | write a JUnit XML report, for CI |
 
 Requests run in explorer order and share cookies and runtime variables, so a login request
 can feed the next ones.
@@ -46,6 +49,35 @@ lazypost Shop API env: prod
 Exit codes: `0` when every request succeeded and every test passed, `1` when something
 failed, `2` for usage or workspace errors. Colors are disabled when the output is not a
 terminal or when `NO_COLOR` is set.
+
+### Data files
+
+Each row of the file is one pass over the requests, with its columns as variables
+(`{{user}}`) and in `pm.iterationData`:
+
+```
+$ cat users.csv
+user,password
+ana,one
+lia,two
+
+$ lazypost run auth -d users.csv
+```
+
+- CSV has a header line; the separator may be a comma, a semicolon or a tab. Every value is
+  text.
+- JSON (`.json`) is an array of objects and keeps numbers and booleans in
+  `pm.iterationData`.
+- With `-n` above the number of rows, the last row repeats. `-n` alone just repeats the run.
+- `pm.execution.setNextRequest(null)` ends the current iteration and goes on to the next.
+
+In the app, `:runall users.csv`, `:runall 5` and `:runfolder users.csv 10` do the same, with
+paths relative to the workspace.
+
+### JUnit
+
+`--junit report.xml` writes one test suite per request sent, and one test case per
+`pm.test`. A request without tests is one case, so a refused connection also shows up.
 
 ## import
 

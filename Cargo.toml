@@ -1,6 +1,6 @@
 [package]
 name = "lazypost"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys"
 readme = "README.md"
@@ -15,9 +15,12 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 cookie_store = { version = "0.22", features = ["serde_json"] }
+csv = "1"
 clap = { version = "4", features = ["derive"] }
+handlebars = "6"
 getrandom = { version = "0.4", features = ["sys_rng"] }
 hex = "0.4"
+html2text = "0.17"
 hmac = "0.13"
 indexmap = { version = "2", features = ["serde"] }
 md-5 = "0.11"

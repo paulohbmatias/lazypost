@@ -1,11 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::http::{Cancel, RunOutput};
+use crate::http::{load_rows, Cancel, Iteration, Job, RunOutput};
 use crate::tui::app::App;
 use crate::tui::browser;
 use crate::tui::mode::{Mode, Overlay, Prompt};
-use crate::tui::runner::{ItemState, RunItem, Runner};
+use crate::tui::runner::{ItemState, Plan, RunItem, Runner};
 use crate::tui::worker::WorkerEvent;
 use crate::workspace::{file_stem, request_template, ENVS_DIR};
 
@@ -29,8 +29,7 @@ impl App {
         self.jumps.settle_in_explorer();
         let cancel = Cancel::default();
         self.running.insert(path.clone(), cancel.clone());
-        self.worker
-            .run(self.job(&path), self.state.vars.clone(), cancel);
+        self.worker.run(self.job(&path), self.state.clone(), cancel);
     }
 
     pub fn cancel_current(&mut self) {
@@ -63,7 +62,7 @@ impl App {
         }
     }
 
-    pub fn run_folder(&mut self) {
+    pub fn run_folder(&mut self, argument: &str) {
         let folder = match self.cursor_row() {
             Some(row) if row.is_dir => row.path,
             Some(row) => row.path.parent().map(Path::to_path_buf).unwrap_or_default(),
@@ -73,14 +72,51 @@ impl App {
             rel if rel.is_empty() => self.workspace.name(),
             rel => rel,
         };
-        self.start_batch(title, self.workspace.requests_under(&folder));
+        self.start_with(title, self.workspace.requests_under(&folder), argument);
     }
 
-    pub fn run_all(&mut self) {
-        self.start_batch(self.workspace.name(), self.workspace.order.clone());
+    pub fn run_all(&mut self, argument: &str) {
+        self.start_with(
+            self.workspace.name(),
+            self.workspace.order.clone(),
+            argument,
+        );
     }
 
-    fn start_batch(&mut self, title: String, paths: Vec<PathBuf>) {
+    pub fn run_again(&mut self) {
+        if let Some(plan) = self.runner.as_ref().map(|runner| runner.plan.clone()) {
+            self.start_batch(plan);
+        }
+    }
+
+    fn start_with(&mut self, title: String, paths: Vec<PathBuf>, argument: &str) {
+        match self.iterations(argument) {
+            Ok(iterations) => self.start_batch(Plan {
+                title,
+                paths,
+                iterations,
+            }),
+            Err(error) => self.fail(error),
+        }
+    }
+
+    fn iterations(&self, argument: &str) -> Result<Vec<Iteration>, String> {
+        let argument = argument.trim();
+        let (file, times) = match argument.rsplit_once(char::is_whitespace) {
+            _ if argument.parse::<usize>().is_ok() => ("", argument.parse().ok()),
+            Some((file, times)) if times.parse::<usize>().is_ok() => {
+                (file.trim(), times.parse().ok())
+            }
+            _ => (argument, None),
+        };
+        let rows = match file {
+            "" => Vec::new(),
+            file => load_rows(&self.workspace.root.join(file))?,
+        };
+        Ok(Iteration::plan(rows, times))
+    }
+
+    fn start_batch(&mut self, plan: Plan) {
         if !self.save_before_run() {
             return;
         }
@@ -89,15 +125,21 @@ impl App {
             self.notify("a run is already in progress, x cancels it");
             return;
         }
-        if paths.is_empty() {
+        if plan.paths.is_empty() {
             self.notify("no requests to run");
             return;
         }
-        let items = paths
+        let several = plan.iterations.len() > 1;
+        let items = plan
+            .iterations
             .iter()
-            .map(|path| RunItem {
+            .flat_map(|iteration| plan.paths.iter().map(move |path| (iteration, path)))
+            .map(|(iteration, path)| RunItem {
                 path: path.clone(),
-                name: self.workspace.request_name(path),
+                name: match self.workspace.request_name(path) {
+                    name if several => format!("{} {name}", iteration.label()),
+                    name => name,
+                },
                 method: self
                     .workspace
                     .request(path)
@@ -106,10 +148,11 @@ impl App {
                 state: ItemState::Pending,
             })
             .collect();
-        let runner = Runner::new(title, items);
-        let jobs = paths.iter().map(|path| self.job(path)).collect();
+        let jobs = plan.paths.iter().map(|path| self.job(path)).collect();
+        let iterations = plan.iterations.clone();
+        let runner = Runner::new(plan, items);
         self.worker
-            .run_batch(jobs, self.state.vars.clone(), runner.cancel_flag());
+            .run_batch(jobs, iterations, self.state.clone(), runner.cancel_flag());
         self.runner = Some(runner);
         self.overlay = Some(Overlay::Runner);
     }
@@ -130,7 +173,7 @@ impl App {
                         continue;
                     }
                     self.notify(summary(&self.workspace.request_name(&job.path), &output));
-                    self.store_result(job.path, *output);
+                    self.store_result(job, *output);
                 }
                 WorkerEvent::BatchItemStarted { index } => {
                     if let Some(runner) = self.runner.as_mut() {
@@ -141,7 +184,7 @@ impl App {
                     if let Some(runner) = self.runner.as_mut() {
                         runner.mark_done(index, &output);
                     }
-                    self.store_result(job.path, *output);
+                    self.store_result(job, *output);
                 }
                 WorkerEvent::SignIn(url) => self.sign_in(&url),
                 WorkerEvent::BatchFinished => {
@@ -153,8 +196,12 @@ impl App {
         }
     }
 
-    fn store_result(&mut self, path: PathBuf, output: RunOutput) {
-        if self.state.apply(&output.changes) {
+    fn store_result(&mut self, job: Job, output: RunOutput) {
+        let path = job.path;
+        if self
+            .state
+            .apply(&output.changes, job.environment.as_deref())
+        {
             self.save_state();
         }
         if self.selected.as_ref() == Some(&path) {

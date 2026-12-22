@@ -75,7 +75,7 @@ Request sections: **Overview** (query, headers, body, auth, scripts and variable
 with known variables in cyan and missing ones in red), **YAML** (the file, with line numbers)
 and **Resolved** (the request with every variable resolved, before scripts).
 
-Response tabs: **Body** (pretty JSON with highlighting), **Headers**, **Tests**, **Console**
+Response tabs: **Body** (pretty JSON with highlighting), **Headers**, **Tests**, **Console**, **Visual**
 (script logs) and **Sent** (exactly what went over the wire).
 
 ## Leader (`<space>`)
@@ -178,7 +178,10 @@ Nothing is masked in these windows, secrets included.
 | `:w` `:wq` `:x` `:q!` `:e!` | save, save and close, discard, reload from disk (editor) |
 | `:qa!` | quit even with unsaved changes |
 | `:run`, `:r` | send the current request |
-| `:runall`, `:ra` | run the whole collection |
+| `:runall [FILE] [N]`, `:ra` | run the whole collection, once per row of a CSV or JSON [data file](cli.md#data-files), or `N` times |
+| `:runfolder [FILE] [N]`, `:rf` | the same for the folder under the cursor |
+| `:visualize` | open the `pm.visualizer` page in the browser |
+| `:vault [set NAME VALUE]` | list or add [secrets](variables.md#vault); `:vault unset NAME` removes one |
 | `:env [name\|none]` | switch environment, or open the picker |
 | `:workspace [PATH]`, `:ws` | open another workspace, or pick a recent one |
 | `:bd` `:bo` | close the tab / close the other tabs |
@@ -201,7 +204,7 @@ Nothing is masked in these windows, secrets included.
 | `:save PATH` | write the response body to a file |
 | `:wrap` | toggle wrap |
 | `:reload` | reload the workspace |
-| `:clearvars` | remove every runtime variable |
+| `:clearvars` | remove every saved variable |
 | `:clearcookies` | forget cookies |
 | `:cancel` | stop the request or run in progress |
 | `:signout` | forget the OAuth 2 tokens |

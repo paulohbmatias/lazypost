@@ -49,8 +49,10 @@ JSON Schema keywords (`type`, `required`, `properties`, `items`, `enum`, `const`
 | `pm.test(name, fn)` | record a test; `fn` may be `async` or take a `done` callback |
 | `pm.test.skip(name, fn)` | record nothing, log that the test was skipped |
 | `pm.expect(value)` | chai BDD assertion |
-| `pm.environment` | variables saved to `.lazypost/state.yaml` |
-| `pm.collectionVariables`, `pm.globals` | same store as `pm.environment` |
+| `pm.environment` | variables of the active environment |
+| `pm.collectionVariables` | variables of the collection |
+| `pm.globals` | global variables |
+| `pm.vault` | secrets: `get`, `set` and `unset`, all asynchronous, see [Vault](variables.md#vault) |
 | `pm.variables` | `get` sees every layer; `set` only lasts for this request |
 | `pm.request` | the request, editable in pre scripts |
 | `pm.response` | the response, in post scripts |
@@ -59,15 +61,33 @@ JSON Schema keywords (`type`, `required`, `properties`, `items`, `enum`, `const`
 | `pm.execution.setNextRequest(name)` | choose the next request in the runner, `null` stops it |
 | `pm.execution.skipRequest()` | in a pre script, do not send the request |
 | `pm.info` | `requestName`, `requestId`, `eventName`, `iteration`, `iterationCount` |
-| `pm.iterationData` | empty, data files are not supported |
+| `pm.iterationData` | the current row of the [data file](cli.md#data-files): `get`, `has`, `toObject` |
+| `pm.visualizer.set(template, data)` | show an HTML page made with Handlebars, see below |
 
 Each variable scope has `get`, `set`, `unset`, `has`, `clear`, `toObject` and
 `replaceIn(text)` (resolves `{{placeholders}}`). Values are stored as strings: numbers and
 booleans become their text, objects become JSON.
 
-Variables are shared by every scope because lazypost keeps one store per workspace (see
-[variables.md](variables.md)): `pm.environment.set` and `pm.collectionVariables.set` both
-write runtime variables, which take precedence over the environment file.
+Each scope reads its YAML file and what scripts stored in it, and `set` stores the value for
+the next runs without changing the file (see [variables.md](variables.md)).
+`pm.environment` also sees `:set` and `--var` values. The shortcuts `get`, `set`, `has` and
+`unset` work on every scope: `get` finds the value that wins, `unset` removes every saved one.
+
+### pm.visualizer
+
+```js
+pm.visualizer.set(
+  `<table>
+    <tr><th>Name</th><th>Email</th></tr>
+    {{#each users}}<tr><td>{{name}}</td><td>{{email}}</td></tr>{{/each}}
+  </table>`,
+  { users: pm.response.json() }
+);
+```
+
+The **Visual** section of the response draws the page as text, with tables, lists and
+headings. `:visualize` opens it in the browser, where styles, images and scripts work and
+`pm.getData(callback)` returns the data.
 
 ### pm.request
 
@@ -225,14 +245,14 @@ auth:
   bearer: "{{token}}"
 ```
 
-Runtime variables survive restarts (they are saved in `.lazypost/state.yaml`). In the
+Stored variables survive restarts (they are saved in `.lazypost/state.yaml`). In the
 collection runner each request sees the variables set by the previous ones.
 
 ## Differences from Postman
 
-- Variable scopes share one store, as described above.
-- Not available: `pm.visualizer` (logs a notice), `pm.require` for Postman package
-  libraries, `pm.iterationData` from data files, `pm.vault`, Node modules other than the
+- `unset` and `clear` remove what scripts stored; a variable written in a YAML file stays.
+- The vault is a private file, not an encrypted store, and scripts read it without asking.
+- Not available: `pm.require` for Postman package libraries, Node modules other than the
   bundled ones (`fs`, `buffer`, `stream`), and `xml2Json` / `cheerio`.
 - Scripts cannot read files or open sockets except through `pm.sendRequest`.
 - A script is stopped after 60 seconds without returning to lazypost, with 256 MiB of

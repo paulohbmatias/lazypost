@@ -4,15 +4,17 @@ use chrono::{DateTime, Local};
 use serde_json::json;
 
 use super::client;
+use super::iteration::Iteration;
 use super::oauth2;
 use super::resolve::{ResolvedRequest, Resolver};
 use super::response::HttpResponse;
 use super::script_request;
 use super::session::HttpSession;
 use super::template::RequestTemplate;
+use super::visual::Visual;
 use crate::script::{Event, NextRequest, ScriptRunner, Services, TestResult, VarChange};
-use crate::vars::{VarMap, Vars, RUNTIME_LAYER};
-use crate::workspace::{to_var_map, FolderConfig, RequestDef, Workspace, WorkspaceConfig};
+use crate::vars::{Scope, VarMap, Vars, COLLECTION_LAYER, DATA_LAYER, GLOBALS_LAYER};
+use crate::workspace::{to_var_map, FolderConfig, RequestDef, State, Workspace, WorkspaceConfig};
 
 #[derive(Debug, Clone)]
 pub struct Job {
@@ -37,6 +39,8 @@ pub struct RunOutput {
     pub skipped: bool,
     pub next: Option<NextRequest>,
     pub finished_at: Option<DateTime<Local>>,
+    pub visual: Option<Visual>,
+    pub iteration: Option<String>,
 }
 
 impl RunOutput {
@@ -111,13 +115,19 @@ impl Job {
             .collect()
     }
 
-    pub fn vars(&self, runtime: &VarMap) -> Vars {
-        let mut layers = self.layers.clone();
-        layers.push((RUNTIME_LAYER.to_string(), runtime.clone()));
+    pub fn vars(&self, state: &State) -> Vars {
+        self.vars_in(state, &Iteration::default())
+    }
+
+    fn vars_in(&self, state: &State, iteration: &Iteration) -> Vars {
+        let mut layers = layered(self.layers.clone(), state, self.environment.as_deref());
         if let Ok(def) = &self.def {
             if !def.vars.is_empty() {
                 layers.push(("request".to_string(), to_var_map(&def.vars)));
             }
+        }
+        if !iteration.data.is_empty() {
+            layers.push((DATA_LAYER.to_string(), iteration.vars()));
         }
         Vars::new(layers)
     }
@@ -133,12 +143,12 @@ impl Job {
         Ok(template)
     }
 
-    pub fn preview(&self, runtime: &VarMap) -> (Result<ResolvedRequest, String>, Vec<String>) {
+    pub fn preview(&self, state: &State) -> (Result<ResolvedRequest, String>, Vec<String>) {
         let template = match &self.def {
             Ok(def) => self.template(def),
             Err(e) => Err(e.clone()),
         };
-        let vars = self.vars(runtime);
+        let vars = self.vars(state);
         let mut resolver = Resolver::new(&vars, self.base_dir());
         let resolved = template.and_then(|t| resolver.resolve(&t));
         (resolved, resolver.missing())
@@ -146,18 +156,26 @@ impl Job {
 
     pub fn preview_with_token(
         &self,
-        runtime: &VarMap,
+        state: &State,
         session: &HttpSession,
     ) -> (Result<ResolvedRequest, String>, Vec<String>) {
-        let (mut resolved, missing) = self.preview(runtime);
+        let (mut resolved, missing) = self.preview(state);
         if let Ok(request) = &mut resolved {
             oauth2::apply_cached(request, &session.tokens);
         }
         (resolved, missing)
     }
 
-    pub fn execute(&self, runtime: &VarMap, session: &HttpSession) -> RunOutput {
-        let mut output = RunOutput::default();
+    pub fn execute(
+        &self,
+        state: &State,
+        session: &HttpSession,
+        iteration: &Iteration,
+    ) -> RunOutput {
+        let mut output = RunOutput {
+            iteration: (iteration.count > 1).then(|| iteration.label()),
+            ..RunOutput::default()
+        };
         let services = Services {
             request_name: self.name.clone(),
             environment: self.environment.clone(),
@@ -166,8 +184,9 @@ impl Job {
                 self.config.options.clone(),
             )),
             cancel: session.cancel.clone(),
+            iteration: iteration.clone(),
         };
-        let runner = match ScriptRunner::new(self.vars(runtime), services) {
+        let runner = match ScriptRunner::new(self.vars_in(state, iteration), services) {
             Ok(runner) => runner,
             Err(error) => {
                 output.error = Some(format!("script engine: {error}"));
@@ -178,6 +197,16 @@ impl Job {
             output.error = Some(error);
         }
         let host = runner.finish();
+        match host
+            .visualization
+            .map(|v| Visual::render(&v.template, v.data))
+        {
+            Some(Ok(visual)) => output.visual = Some(visual),
+            Some(Err(error)) => {
+                output.error.get_or_insert(error);
+            }
+            None => {}
+        }
         output.tests = host.tests;
         output.logs = host.logs;
         output.changes = host.changes;
@@ -233,4 +262,30 @@ impl Job {
         }
         Ok(())
     }
+}
+
+pub fn layered(
+    files: Vec<(String, VarMap)>,
+    state: &State,
+    env: Option<&str>,
+) -> Vec<(String, VarMap)> {
+    let mut layers = Vec::with_capacity(files.len() + 5);
+    let saved = |scope: Scope| {
+        scope
+            .layer()
+            .map(|layer| (layer.to_string(), state.stored(scope, env)))
+    };
+    for (name, map) in files {
+        let after = match name.as_str() {
+            GLOBALS_LAYER => Some(Scope::Globals),
+            COLLECTION_LAYER => Some(Scope::Collection),
+            _ => None,
+        };
+        layers.push((name, map));
+        layers.extend(after.and_then(saved));
+    }
+    layers.extend(saved(Scope::Environment));
+    layers.extend(saved(Scope::Runtime));
+    layers.extend(saved(Scope::Vault));
+    layers
 }

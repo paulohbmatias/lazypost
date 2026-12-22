@@ -1,15 +1,20 @@
 mod dynamic;
 mod faker;
+mod scope;
 mod template;
 
 use indexmap::IndexMap;
 
+#[cfg(test)]
+use scope::RUNTIME_LAYER;
+pub use scope::{Scope, COLLECTION_LAYER, GLOBALS_LAYER, VAULT_PREFIX};
 pub use template::placeholders;
 
 pub type VarMap = IndexMap<String, String>;
 
-pub const RUNTIME_LAYER: &str = "runtime";
 pub const LOCAL_LAYER: &str = "local";
+pub const DATA_LAYER: &str = "data";
+const MASK: &str = "••••••";
 const GENERATED: &str = "new value each time";
 const PROCESS: &str = "process environment";
 const MAX_DEPTH: usize = 8;
@@ -68,24 +73,48 @@ impl Vars {
         })
     }
 
-    pub fn set(&mut self, name: &str, value: String) {
-        self.layer_mut(RUNTIME_LAYER)
-            .insert(name.to_string(), value);
+    pub fn scoped(&self, scope: Scope) -> Vars {
+        Vars::new(
+            self.layers
+                .iter()
+                .filter(|(layer, _)| scope.contains(layer))
+                .cloned()
+                .collect(),
+        )
+    }
+
+    pub fn holds(&self, scope: Scope, name: &str) -> bool {
+        scope.layer().is_some_and(|wanted| {
+            self.layers
+                .iter()
+                .any(|(layer, map)| layer == wanted && map.contains_key(name))
+        })
+    }
+
+    pub fn set(&mut self, scope: Scope, name: &str, value: String) {
+        if let Some(layer) = scope.layer() {
+            self.layer_mut(layer).insert(name.to_string(), value);
+        }
     }
 
     pub fn set_local(&mut self, name: &str, value: String) {
         self.layer_mut(LOCAL_LAYER).insert(name.to_string(), value);
     }
 
-    pub fn unset(&mut self, name: &str) {
-        self.layer_mut(RUNTIME_LAYER).shift_remove(name);
+    pub fn unset(&mut self, scope: Scope, name: &str) {
+        if let Some(layer) = scope.layer() {
+            self.layer_mut(layer).shift_remove(name);
+        }
+    }
+
+    pub fn unset_local(&mut self, name: &str) {
         self.layer_mut(LOCAL_LAYER).shift_remove(name);
     }
 
-    pub fn runtime_names(&self) -> Vec<String> {
+    pub fn stored_names(&self, scope: Scope) -> Vec<String> {
         self.layers
             .iter()
-            .filter(|(layer, _)| layer == RUNTIME_LAYER)
+            .filter(|(layer, _)| Some(layer.as_str()) == scope.layer())
             .flat_map(|(_, map)| map.keys().cloned())
             .collect()
     }
@@ -105,7 +134,11 @@ impl Vars {
                     name,
                     ResolvedVar {
                         name: name.clone(),
-                        value: value.clone(),
+                        value: if name.starts_with(VAULT_PREFIX) {
+                            MASK.to_string()
+                        } else {
+                            value.clone()
+                        },
                         source: source.clone(),
                     },
                 );
@@ -182,7 +215,7 @@ mod tests {
     #[test]
     fn runtime_layer_overrides_lower_layers() {
         let mut vars = vars();
-        vars.set("host", "localhost".into());
+        vars.set(Scope::Runtime, "host", "localhost".into());
         assert_eq!(vars.get("host"), Some("localhost"));
         assert_eq!(
             vars.entries()

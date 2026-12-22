@@ -8,7 +8,7 @@ use crate::tui::hits::Target;
 use crate::tui::render::frame::{popup_block, popup_rows};
 use crate::tui::render::layout::centered;
 use crate::tui::theme::{self, fg, palette};
-use crate::vars::RUNTIME_LAYER;
+use crate::vars::Scope;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
     let popup = centered(area, 72, 64);
@@ -24,7 +24,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
     let items: Vec<ListItem> = entries
         .iter()
         .map(|entry| {
-            let source_color = if entry.source == RUNTIME_LAYER {
+            let source_color = if Scope::stored_in(&entry.source).is_some() {
                 palette().green
             } else {
                 palette().magenta
@@ -34,13 +34,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, cursor: usize) {
                     format!("{:<name_width$}  ", entry.name),
                     fg(palette().accent),
                 ),
-                Span::styled(format!("{:<14}", entry.source), fg(source_color)),
+                Span::styled(format!("{:<18}", entry.source), fg(source_color)),
                 Span::styled(entry.value.clone(), fg(palette().text)),
             ]))
         })
         .collect();
     let block = popup_block("Variables").title_bottom(Line::styled(
-        " ⏎ full value · d remove runtime var · y copy value · q close ",
+        " ⏎ full value · d remove a saved one · y copy value · q close ",
         fg(palette().muted),
     ));
     let rows = block.inner(popup);

@@ -4,6 +4,7 @@ mod cookies;
 mod flow;
 mod headers;
 mod identity;
+mod iteration;
 mod oauth2;
 mod pipeline;
 mod resolve;
@@ -14,10 +15,12 @@ mod session;
 mod template;
 #[cfg(test)]
 mod tls_tests;
+mod visual;
 
 pub use cancel::Cancel;
-pub use flow::{next_index, MAX_STEPS};
-pub use pipeline::{Job, RunOutput};
+pub use flow::{next_step, MAX_STEPS};
+pub use iteration::{load_rows, Iteration};
+pub use pipeline::{layered, Job, RunOutput};
 pub use resolve::{encode_query, Handshake, PartValue, ResolvedBody, ResolvedRequest};
 pub use response::format_size;
 pub use saved::SavedOutput;

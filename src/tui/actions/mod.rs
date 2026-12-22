@@ -12,6 +12,7 @@ mod tabs;
 mod theme;
 mod transfer;
 mod variables;
+mod visual;
 mod workspaces;
 mod yank;
 
@@ -50,8 +51,8 @@ impl App {
             Action::Quit => self.quit(),
             Action::Run => self.run_current(),
             Action::Cancel => self.cancel_current(),
-            Action::RunFolder => self.run_folder(),
-            Action::RunAll => self.run_all(),
+            Action::RunFolder => self.run_folder(""),
+            Action::RunAll => self.run_all(""),
             Action::Edit => self.edit_current(),
             Action::EditInline => self.edit_inline_current(),
             Action::NewRequest => self.prompt_new_request(),

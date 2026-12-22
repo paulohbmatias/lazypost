@@ -4,8 +4,9 @@ use std::time::Instant;
 use anyhow::{anyhow, bail, Result};
 
 use super::args::RunArgs;
+use super::junit::JunitReport;
 use super::style::{paint, status, Tone};
-use crate::http::{next_index, HttpSession, Job, RunOutput, MAX_STEPS};
+use crate::http::{load_rows, next_step, HttpSession, Iteration, Job, RunOutput, MAX_STEPS};
 use crate::workspace::{State, Workspace};
 
 pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
@@ -16,7 +17,10 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
     let mut state = if args.state {
         State::load(&workspace.root)
     } else {
-        State::default()
+        State {
+            vault: State::load_vault(&workspace.root),
+            ..State::default()
+        }
     };
     let env_name = args.env.clone().or_else(|| workspace.initial_env(&state));
     if let Some(name) = &env_name {
@@ -45,6 +49,13 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
         bail!("no requests found in {}", workspace.root.display());
     }
 
+    let rows = match &args.data {
+        Some(file) => load_rows(file).map_err(|error| anyhow!(error))?,
+        None => Vec::new(),
+    };
+    let iterations = Iteration::plan(rows, args.iterations);
+    let mut report = JunitReport::new(workspace.name());
+
     println!(
         "{} {} {}",
         paint("lazypost", Tone::Bold),
@@ -63,9 +74,10 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
         .iter()
         .map(|path| workspace.request_name(path))
         .collect();
-    let mut current = Some(0);
+    let mut current = Some((0, 0));
+    let mut announced = None;
     let mut steps = 0;
-    while let Some(index) = current {
+    while let Some((round, index)) = current {
         if steps == MAX_STEPS {
             println!(
                 "{}",
@@ -74,20 +86,37 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
             break;
         }
         steps += 1;
+        let iteration = &iterations[round];
+        if iterations.len() > 1 && announced != Some(round) {
+            announced = Some(round);
+            println!(
+                "\n{}",
+                paint(format!("iteration {}", iteration.label()), Tone::Cyan)
+            );
+        }
         let path = &paths[index];
         let job = Job::new(&workspace, path, env_name.as_deref());
-        let output = job.execute(&state.vars, &session);
-        state.apply(&output.changes);
+        let output = job.execute(&state, &session, iteration);
+        state.apply(&output.changes, env_name.as_deref());
         print_output(&job, &output, args.verbose);
         summary.add(&output);
+        report.add(&job.name, workspace.relative(path), &output);
         if args.bail && !output.is_success() {
             break;
         }
-        current = next_index(&names, index, output.next.as_ref());
+        current = next_step(
+            &names,
+            iterations.len(),
+            (round, index),
+            output.next.as_ref(),
+        );
     }
 
     if args.state {
         state.save(&workspace.root)?;
+    }
+    if let Some(file) = &args.junit {
+        report.save(file)?;
     }
     summary.print(started.elapsed().as_millis());
     Ok(if summary.is_success() { 0 } else { 1 })
