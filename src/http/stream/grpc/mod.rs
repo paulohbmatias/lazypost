@@ -56,7 +56,7 @@ pub async fn invoke(
         .guard(async {
             timeout_at(connect_by, discovery)
                 .await
-                .unwrap_or_else(|_| Err("the server did not describe its services in time".into()))
+                .unwrap_or_else(|_| Err("the server did not answer in time".into()))
         })
         .await?;
     let head = Head {

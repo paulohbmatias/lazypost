@@ -23,6 +23,7 @@ src/
 │   ├── session.rs     what requests share: cookies, OAuth 2 tokens, cancellation
 │   ├── identity.rs    client certificates and certificate authorities
 │   ├── oauth2/        grants, browser sign-in and the token cache
+│   ├── stream/        server-sent events, WebSocket and gRPC: recorder, live input, reflection
 │   ├── response.rs    response model
 │   ├── script_request.rs  pm.sendRequest
 │   ├── flow.rs        setNextRequest in runners

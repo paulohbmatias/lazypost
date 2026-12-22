@@ -373,6 +373,17 @@ mod rpc {
     }
 
     #[test]
+    fn says_when_the_server_is_unreachable() {
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let request = request(format!("grpc://127.0.0.1:{port}/shop.Orders/Pay"));
+        let error = send(&request, &HttpSession::default()).unwrap_err();
+        assert!(!error.contains("grpc.protos"), "{error}");
+        assert!(error.contains("Connect"), "{error}");
+    }
+
+    #[test]
     fn streams_in_both_directions() {
         let shop = shop();
         let watch = call(&shop, "shop.Orders/Watch", &[r#"{"id":"w"}"#], true);

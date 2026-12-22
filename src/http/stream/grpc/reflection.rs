@@ -5,7 +5,7 @@ use prost_reflect::DescriptorPool;
 use prost_types::FileDescriptorProto;
 use serde_json::{json, Value as Json};
 
-use super::call::Channel;
+use super::call::{Channel, Failure};
 use super::schema;
 
 const SOURCE: &str = include_str!("reflection.proto");
@@ -49,16 +49,17 @@ pub async fn discover(
         };
         match reflection.load(service).await {
             Ok(pool) => return Ok(pool),
-            Err(error) => failure = error,
+            Err(Failure::Unreachable(error)) => return Err(error),
+            Err(Failure::Refused(error)) => failure = error,
         }
     }
     Err(format!(
-        "the server does not describe its services ({failure}): set grpc.proto in the request"
+        "the server does not describe its services ({failure}): set grpc.protos in the request"
     ))
 }
 
 impl Reflection<'_> {
-    async fn ask(&self, question: Json) -> Result<Json, String> {
+    async fn ask(&self, question: Json) -> Result<Json, Failure> {
         let service = format!("{}.ServerReflection", self.package);
         let method = schema::find_method(&self.pool, &service, "ServerReflectionInfo")?;
         let request = schema::encode(method.input(), &question.to_string())?;
@@ -69,12 +70,13 @@ impl Reflection<'_> {
             Some(error) if !error.is_null() => Err(error["errorMessage"]
                 .as_str()
                 .unwrap_or("reflection failed")
-                .to_string()),
+                .to_string()
+                .into()),
             _ => Ok(answer),
         }
     }
 
-    async fn files(&self, question: Json) -> Result<Vec<FileDescriptorProto>, String> {
+    async fn files(&self, question: Json) -> Result<Vec<FileDescriptorProto>, Failure> {
         use base64::engine::general_purpose::STANDARD;
         use base64::Engine;
         let answer = self.ask(question).await?;
@@ -85,12 +87,13 @@ impl Reflection<'_> {
             .filter_map(Json::as_str)
             .map(|text| {
                 let bytes = STANDARD.decode(text).map_err(|error| error.to_string())?;
-                FileDescriptorProto::decode(bytes.as_slice()).map_err(|error| error.to_string())
+                FileDescriptorProto::decode(bytes.as_slice())
+                    .map_err(|error| Failure::Refused(error.to_string()))
             })
             .collect()
     }
 
-    async fn services(&self) -> Result<Vec<String>, String> {
+    async fn services(&self) -> Result<Vec<String>, Failure> {
         let answer = self.ask(json!({ "listServices": "*" })).await?;
         Ok(answer["listServicesResponse"]["service"]
             .as_array()
@@ -102,7 +105,7 @@ impl Reflection<'_> {
             .collect())
     }
 
-    async fn load(&self, service: Option<&str>) -> Result<DescriptorPool, String> {
+    async fn load(&self, service: Option<&str>) -> Result<DescriptorPool, Failure> {
         let services = match service {
             Some(service) => vec![service.to_string()],
             None => self.services().await?,

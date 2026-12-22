@@ -22,6 +22,17 @@ pub struct Channel<'a> {
     pub metadata: &'a [(String, String)],
 }
 
+pub enum Failure {
+    Unreachable(String),
+    Refused(String),
+}
+
+impl From<String> for Failure {
+    fn from(error: String) -> Failure {
+        Failure::Refused(error)
+    }
+}
+
 impl Channel<'_> {
     fn request(&self, path: &str, body: Body) -> reqwest::RequestBuilder {
         let mut builder = self
@@ -36,12 +47,12 @@ impl Channel<'_> {
         builder
     }
 
-    pub async fn ask(&self, path: &str, message: &[u8]) -> Result<Bytes, String> {
+    pub async fn ask(&self, path: &str, message: &[u8]) -> Result<Bytes, Failure> {
         let response = self
             .request(path, Body::from(frame(message)))
             .send()
             .await
-            .map_err(describe)?;
+            .map_err(|error| Failure::Unreachable(describe(error)))?;
         let mut headers = header_list(response.headers());
         let mut body: http::Response<Body> = response.into();
         let mut unframer = Unframer::default();
@@ -51,7 +62,7 @@ impl Channel<'_> {
                 Ok(bytes) => {
                     unframer.push(&bytes);
                     if let Some(message) = unframer.pop() {
-                        return message;
+                        return message.map_err(Failure::Refused);
                     }
                 }
                 Err(piece) => {
@@ -61,11 +72,11 @@ impl Channel<'_> {
                 }
             }
         }
-        Err(match Status::read(&headers) {
+        Err(Failure::Refused(match Status::read(&headers) {
             Some(status) if status.message.is_empty() => status.name().to_string(),
             Some(status) => format!("{}: {}", status.name(), status.message),
             None => "no answer".into(),
-        })
+        }))
     }
 
     pub async fn talk(

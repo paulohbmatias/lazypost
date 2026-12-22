@@ -1101,6 +1101,24 @@ scripts:
         h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" n");
         h.snapshot("14-dialog");
         h.press(KeyCode::Esc, KeyModifiers::NONE);
+        let port = echo_socket();
+        let chat = h.root.join("chat.yaml");
+        std::fs::write(
+            &chat,
+            format!("url: ws://127.0.0.1:{port}/chat\nmessages:\n  - {{ type: join, room: 7 }}\n  - hello there\n"),
+        )
+        .unwrap();
+        h.app.reload(false);
+        h.app.select(&chat);
+        h.keys("r");
+        wait_until(&mut h, |app| {
+            app.results
+                .get(&chat)
+                .and_then(|output| output.response.as_ref())
+                .is_some_and(|response| response.messages.len() == 5)
+        });
+        h.snapshot("17-stream");
+        h.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
         h.app.select(&h.root.join("01-basics"));
         h.keys("d");
         h.snapshot("15-delete");
