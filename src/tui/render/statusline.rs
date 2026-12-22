@@ -46,6 +46,12 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
     }
     if let Some(editor) = app.editor.as_ref().filter(|_| app.focus == Focus::Request) {
         keys.push_str(&editor.pending_keys());
+        if let Some(name) = editor.recording_macro() {
+            right.push(Span::styled(
+                format!("recording @{name}  "),
+                bold(palette().red),
+            ));
+        }
         if editor.is_modified() {
             right.push(Span::styled("● unsaved  ", bold(palette().yellow)));
         }

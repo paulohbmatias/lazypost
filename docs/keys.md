@@ -201,6 +201,8 @@ Nothing is masked in these windows, secrets included.
 | `:mkdir PATH` | create a folder |
 | `:icons [nerd\|unicode]` | choose the icon set |
 | `:set mouse`, `:set nomouse` | use the mouse, or leave it to the terminal |
+| `:s/OLD/NEW/`, `:%s/OLD/NEW/g` | [replace text](#replace) in the editor |
+| `:registers`, `:marks` | list registers and macros, or marks |
 | `:curl` | copy as curl |
 | `:code [LANGUAGE]` | copy as code |
 | `:postman` | copy as a Postman collection |
@@ -259,6 +261,37 @@ like `clipboard=unnamedplus` in Neovim.
 The editor folds too: `za` `zo` `zc` `zM` `zR` fold YAML blocks, and `dd` on a closed fold
 deletes the whole block. With wrap on, long lines wrap inside the editor and `gj` `gk` move
 through them.
+
+## Registers, marks and macros
+
+| Keys | Action |
+|---|---|
+| `"ayy`, `"ap` | copy into register `a`, paste from it; works with every `y`, `d`, `c` and `p` |
+| `"Ayy` | append to register `a` |
+| `"0p` | paste the last text that was copied, even after deleting something |
+| `"_dd` | delete without touching the clipboard |
+| `ma`, `` `a ``, `'a` | set mark `a`, go to it, go to its line; `d'a` deletes up to it |
+| ``` `` ``` | go back to where the last jump started |
+| `qa` ... `q` | record macro `a` |
+| `@a`, `5@a`, `@@` | play it, play it five times, play the last one again |
+
+Named registers and macros are shared by the panes and the editor until lazypost closes, so
+`"ayi"` in a response and `"ap` in the request works. A named register does not change the
+system clipboard. Macros record and play only in the editor, include searches and
+replacements, stop at the first movement that fails and are undone with one `u`. Marks live
+in the pane where they were set and move along with the text.
+
+## Replace
+
+`:s/OLD/NEW/` replaces the first match in the current line. In front of it goes the range:
+`:%s` for the whole file, `:2,5s`, `:.,$s`, `:'a,'bs` between marks. Pressing `:` with a
+selection fills in `'<,'>`.
+
+- Flags: `g` every match in the line, `i` ignore case, `n` only count.
+- `OLD` is a regular expression as in `\v` patterns: `(a|b)+` needs no backslashes. Empty,
+  it is the last search.
+- In `NEW`, `&` is the whole match, `\1` to `\9` are the groups, `\n` breaks the line.
+- Any punctuation can be the separator: `:s#/v1/#/v2/#`.
 
 ## Jump
 

@@ -2,6 +2,7 @@ use unicode_width::UnicodeWidthChar;
 
 use super::buffer::{Buffer, Pos};
 use super::fold::Folds;
+use super::marks::Marks;
 use super::view::{breaks, column_of};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +53,10 @@ pub enum Motion {
     SearchWord {
         forward: bool,
     },
+    Mark {
+        name: char,
+        line: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +77,8 @@ impl Motion {
             | Motion::FileEnd
             | Motion::ScreenTop
             | Motion::ScreenMiddle
-            | Motion::ScreenBottom => MotionKind::Linewise,
+            | Motion::ScreenBottom
+            | Motion::Mark { line: true, .. } => MotionKind::Linewise,
             Motion::WordEnd { .. }
             | Motion::WordEndBackward { .. }
             | Motion::LineEnd
@@ -96,6 +102,19 @@ impl Motion {
                 | Motion::ScreenMiddle
                 | Motion::ScreenBottom
                 | Motion::SearchNext { .. }
+                | Motion::Mark { .. }
+        )
+    }
+
+    pub fn is_step(self) -> bool {
+        matches!(
+            self,
+            Motion::Left
+                | Motion::Right
+                | Motion::WordForward { .. }
+                | Motion::WordBackward { .. }
+                | Motion::NextLineStart
+                | Motion::PreviousLineStart
         )
     }
 
@@ -123,6 +142,7 @@ pub struct Context<'a> {
     pub view_height: usize,
     pub folds: &'a Folds,
     pub wrap: Option<usize>,
+    pub marks: &'a Marks,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -498,6 +518,14 @@ pub fn target(context: &Context, motion: Motion) -> Option<Pos> {
     } = *context;
     let repeat = |step: &dyn Fn(Pos) -> Pos| (0..count).fold(cursor, |pos, _| step(pos));
     let pos = match motion {
+        Motion::Mark { name, line } => {
+            let pos = buffer.clamp(context.marks.get(name)?, false);
+            if line {
+                Pos::new(pos.row, buffer.first_non_blank(pos.row))
+            } else {
+                pos
+            }
+        }
         Motion::Left => Pos::new(cursor.row, cursor.col.saturating_sub(count)),
         Motion::Right => Pos::new(
             cursor.row,
@@ -617,6 +645,7 @@ mod tests {
             view_height: 20,
             folds: &Folds::default(),
             wrap: None,
+            marks: &Marks::default(),
         };
         target(&context, motion).unwrap()
     }

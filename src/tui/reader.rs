@@ -184,6 +184,7 @@ impl App {
             Event::None | Event::Save | Event::SaveAndClose | Event::Close { .. } => {}
             Event::Unhandled(keys) => self.replay(focus, &keys),
             Event::CommandLine => self.enter_line_mode(Mode::Command, ""),
+            Event::CommandLineOnSelection => self.enter_line_mode(Mode::Command, "'<,'>"),
             Event::Search { forward } => {
                 self.search.backup = self.search.query.clone();
                 self.search.editor_forward = Some(forward);

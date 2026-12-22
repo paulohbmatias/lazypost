@@ -1,6 +1,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::fold::FoldCommand;
+use super::marks::is_mark;
 use super::motion::Motion;
 use super::object::{ObjectKind, TextObject};
 
@@ -70,6 +71,9 @@ pub enum Action {
     Hover,
     Jump,
     OperateToJump(Operator),
+    SetMark(char),
+    RecordMacro(char),
+    PlayMacro(char),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -197,6 +201,16 @@ fn motion(cursor: &mut Cursor) -> Parsed<Motion> {
                     target,
                     forward: c.is_lowercase(),
                     till: c.eq_ignore_ascii_case(&'t'),
+                }
+            }
+            '\'' | '`' => {
+                let name = next_or_pending!(cursor);
+                let Some(name) = plain_char(name).filter(|name| is_mark(*name)) else {
+                    return Parsed::Invalid;
+                };
+                Motion::Mark {
+                    name,
+                    line: c == '\'',
                 }
             }
             'g' => match next_or_pending!(cursor).code {
@@ -399,6 +413,19 @@ pub fn parse(keys: &[KeyEvent]) -> Parsed<Command> {
                     _ => Parsed::Invalid,
                 };
             }
+            'm' | 'q' | '@' => {
+                cursor.index += 1;
+                let name = plain_char(next_or_pending!(cursor));
+                let action = match (c, name) {
+                    ('m', Some(name)) if name.is_ascii_lowercase() => Action::SetMark(name),
+                    ('q', Some(name)) if name.is_ascii_alphabetic() => Action::RecordMacro(name),
+                    ('@', Some(name)) if name.is_ascii_alphabetic() || name == '@' => {
+                        Action::PlayMacro(name)
+                    }
+                    _ => return Parsed::Invalid,
+                };
+                return build(count, explicit, action);
+            }
             'Z' => {
                 cursor.index += 1;
                 return match plain_char(next_or_pending!(cursor)) {
@@ -473,6 +500,7 @@ pub enum VisualAction {
     Exit,
     Search { forward: bool },
     Jump,
+    CommandLine,
 }
 
 pub fn parse_visual(keys: &[KeyEvent]) -> Parsed<(usize, bool, VisualAction)> {
@@ -502,6 +530,7 @@ pub fn parse_visual(keys: &[KeyEvent]) -> Parsed<(usize, bool, VisualAction)> {
         Some('J') => Some(VisualAction::Join),
         Some('v') => Some(VisualAction::Switch { line: false }),
         Some('V') => Some(VisualAction::Switch { line: true }),
+        Some(':') => Some(VisualAction::CommandLine),
         Some('/') => Some(VisualAction::Search { forward: true }),
         Some('?') => Some(VisualAction::Search { forward: false }),
         _ => None,
@@ -608,6 +637,7 @@ mod tests {
         assert_eq!(parse(&keys("g")), Parsed::Pending);
         assert_eq!(parse(&keys("f")), Parsed::Pending);
         assert_eq!(parse(&keys("dq")), Parsed::Invalid);
-        assert_eq!(parse(&keys("q")), Parsed::Invalid);
+        assert_eq!(parse(&keys("q")), Parsed::Pending);
+        assert_eq!(parse(&keys("q1")), Parsed::Invalid);
     }
 }

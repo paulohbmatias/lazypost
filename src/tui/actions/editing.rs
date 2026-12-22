@@ -3,9 +3,10 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::tui::app::App;
-use crate::tui::editor::{Editor, EditorMode, Event};
-use crate::tui::mode::Mode;
+use crate::tui::editor::{Editor, EditorMode, Event, Host};
+use crate::tui::mode::{Mode, Overlay};
 use crate::tui::pane::{Focus, RequestTab};
+use crate::tui::reader::ValueView;
 use crate::workspace::FileKind;
 
 const UNSAVED: &str = "unsaved changes: :w saves, :q! discards";
@@ -84,6 +85,7 @@ impl App {
             }
             Event::Close { force } => self.close_editor(force),
             Event::CommandLine => self.enter_line_mode(Mode::Command, ""),
+            Event::CommandLineOnSelection => self.enter_line_mode(Mode::Command, "'<,'>"),
             Event::Search { forward } => {
                 self.search.backup = self.search.query.clone();
                 self.search.editor_forward = Some(forward);
@@ -198,6 +200,46 @@ impl App {
 
     pub fn save_before_run(&mut self) -> bool {
         !self.has_unsaved_changes() || self.save_editor()
+    }
+
+    pub fn substitute_command(&mut self, line: &str) -> bool {
+        let focus = self.focus;
+        let result = if self.reader_has_focus() {
+            self.reader(focus).editor.substitute(line)
+        } else {
+            self.editor
+                .as_mut()
+                .filter(|_| focus == Focus::Request)
+                .and_then(|editor| editor.substitute(line))
+        };
+        match result {
+            Some(Ok(message)) => self.notify(message),
+            Some(Err(error)) => self.fail(error),
+            None => return false,
+        }
+        true
+    }
+
+    pub fn show_registers(&mut self) {
+        let lines = self.clipboard.registers().describe();
+        self.show_lines(lines, "Registers and macros", "no registers yet");
+    }
+
+    pub fn show_marks(&mut self) {
+        let lines = match self.editor.as_ref() {
+            Some(editor) if self.focus == Focus::Request => editor.describe_marks(),
+            _ if self.reader_has_focus() => self.reader(self.focus).editor.describe_marks(),
+            _ => Vec::new(),
+        };
+        self.show_lines(lines, "Marks", "no marks here");
+    }
+
+    fn show_lines(&mut self, lines: Vec<String>, title: &str, empty: &str) {
+        if lines.is_empty() {
+            return self.notify(empty);
+        }
+        let view = ValueView::new(title.to_string(), &lines.join("\n"));
+        self.overlay = Some(Overlay::Value(Box::new(view)));
     }
 
     pub fn editor_command(&mut self, command: &str) -> bool {

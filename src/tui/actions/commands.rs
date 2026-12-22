@@ -8,6 +8,9 @@ use crate::vars::Scope;
 
 impl App {
     pub fn execute_command(&mut self, line: &str) {
+        if self.substitute_command(line.trim_start()) {
+            return;
+        }
         let line = line.trim();
         let (command, argument) = match line.split_once(char::is_whitespace) {
             Some((command, argument)) => (command, argument.trim()),
@@ -32,6 +35,8 @@ impl App {
             "history" if argument == "clear" => self.clear_history(),
             "history" => self.open_history_picker(PickerKind::History),
             "diff" | "compare" => self.open_history_picker(PickerKind::Compare),
+            "reg" | "registers" => self.show_registers(),
+            "marks" => self.show_marks(),
             "cookies" => self.edit_cookies(),
             "visualize" => self.open_visual(),
             "vault" => self.vault_command(argument),
@@ -271,6 +276,12 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "use the mouse, or leave it to the terminal",
     ),
     (":menu", "open the main menu"),
+    (
+        ":s/OLD/NEW/",
+        "replace in the line; :%s/OLD/NEW/g everywhere",
+    ),
+    (":registers", "registers and macros"),
+    (":marks", "marks of this pane"),
     (":curl", "copy the request as curl"),
     (":code [LANGUAGE]", "copy the request as code"),
     (":postman", "copy the request as a Postman collection"),

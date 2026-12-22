@@ -5,11 +5,14 @@ mod history;
 mod hover;
 mod insert;
 mod jump;
+mod macros;
+mod marks;
 mod motion;
 mod normal;
 mod object;
 mod pointer;
 mod register;
+mod substitute;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -23,15 +26,17 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 pub use buffer::Pos;
 pub use jump::Jump;
-pub use register::Host;
+pub use register::{Host, Registers};
 pub use view::{column_of, Layout, View};
 
 use buffer::Buffer;
 use command::ctrl;
 use fold::Folds;
 use history::{History, Snapshot};
+use macros::Recording;
+use marks::{Marks, PREVIOUS, SELECTION_END, SELECTION_START};
 use motion::{Context, FindSpec};
-use register::Register;
+use register::{Register, Step};
 
 pub type Validator = Box<dyn Fn(&str) -> Result<(), String>>;
 
@@ -60,6 +65,7 @@ pub enum Event {
     SaveAndClose,
     Close { force: bool },
     CommandLine,
+    CommandLineOnSelection,
     Search { forward: bool },
     Leader,
     Message(String),
@@ -92,6 +98,12 @@ pub struct Editor {
     anchor: Pos,
     pending: Vec<KeyEvent>,
     register: Register,
+    chosen_register: Option<char>,
+    marks: Marks,
+    macro_recording: Option<Recording>,
+    playing: usize,
+    failed: bool,
+    notice: Option<String>,
     history: History,
     last_find: Option<FindSpec>,
     last_search: Option<(String, bool)>,
@@ -127,6 +139,12 @@ impl Editor {
             anchor: Pos::default(),
             pending: Vec::new(),
             register: Register::default(),
+            chosen_register: None,
+            marks: Marks::default(),
+            macro_recording: None,
+            playing: 0,
+            failed: false,
+            notice: None,
             history: History::default(),
             last_find: None,
             last_search: None,
@@ -337,20 +355,29 @@ impl Editor {
 
     pub fn search(&mut self, query: &str, forward: bool) -> Event {
         self.last_search = Some((query.to_string(), forward));
+        self.record(Step::Search {
+            query: query.to_string(),
+            forward,
+        });
         match motion::search(&self.buffer, self.cursor, query, forward) {
             Some(pos) => {
                 self.jumped = true;
+                self.marks.set(PREVIOUS, self.cursor);
                 self.set_cursor(pos);
                 self.folds.open_containing(self.cursor.row);
                 self.keep_cursor_visible();
                 Event::None
             }
-            None => Event::Message(format!("pattern not found: {query}")),
+            None => {
+                self.failed = true;
+                Event::Message(format!("pattern not found: {query}"))
+            }
         }
     }
 
     pub fn goto_line(&mut self, line: usize) {
         self.jumped = true;
+        self.marks.set(PREVIOUS, self.cursor);
         let row = line.saturating_sub(1).min(self.buffer.last_row());
         self.set_cursor(Pos::new(row, self.buffer.first_non_blank(row)));
         self.folds.open_containing(self.cursor.row);
@@ -413,6 +440,13 @@ impl Editor {
             self.history_handled = false;
         }
         self.recording.push(key);
+        self.record(Step::Key(key));
+        let from = self.cursor;
+        let had_jumped = std::mem::take(&mut self.jumped);
+        if let Some(selection) = self.selection() {
+            self.marks.set(SELECTION_START, selection.start);
+            self.marks.set(SELECTION_END, selection.end);
+        }
         let event = match self.mode {
             _ if self.jump.is_some() => self.jump_key(key, host),
             EditorMode::Normal => self.normal_key(key, host),
@@ -428,9 +462,30 @@ impl Editor {
         if !self.read_only {
             self.folds.refresh(&self.buffer);
         }
+        if self.jumped {
+            self.marks.set(PREVIOUS, from);
+        }
+        self.jumped |= had_jumped;
         self.normalize_cursor();
         self.keep_cursor_visible();
-        event
+        match (event, self.notice.take()) {
+            (Event::None, Some(notice)) => Event::Message(notice),
+            (event, _) => event,
+        }
+    }
+
+    pub fn describe_marks(&self) -> Vec<String> {
+        self.marks
+            .iter()
+            .map(|(name, pos)| {
+                format!(
+                    "{name}  {}:{}  {}",
+                    pos.row + 1,
+                    pos.col + 1,
+                    self.buffer.line(pos.row).trim()
+                )
+            })
+            .collect()
     }
 
     fn snapshot(&self) -> Snapshot {
@@ -449,6 +504,7 @@ impl Editor {
         let Some(start) = self.change_start.take() else {
             return;
         };
+        self.marks.follow(start.buffer.lines(), self.buffer.lines());
         if std::mem::take(&mut self.history_handled) {
             return;
         }
@@ -481,6 +537,7 @@ impl Editor {
             view_height: self.view.height(),
             folds: &self.folds,
             wrap: self.wrap.then(|| self.view.width().max(1)),
+            marks: &self.marks,
         }
     }
 }

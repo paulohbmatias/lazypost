@@ -2,11 +2,12 @@ use std::path::Path;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Editor, EditorMode, Event, Host, Pos};
+use super::{Editor, EditorMode, Event, Host, Pos, Registers};
 
 #[derive(Default)]
 struct FakeHost {
     clipboard: Option<String>,
+    registers: Registers,
 }
 
 impl Host for FakeHost {
@@ -16,6 +17,10 @@ impl Host for FakeHost {
 
     fn write_clipboard(&mut self, text: &str) {
         self.clipboard = Some(text.to_string());
+    }
+
+    fn registers(&mut self) -> &mut Registers {
+        &mut self.registers
     }
 }
 
@@ -521,4 +526,90 @@ fn yanks_flash_the_copied_text_for_a_moment() {
     assert!(flash.linewise && flash.start.row == 2);
     std::thread::sleep(std::time::Duration::from_millis(450));
     assert!(s.editor.yanked().is_none());
+}
+
+#[test]
+fn named_registers_keep_separate_texts() {
+    assert_eq!(
+        after("a\nb\nc\n", "\"ayyj\"byyG\"ap\"bp"),
+        "a\nb\nc\na\nb\n"
+    );
+    assert_eq!(after("a\nb\n", "\"ayyj\"AyyG\"ap"), "a\nb\na\nb\n");
+    assert_eq!(after("one two\n", "yiwwdiw\"0p"), "one one\n");
+    assert_eq!(after("a\nb\nc\n", "yyj\"_ddp"), "a\nc\na\n");
+    assert_eq!(after("ab\n", "v\"xy$3\"xp"), "abaaa\n");
+}
+
+#[test]
+fn marks_follow_the_text() {
+    let mut s = Session::new("a: 1\nb: 22\nc: 3\nd: 4\n");
+    s.keys("jllmaggOnew: 0<Esc>G'a");
+    assert_eq!(s.cursor(), (2, 0));
+    s.keys("G`a");
+    assert_eq!(s.cursor(), (2, 2));
+    s.keys("``");
+    assert_eq!(s.cursor(), (4, 0));
+    s.keys("d'a");
+    assert_eq!(s.text(), "new: 0\na: 1\n");
+    s.keys("'z");
+    assert_eq!(
+        s.events.last(),
+        Some(&Event::Message("mark z is not set".into()))
+    );
+}
+
+#[test]
+fn macros_repeat_and_stop_at_the_end() {
+    let mut s = Session::new("a\nb\nc\nd\n");
+    s.keys("qqI- <Esc>jq");
+    assert!(s.editor.recording_macro().is_none());
+    s.keys("50@q");
+    assert_eq!(s.text(), "- a\n- b\n- c\n- d\n");
+    s.keys("u");
+    assert_eq!(s.text(), "- a\nb\nc\nd\n");
+    s.keys("2G@q@@");
+    assert_eq!(s.text(), "- a\n- b\n- c\nd\n");
+}
+
+#[test]
+fn macros_include_searches_and_substitutions() {
+    let mut s = Session::new("x 1\ny\nx 2\ny\nx 3\n");
+    s.keys("qa/");
+    s.editor.search("y", true);
+    s.keys(":");
+    s.editor.substitute("s/y/z/").unwrap().unwrap();
+    s.keys("q@a");
+    assert_eq!(s.text(), "x 1\nz\nx 2\nz\nx 3\n");
+    s.keys("qb@bq@b");
+    assert_eq!(s.text(), "x 1\nz\nx 2\nz\nx 3\n");
+}
+
+fn substituted(text: &str, keys: &str, command: &str) -> (String, Result<String, String>) {
+    let mut s = Session::new(text);
+    s.keys(keys);
+    let result = s.editor.substitute(command).expect("a substitution");
+    (s.text(), result)
+}
+
+#[test]
+fn substitutes_text_in_ranges() {
+    let text = "a a\na a\na a\n";
+    let run = |keys: &str, command: &str| substituted(text, keys, command).0;
+    assert_eq!(run("", "s/a/b/"), "b a\na a\na a\n");
+    assert_eq!(run("", "%s/a/b/g"), "b b\nb b\nb b\n");
+    assert_eq!(run("", "2,$s/A/b/i"), "a a\nb a\nb a\n");
+    assert_eq!(run("Vj:", "'<,'>s/a$/c/"), "a c\na c\na a\n");
+    assert_eq!(run("", r"s#(a) (a)#\2/\1&\n-#"), "a/aa a\n-\na a\na a\n");
+    assert_eq!(run("", r"s/ /\//"), "a/a\na a\na a\n");
+    let (unchanged, count) = substituted(text, "", "%s/a//gn");
+    assert_eq!(unchanged, text);
+    assert_eq!(count.unwrap(), "6 matches on 3 lines");
+    assert!(substituted(text, "", "s/x/y/").1.is_err());
+    assert!(substituted(text, "", "s/(/y/").1.is_err());
+    assert!(substituted(text, "", "s/a/b/c").1.is_err());
+    let mut s = Session::new(text);
+    assert!(s.editor.substitute("set wrap").is_none());
+    s.editor.substitute("%s/a/b/g").unwrap().unwrap();
+    s.keys("u");
+    assert_eq!(s.text(), text);
 }

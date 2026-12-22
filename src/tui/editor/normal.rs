@@ -6,7 +6,7 @@ use super::command::{
 };
 use super::motion::{self, FindSpec, Motion, MotionKind};
 use super::object;
-use super::register::{Host, Register};
+use super::register::{split_register, Host};
 use super::{Editor, EditorMode, Event, Selection};
 use crate::tui::input::is_window_key;
 
@@ -110,6 +110,8 @@ fn changes_text(action: Action) -> bool {
         | Action::Redo
         | Action::Repeat
         | Action::SaveAndClose
+        | Action::RecordMacro(_)
+        | Action::PlayMacro(_)
         | Action::CloseWithoutSaving => true,
         _ => false,
     }
@@ -126,8 +128,23 @@ impl Editor {
             self.pending.clear();
             return Event::None;
         }
+        if self.pending.is_empty()
+            && self.playing == 0
+            && self.macro_recording.is_some()
+            && plain_char(&key) == Some('q')
+        {
+            return self.stop_recording(host);
+        }
         self.pending.push(key);
-        match parse(&self.pending) {
+        let parsed = match split_register(&self.pending) {
+            Parsed::Done((register, keys)) => {
+                self.chosen_register = register;
+                parse(&keys)
+            }
+            Parsed::Pending => Parsed::Pending,
+            Parsed::Invalid => Parsed::Invalid,
+        };
+        match parsed {
             Parsed::Pending => Event::None,
             Parsed::Invalid => {
                 let keys = std::mem::take(&mut self.pending);
@@ -175,9 +192,18 @@ impl Editor {
                 self.anchor = self.cursor;
                 self.mode = EditorMode::Visual { line };
             }
-            Action::Search { forward } => return Event::Search { forward },
+            Action::Search { forward } => {
+                self.forget_recorded(1);
+                return Event::Search { forward };
+            }
+            Action::SetMark(name) => self.marks.set(name, self.cursor),
+            Action::RecordMacro(name) => self.start_recording(name),
+            Action::PlayMacro(name) => return self.play_macro(name, count, host),
             Action::Scroll(scroll) => self.scroll(scroll, count),
-            Action::CommandLine => return Event::CommandLine,
+            Action::CommandLine => {
+                self.forget_recorded(1);
+                return Event::CommandLine;
+            }
             Action::SaveAndClose => return Event::SaveAndClose,
             Action::CloseWithoutSaving => return Event::Close { force: true },
             Action::Leader => return Event::Leader,
@@ -225,7 +251,9 @@ impl Editor {
             });
         }
         let Some(target) = motion::target(&self.context(count, explicit), motion) else {
+            self.failed = true;
             return match motion {
+                Motion::Mark { name, .. } => Event::Message(format!("mark {name} is not set")),
                 Motion::SearchNext { .. } => match &self.last_search {
                     Some((query, _)) => Event::Message(format!("pattern not found: {query}")),
                     None => Event::Message("no previous search".into()),
@@ -233,10 +261,13 @@ impl Editor {
                 _ => Event::None,
             };
         };
+        self.failed |=
+            motion.is_step() && target.row == self.cursor.row && target.col == self.cursor.col
+                || motion.is_vertical() && target.row == self.cursor.row;
         self.jumped |= motion.is_jump();
         let allow_end = self.mode != EditorMode::Normal;
         self.cursor = self.buffer.clamp(target, allow_end);
-        if matches!(motion, Motion::SearchNext { .. }) {
+        if matches!(motion, Motion::SearchNext { .. } | Motion::Mark { .. }) {
             self.folds.open_containing(self.cursor.row);
         }
         if motion.is_vertical() {
@@ -412,8 +443,7 @@ impl Editor {
                 } else {
                     self.buffer.slice(region.start, region.end)
                 };
-                self.register
-                    .store(Register::new(text, region.linewise), host);
+                self.store(text, region.linewise, true, host);
                 if !region.linewise || region.start.row < self.cursor.row {
                     let col = if region.linewise {
                         self.cursor.col
@@ -426,12 +456,12 @@ impl Editor {
             Operator::Delete => {
                 if region.linewise {
                     let text = self.buffer.delete_lines(first, last);
-                    self.register.store(Register::new(text, true), host);
+                    self.store(text, true, false, host);
                     let row = first.min(self.buffer.last_row());
                     self.set_cursor(Pos::new(row, self.buffer.first_non_blank(row)));
                 } else {
                     let text = self.buffer.delete(region.start, region.end);
-                    self.register.store(Register::new(text, false), host);
+                    self.store(text, false, false, host);
                     self.set_cursor(region.start);
                 }
             }
@@ -440,7 +470,7 @@ impl Editor {
                 if region.linewise {
                     let indent = self.buffer.indent(first);
                     let text = self.buffer.delete_lines(first, last);
-                    self.register.store(Register::new(text, true), host);
+                    self.store(text, true, false, host);
                     if self.buffer.len() == 1 && self.buffer.line(0).is_empty() && first == 0 {
                         self.buffer.replace_line(0, indent.clone());
                     } else {
@@ -450,7 +480,7 @@ impl Editor {
                     self.auto_indent_row = (!indent.is_empty()).then_some(first);
                 } else {
                     let text = self.buffer.delete(region.start, region.end);
-                    self.register.store(Register::new(text, false), host);
+                    self.store(text, false, false, host);
                     self.cursor = region.start;
                 }
                 self.want_col = self.cursor.col;
@@ -538,7 +568,7 @@ impl Editor {
     }
 
     fn paste(&mut self, before: bool, count: usize, host: &mut dyn Host) {
-        let register = self.register.fetch(host);
+        let register = self.fetch(host);
         if register.text.is_empty() {
             return;
         }

@@ -4,13 +4,24 @@ use super::buffer::Pos;
 use super::command::{parse_visual, Operator, Parsed, VisualAction};
 use super::normal::Region;
 use super::object;
-use super::register::{Host, Register};
+use super::register::{split_register, Host};
 use super::{Editor, EditorMode, Event};
 
 impl Editor {
+    fn parse_selection(&mut self) -> Parsed<(usize, bool, VisualAction)> {
+        match split_register(&self.pending) {
+            Parsed::Done((register, keys)) => {
+                self.chosen_register = register;
+                parse_visual(&keys)
+            }
+            Parsed::Pending => Parsed::Pending,
+            Parsed::Invalid => Parsed::Invalid,
+        }
+    }
+
     pub(super) fn visual_key(&mut self, key: KeyEvent, line: bool, host: &mut dyn Host) -> Event {
         self.pending.push(key);
-        let (count, explicit, action) = match parse_visual(&self.pending) {
+        let (count, explicit, action) = match self.parse_selection() {
             Parsed::Pending => return Event::None,
             Parsed::Invalid => {
                 self.pending.clear();
@@ -56,7 +67,7 @@ impl Editor {
             }
             VisualAction::SwapEnds => std::mem::swap(&mut self.anchor, &mut self.cursor),
             VisualAction::Paste => {
-                let register = self.register.fetch(host);
+                let register = self.fetch(host);
                 let region = self.visual_region(line);
                 self.mode = EditorMode::Normal;
                 let removed = if region.linewise {
@@ -82,8 +93,7 @@ impl Editor {
                     let end = self.buffer.insert(at, &register.text);
                     self.set_cursor(Pos::new(end.row, end.col.saturating_sub(1)));
                 }
-                self.register
-                    .store(Register::new(removed, region.linewise), host);
+                self.store(removed, region.linewise, false, host);
             }
             VisualAction::Replace(ch) => {
                 let region = self.visual_region(line);
@@ -130,7 +140,16 @@ impl Editor {
                 self.mode = EditorMode::Normal;
                 self.set_cursor(self.cursor);
             }
-            VisualAction::Search { forward } => return Event::Search { forward },
+            VisualAction::Search { forward } => {
+                self.forget_recorded(1);
+                return Event::Search { forward };
+            }
+            VisualAction::CommandLine => {
+                self.forget_recorded(1);
+                self.mode = EditorMode::Normal;
+                self.set_cursor(self.cursor);
+                return Event::CommandLineOnSelection;
+            }
             VisualAction::Jump => self.start_jump(None),
         }
         Event::None

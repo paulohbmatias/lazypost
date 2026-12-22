@@ -1,6 +1,6 @@
 [package]
 name = "lazypost"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys"
 readme = "README.md"
@@ -32,6 +32,7 @@ p12-keystore = "0.4"
 pkcs8 = { version = "0.11", features = ["encryption", "pem"] }
 rand = "0.8"
 ratatui = "0.29"
+regex = "1"
 reqwest = { version = "0.12", default-features = false, features = [
     "rustls-tls",
     "rustls-tls-native-roots",

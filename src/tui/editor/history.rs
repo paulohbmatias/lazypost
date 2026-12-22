@@ -23,6 +23,20 @@ impl History {
         self.redo.clear();
     }
 
+    pub fn depth(&self) -> usize {
+        self.undo.len()
+    }
+
+    pub fn merge_since(&mut self, depth: usize, start: Snapshot, current: &Buffer) {
+        if self.undo.len() <= depth {
+            return;
+        }
+        self.undo.truncate(depth);
+        if start.buffer != *current {
+            self.undo.push(start);
+        }
+    }
+
     pub fn undo(&mut self, current: Snapshot) -> Option<Snapshot> {
         let previous = self.undo.pop()?;
         self.redo.push(current);

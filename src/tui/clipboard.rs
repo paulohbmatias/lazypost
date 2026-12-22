@@ -3,7 +3,7 @@ use std::io::Write;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 
-use super::editor::Host;
+use super::editor::{Host, Registers};
 
 pub const CLIPBOARD_VARIABLE: &str = "LAZYPOST_CLIPBOARD";
 
@@ -28,6 +28,7 @@ pub struct Clipboard {
     tmux: bool,
     copies: usize,
     via: Option<Copied>,
+    registers: Registers,
 }
 
 impl Default for Clipboard {
@@ -40,6 +41,7 @@ impl Default for Clipboard {
             tmux: env("TMUX").is_some(),
             copies: 0,
             via: None,
+            registers: Registers::default(),
         }
     }
 }
@@ -151,6 +153,10 @@ impl Host for Clipboard {
     fn write_clipboard(&mut self, text: &str) {
         let _ = self.copy(text.to_string());
     }
+
+    fn registers(&mut self) -> &mut Registers {
+        &mut self.registers
+    }
 }
 
 pub fn choose_backend(env: &dyn Fn(&str) -> Option<String>) -> Backend {
@@ -235,6 +241,7 @@ mod tests {
             tmux: false,
             copies: 0,
             via: None,
+            registers: Registers::default(),
         };
         assert!(clipboard.paste().is_err());
         clipboard.last = Some("token".into());
