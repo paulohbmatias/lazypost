@@ -2,12 +2,14 @@ mod editing;
 pub mod keymap;
 mod line;
 mod modes;
+mod mouse;
 mod normal;
 mod overlay;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 pub use line::{LineEvent, LineInput};
+pub use mouse::{Click, Drag};
 
 use super::app::App;
 use super::mode::Mode;

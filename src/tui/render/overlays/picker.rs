@@ -3,14 +3,17 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, List, ListItem, ListState, Paragraph};
 use ratatui::Frame;
 
+use crate::tui::app::App;
+use crate::tui::hits::Target;
 use crate::tui::picker::Picker;
-use crate::tui::render::frame::{popup_block, rule};
+use crate::tui::render::frame::{popup_block, popup_rows, rule};
 use crate::tui::render::layout::centered;
 use crate::tui::theme::{self, bold, fg, palette};
 
-pub fn render(frame: &mut Frame, area: Rect, picker: &Picker) {
+pub fn render(frame: &mut Frame, area: Rect, app: &App, picker: &Picker) {
     let popup = centered(area, 64, 60);
     frame.render_widget(Clear, popup);
+    app.hits.add(popup, Target::Popup);
     let counter = format!(" {}/{} ", picker.matches.len(), picker.items.len());
     let block =
         popup_block(picker.title).title(Line::styled(counter, fg(palette().muted)).right_aligned());
@@ -70,4 +73,5 @@ pub fn render(frame: &mut Frame, area: Rect, picker: &Picker) {
     let mut state =
         ListState::default().with_selected((!picker.matches.is_empty()).then_some(picker.cursor));
     frame.render_stateful_widget(list, list_area, &mut state);
+    popup_rows(app, list_area, state.offset(), picker.matches.len());
 }

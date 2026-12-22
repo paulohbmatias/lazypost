@@ -6,6 +6,7 @@ use ratatui::Frame;
 use crate::tui::app::App;
 use crate::tui::editor::column_of;
 use crate::tui::highlight::json_line;
+use crate::tui::hits::{Surface, Target};
 use crate::tui::mode::Mode;
 use crate::tui::reader::ValueView;
 use crate::tui::render::buffer::{self, BufferView};
@@ -46,6 +47,7 @@ fn fitted(area: Rect, view: &ValueView) -> Rect {
 pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
     let popup = fitted(area, view);
     frame.render_widget(Clear, popup);
+    app.hits.add(popup, Target::Popup);
     let block = popup_block(&view.title).title_bottom(Line::styled(HINTS, fg(palette().muted)));
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
@@ -59,7 +61,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
             Line::styled(text, fg(palette().text))
         }
     };
-    buffer::render(
+    let text = buffer::render(
         frame,
         BufferView {
             area: popup,
@@ -71,4 +73,5 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
         },
         &view.editor,
     );
+    app.hits.add(text, Target::Text(Surface::Value));
 }

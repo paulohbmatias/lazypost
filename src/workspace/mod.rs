@@ -2,6 +2,7 @@ mod config;
 mod env;
 mod fields;
 mod files;
+mod naming;
 mod request;
 mod scaffold;
 mod session;
@@ -19,6 +20,7 @@ pub use config::{FolderConfig, WorkspaceConfig, CONFIG_FILE, FOLDER_FILE, GLOBAL
 pub use env::{Environment, ENVS_DIR, LOCAL_SUFFIX};
 pub use fields::{Entry, KeyValues};
 pub use files::FileKind;
+pub use naming::set_document_name;
 pub use request::{
     file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, ClientCertificate,
     GraphQl, Options, RequestDef, Scripts, PARAM_AUTH_TYPES,

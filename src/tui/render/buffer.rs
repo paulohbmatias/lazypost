@@ -133,7 +133,7 @@ fn decorate(
     }
 }
 
-pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
+pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) -> Rect {
     let inner = view.inner;
     let lines = editor.lines();
     let gutter = lines.len().to_string().len().max(MIN_GUTTER) + 1;
@@ -236,5 +236,11 @@ pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) {
         if x < usize::from(inner.right()) {
             frame.set_cursor_position(Position::new(x as u16, y));
         }
+    }
+
+    Rect {
+        x: inner.x + gutter as u16,
+        width: width as u16,
+        ..inner
     }
 }

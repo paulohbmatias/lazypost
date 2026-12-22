@@ -2,6 +2,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::LineEvent;
 use crate::tui::app::App;
+use crate::tui::menu::Menu;
 use crate::tui::mode::Overlay;
 use crate::tui::pane::Focus;
 use crate::vars::RUNTIME_LAYER;
@@ -35,6 +36,7 @@ impl App {
             Overlay::Variables { cursor } => self.variables_key(cursor, key),
             Overlay::Picker(picker) => self.picker_key(picker, key),
             Overlay::Runner => self.runner_key(key),
+            Overlay::Menu(menu) => self.menu_key(menu, key),
             Overlay::Value(view) => self.value_key(view, key),
         };
     }
@@ -115,6 +117,26 @@ impl App {
         }
         self.preview_theme(&picker);
         Some(Overlay::Picker(picker))
+    }
+
+    fn menu_key(&mut self, mut menu: Menu, key: &KeyEvent) -> Option<Overlay> {
+        match nav(key) {
+            Nav::Close => return None,
+            Nav::Down => menu.move_by(1),
+            Nav::Up => menu.move_by(-1),
+            Nav::Other => {
+                if matches!(
+                    key.code,
+                    KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right
+                ) {
+                    if let Some(action) = menu.selected() {
+                        self.perform(action, 1);
+                        return self.overlay.take();
+                    }
+                }
+            }
+        }
+        Some(Overlay::Menu(menu))
     }
 
     fn runner_key(&mut self, key: &KeyEvent) -> Option<Overlay> {

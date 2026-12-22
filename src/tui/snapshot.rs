@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
+use unicode_width::UnicodeWidthStr;
 
 const DEFAULT_FG: &str = "#cccccc";
 const DEFAULT_BG: &str = "#0c0c0c";
@@ -17,7 +18,8 @@ pub fn to_html(buffer: &Buffer, title: &str) -> String {
             if cell.modifier.contains(Modifier::REVERSED) {
                 std::mem::swap(&mut fg, &mut bg);
             }
-            let mut style = format!("color:{fg};background:{bg}");
+            let width = cell.symbol().width().max(1);
+            let mut style = format!("color:{fg};background:{bg};width:{width}ch");
             if cell.modifier.contains(Modifier::BOLD) {
                 style.push_str(";font-weight:bold");
             }
@@ -37,12 +39,12 @@ pub fn to_html(buffer: &Buffer, title: &str) -> String {
                 other => other,
             };
             let _ = write!(body, "<span style=\"{style}\">{symbol}</span>");
-            x += 1;
+            x += width as u16;
         }
         body.push('\n');
     }
     format!(
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>{title}</title><style>body{{margin:0;background:{DEFAULT_BG}}}pre{{margin:0;padding:4px;font:14px/18px 'Cascadia Mono','Cascadia Code',Consolas,monospace;background:{DEFAULT_BG}}}span{{display:inline-block;height:18px;vertical-align:top}}</style></head><body><pre>{body}</pre><script>const p=document.querySelector('pre');p.style.zoom=Math.min(1,innerWidth/p.scrollWidth)</script></body></html>"
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>{title}</title><style>body{{margin:0;background:{DEFAULT_BG}}}pre{{margin:0;padding:4px;font:14px/18px 'Cascadia Mono','Cascadia Code',Consolas,monospace;background:{DEFAULT_BG}}}span{{display:inline-block;height:18px;vertical-align:top;overflow:hidden;white-space:pre}}</style></head><body><pre>{body}</pre><script>const p=document.querySelector('pre');p.style.zoom=Math.min(1,innerWidth/p.scrollWidth)</script></body></html>"
     )
 }
 

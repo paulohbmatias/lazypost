@@ -12,6 +12,10 @@ const FILE: &str = "config.yaml";
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icons: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mouse: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workspaces: Vec<PathBuf>,
 }

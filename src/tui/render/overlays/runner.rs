@@ -4,7 +4,8 @@ use ratatui::widgets::{Clear, List, ListItem, ListState};
 use ratatui::Frame;
 
 use crate::tui::app::App;
-use crate::tui::render::frame::popup_block;
+use crate::tui::hits::Target;
+use crate::tui::render::frame::{popup_block, popup_rows};
 use crate::tui::render::layout::centered;
 use crate::tui::runner::{ItemState, Runner};
 use crate::tui::theme::{self, bold, fg, palette};
@@ -15,6 +16,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     };
     let popup = centered(area, 80, 70);
     frame.render_widget(Clear, popup);
+    app.hits.add(popup, Target::Popup);
     let items: Vec<ListItem> = runner
         .items
         .iter()
@@ -26,11 +28,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             " <CR> open · x cancel · r run again · q close ",
             fg(palette().muted),
         ));
+    let rows = block.inner(popup);
     let list = List::new(items)
         .block(block)
         .highlight_style(theme::selection(true));
     let mut state = ListState::default().with_selected(Some(runner.cursor));
     frame.render_stateful_widget(list, popup, &mut state);
+    popup_rows(app, rows, state.offset(), runner.items.len());
 }
 
 fn header(app: &App, runner: &Runner) -> Line<'static> {

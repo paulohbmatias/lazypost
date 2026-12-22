@@ -6,8 +6,11 @@ mod content;
 mod editor;
 mod external;
 mod highlight;
+mod hits;
+mod icons;
 mod input;
 mod jumplist;
+mod menu;
 mod mode;
 mod overview;
 mod pane;
@@ -58,6 +61,7 @@ pub fn run(dir: Option<PathBuf>, open: Option<PathBuf>) -> Result<()> {
     let root = start_root(dir, open.as_deref());
     let mut app = app::App::new(&root);
     app.apply_saved_theme();
+    app.apply_saved_interface();
     app.remember_workspace();
     if let Some(file) = &open {
         app.open_file(file);

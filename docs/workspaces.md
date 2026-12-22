@@ -40,7 +40,7 @@ Each workspace keeps its own state in `.lazypost/`, which is ignored by git:
 | File | |
 |---|---|
 | `state.yaml` | active environment and runtime variables |
-| `session.yaml` | open tabs, active request, folded folders, selected sections, wrap, explorer |
+| `session.yaml` | open tabs, active request, folded folders, selected sections, wrap, explorer, pane sizes |
 | `responses.json` | the last response of every request: status, headers, body, tests, console |
 
 The session is written once a second while it changes and when you quit, so closing the

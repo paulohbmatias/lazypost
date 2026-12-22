@@ -25,6 +25,7 @@ impl App {
         }
         self.show_explorer = !session.hide_explorer;
         self.wrap = session.wrap;
+        self.sizes.restore(session.explorer_width, session.split);
         self.saved = load_responses(&root);
         for (key, saved) in &self.saved {
             let path = resolve_key(&root, key);
@@ -70,6 +71,21 @@ impl App {
         }
     }
 
+    pub fn remember_results(&mut self) {
+        let root = &self.workspace.root;
+        self.saved = self
+            .results
+            .iter()
+            .filter_map(|(path, output)| {
+                Some((relative_key(root, path)?, SavedOutput::capture(output)))
+            })
+            .collect();
+        self.saved.sort_keys();
+        if let Err(error) = save_responses(root, &self.saved) {
+            self.fail(format!("could not save the responses: {error}"));
+        }
+    }
+
     fn session(&self) -> Session {
         let root = &self.workspace.root;
         let mut collapsed: Vec<String> = self
@@ -93,6 +109,8 @@ impl App {
             response_tab: Some(self.response.tab.title().to_lowercase()),
             hide_explorer: !self.show_explorer,
             wrap: self.wrap,
+            explorer_width: self.sizes.explorer(),
+            split: self.sizes.split(),
         }
     }
 

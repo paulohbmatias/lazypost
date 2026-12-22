@@ -1,3 +1,4 @@
+use crate::tui::icons::Icon;
 use crate::tui::pane::Motion;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,4 +62,58 @@ pub enum Action {
     CloseOtherTabs,
     TogglePin,
     SwitchWorkspace,
+    NewFolder,
+    Rename,
+    Duplicate,
+    MoveFile,
+    SelectIcons,
+    CopySelection,
+    SaveResponse,
+    ContextMenu,
+    MainMenu,
+}
+
+impl Action {
+    pub fn icon(self) -> Option<Icon> {
+        Some(match self {
+            Action::CommandLine | Action::SelectIcons => Icon::Icons,
+            Action::Search | Action::FindRequest => Icon::Search,
+            Action::Help => Icon::Help,
+            Action::Quit => Icon::Quit,
+            Action::Run => Icon::Send,
+            Action::Cancel => Icon::Stop,
+            Action::RunFolder | Action::RunAll => Icon::Run,
+            Action::ShowRunner => Icon::Tests,
+            Action::Edit | Action::EditInline | Action::Rename => Icon::Edit,
+            Action::NewRequest => Icon::Add,
+            Action::NewFolder => Icon::AddFolder,
+            Action::DeleteRequest => Icon::Delete,
+            Action::Duplicate => Icon::Duplicate,
+            Action::MoveFile => Icon::Move,
+            Action::ToggleFolder | Action::OpenFolder | Action::ExpandAll => Icon::FolderOpen,
+            Action::CloseFolder => Icon::Folder,
+            Action::CollapseAll => Icon::CollapseAll,
+            Action::ToggleWrap => Icon::Wrap,
+            Action::ToggleExplorer => Icon::Sidebar,
+            Action::SelectEnvironment | Action::EditEnvironment => Icon::Environment,
+            Action::ShowVariables | Action::ShowUsedVariables => Icon::Variables,
+            Action::Reload => Icon::Reload,
+            Action::CopyContent
+            | Action::CopySelection
+            | Action::CopyCurl
+            | Action::CopyPostman
+            | Action::CopyUrl
+            | Action::CopyPath => Icon::Copy,
+            Action::ImportClipboard => Icon::Import,
+            Action::ExportPostman => Icon::Export,
+            Action::EditConfig => Icon::Settings,
+            Action::SelectTheme => Icon::Theme,
+            Action::CloseTab | Action::CloseOtherTabs => Icon::Close,
+            Action::TogglePin => Icon::Pin,
+            Action::SwitchWorkspace => Icon::Workspace,
+            Action::SaveResponse => Icon::Save,
+            Action::ContextMenu | Action::MainMenu | Action::Prefix(_) => Icon::Menu,
+            _ => return None,
+        })
+    }
 }

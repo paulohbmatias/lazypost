@@ -8,6 +8,7 @@ mod jump;
 mod motion;
 mod normal;
 mod object;
+mod pointer;
 mod register;
 #[cfg(test)]
 mod tests;

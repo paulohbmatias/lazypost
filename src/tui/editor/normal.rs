@@ -664,7 +664,7 @@ impl Editor {
         self.history_handled = true;
     }
 
-    fn scroll(&mut self, scroll: Scroll, count: usize) {
+    pub(super) fn scroll(&mut self, scroll: Scroll, count: usize) {
         let height = self.view.height().max(1);
         let top = self.view.top();
         let last = self.buffer.last_row();

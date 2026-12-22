@@ -1,7 +1,8 @@
 # Architecture
 
-lazypost is a single binary with no async runtime. HTTP requests run on worker threads and
-report back to the interface through a channel.
+lazypost is a single binary. The interface is synchronous; requests run on worker threads
+that report back through a channel. Each worker drives the async HTTP client on one shared
+runtime, which is what lets `Cancel` drop a request halfway.
 
 ```
 src/
@@ -19,6 +20,9 @@ src/
 │   ├── template.rs    request definition → editable template (what pre scripts see)
 │   ├── resolve.rs     template + variables → concrete request
 │   ├── client.rs      sending with reqwest
+│   ├── session.rs     what requests share: cookies, OAuth 2 tokens, cancellation
+│   ├── identity.rs    client certificates and certificate authorities
+│   ├── oauth2/        grants, browser sign-in and the token cache
 │   ├── response.rs    response model
 │   ├── script_request.rs  pm.sendRequest
 │   ├── flow.rs        setNextRequest in runners
@@ -32,6 +36,9 @@ src/
 └── tui/
     ├── app.rs         application state
     ├── mode.rs        modes, overlays, notices, pending keys
+    ├── icons.rs       Nerd Font and Unicode icon sets
+    ├── hits.rs        what is under each cell of the screen, for the mouse
+    ├── menu.rs        context menus and the main menu
     ├── pane.rs        focus, tabs, motions, viewports
     ├── tree.rs        explorer rows and folding
     ├── content.rs     what each pane shows, shared by rendering, search and copy
@@ -66,6 +73,14 @@ Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to 
 `App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
 Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
 fold folders in the explorer but scroll in the panes.
+
+## Mouse
+
+Drawing and clicking share one source of truth. While a frame is drawn, every widget that
+reacts to the mouse adds its rectangle and a `Target` to `Hits`; `tui/input/mouse.rs` asks
+`Hits` what is under the pointer and turns the target into the same `Action` a key would
+run. The last rectangle added wins, so popups cover what is behind them. `render::strip`
+draws a row of labels and buttons and registers each one.
 
 ## Sessions
 

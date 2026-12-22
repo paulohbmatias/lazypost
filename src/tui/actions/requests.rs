@@ -193,16 +193,7 @@ impl App {
     }
 
     pub fn prompt_new_request(&mut self) {
-        let folder = match self.cursor_row() {
-            Some(row) if row.is_dir => Some(row.path),
-            Some(row) => row.path.parent().map(Path::to_path_buf),
-            None => None,
-        };
-        let prefix = folder
-            .map(|f| self.workspace.relative(&f))
-            .filter(|rel| !rel.is_empty())
-            .map(|rel| format!("{rel}/"))
-            .unwrap_or_default();
+        let prefix = self.cursor_folder_prefix();
         self.enter_line_mode(Mode::Prompt(Prompt::NewRequest), &prefix);
     }
 
@@ -237,17 +228,27 @@ impl App {
     }
 
     pub fn prompt_delete(&mut self) {
-        match self.cursor_row() {
-            Some(row) if !row.is_dir => self.mode = Mode::Prompt(Prompt::ConfirmDelete(row.path)),
-            Some(_) => self.notify("only request files can be deleted here"),
-            None => {}
+        if let Some(row) = self.cursor_row() {
+            self.mode = Mode::Prompt(Prompt::ConfirmDelete(row.path));
         }
     }
 
     pub fn delete_request(&mut self, path: &Path) {
-        match fs::remove_file(path) {
+        if self
+            .editor
+            .as_ref()
+            .is_some_and(|editor| editor.path().starts_with(path) && !editor.is_modified())
+        {
+            self.editor = None;
+        }
+        let removed = if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        };
+        match removed {
             Ok(()) => {
-                self.results.remove(path);
+                self.results.retain(|known, _| !known.starts_with(path));
                 let rel = self.workspace.relative(path);
                 self.reload(false);
                 self.notify(format!("deleted {rel}"));

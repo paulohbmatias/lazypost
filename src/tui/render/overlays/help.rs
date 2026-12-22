@@ -4,6 +4,8 @@ use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
 
 use crate::tui::actions::COMMANDS;
+use crate::tui::app::App;
+use crate::tui::hits::Target;
 use crate::tui::input::keymap::{prefix_label, ALL};
 use crate::tui::render::frame::{popup_block, scrollbar};
 use crate::tui::render::layout::centered;
@@ -81,6 +83,22 @@ const READER: &[(&str, &str)] = &[
     ("<space>?", "this help (? searches backward here)"),
 ];
 
+const MOUSE: &[(&str, &str)] = &[
+    ("click", "press buttons, choose requests, tabs and sections"),
+    ("drag", "select text; on a border, resize the panes"),
+    (
+        "double / triple click",
+        "select a word / a line; keep a tab open",
+    ),
+    ("right click", "menu for the request, folder, tab or pane"),
+    ("middle click", "close a tab"),
+    ("wheel", "scroll what is under the pointer"),
+    (
+        ":set nomouse",
+        "give the mouse back to the terminal; Shift+drag also does",
+    ),
+];
+
 const SCRIPT_API: &[(&str, &str)] = &[
     (
         "pm.test(name, fn)",
@@ -121,9 +139,10 @@ const SCRIPT_API: &[(&str, &str)] = &[
     ("_ CryptoJS atob btoa tests[]", "Postman sandbox globals"),
 ];
 
-pub fn render(frame: &mut Frame, area: Rect, scroll: usize) {
+pub fn render(frame: &mut Frame, area: Rect, app: &App, scroll: usize) {
     let popup = centered(area, 78, 86);
     frame.render_widget(Clear, popup);
+    app.hits.add(popup, Target::Popup);
     let lines = lines();
     let visible = usize::from(popup.height.saturating_sub(2));
     let top = scroll.min(lines.len().saturating_sub(visible));
@@ -163,6 +182,13 @@ fn lines() -> Vec<Line<'static>> {
     ));
     lines.extend(
         READER
+            .iter()
+            .map(|(usage, description)| entry(usage, description)),
+    );
+    lines.push(Line::default());
+    lines.push(Line::styled("Mouse", bold(palette().magenta)));
+    lines.extend(
+        MOUSE
             .iter()
             .map(|(usage, description)| entry(usage, description)),
     );

@@ -1,6 +1,7 @@
 use std::fs;
 
 use crate::tui::app::App;
+use crate::tui::menu;
 use crate::tui::mode::Overlay;
 
 impl App {
@@ -26,6 +27,15 @@ impl App {
             "r" | "run" => self.run_current(),
             "ra" | "runall" => self.run_all(),
             "env" => self.env_command(argument),
+            "icons" => self.icons_command(argument),
+            "menu" => self.open_menu("lazypost".to_string(), menu::MAIN, None),
+            "rename" if argument.is_empty() => self.prompt_rename(),
+            "rename" => self.rename_command(argument),
+            "move" | "mv" if argument.is_empty() => self.prompt_move(),
+            "move" | "mv" => self.move_command(argument),
+            "duplicate" | "copy" => self.duplicate_request(),
+            "mkdir" => self.create_folder(argument),
+            "set" if matches!(argument, "mouse" | "nomouse") => self.set_mouse(argument == "mouse"),
             "theme" | "colorscheme" | "colo" => self.theme_command(argument),
             "workspace" | "ws" => self.workspace_command(argument),
             "bd" | "bdelete" => self.close_tab(),
@@ -122,7 +132,7 @@ impl App {
         }
     }
 
-    fn save_command(&mut self, argument: &str) {
+    pub(in crate::tui) fn save_command(&mut self, argument: &str) {
         if argument.is_empty() {
             self.fail("usage: :save PATH");
             return;
@@ -189,7 +199,20 @@ pub const COMMANDS: &[(&str, &str)] = &[
         ":ext [PATH]",
         "open the request or a workspace file in $EDITOR",
     ),
-    (":delete", "delete the request under the cursor"),
+    (":delete", "delete the request or folder under the cursor"),
+    (":rename [NAME]", "rename the request or folder"),
+    (":move [PATH]", "move the request or folder"),
+    (":duplicate", "copy the request to a new file"),
+    (":mkdir PATH", "create a folder"),
+    (
+        ":icons [nerd|unicode]",
+        "choose the icon set, saved for next time",
+    ),
+    (
+        ":set mouse, :set nomouse",
+        "use the mouse, or leave it to the terminal",
+    ),
+    (":menu", "open the main menu"),
     (":curl", "copy the request as curl"),
     (":postman", "copy the request as a Postman collection"),
     (

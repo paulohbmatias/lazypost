@@ -38,9 +38,30 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `o`, `za` `zo` `zc` | toggle / open / close folder |
 | `zM` `zR` | close / open every folder |
 | `a` | new request in the folder under the cursor |
-| `d` | delete the request file (asks first) |
+| `A` | new folder in the folder under the cursor |
+| `c`, `<F2>` | rename the request or folder: changes its `name:`, the file stays where it is |
+| `m` | move the request or folder to another path |
+| `D` | duplicate the request |
+| `d` | delete the request file or the whole folder (asks first) |
 | `R` | run the folder under the cursor |
 | `/` | fuzzy find a request |
+
+## Mouse and menus
+
+| | |
+|---|---|
+| click | press buttons, choose requests, tabs and sections, place the cursor |
+| double click | on text, select the word; on a request, keep it open as a tab |
+| triple click | select the line |
+| drag | select text (then `y`, or right click and **Copy the selection**) |
+| drag a border | resize the explorer, or the request and response panes; saved per workspace |
+| right click, `<space>m` | menu for the request, folder, tab or pane |
+| click the logo, `<space>M`, `:menu` | main menu |
+| middle click | close a tab |
+| wheel | scroll what is under the pointer |
+
+`:set nomouse` gives the mouse back to the terminal and is remembered; `:set mouse` takes it
+again. Most terminals also select text natively with Shift+drag.
 
 ## Request and response panes
 
@@ -71,6 +92,8 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `<space>s` | select environment |
 | `<space>T` | choose a color theme, with a live preview |
 | `<space>W` | switch to a recent workspace |
+| `<space>m` `<space>M` | menu for what is focused / main menu |
+| `<space>I` | choose icons, see [themes and icons](themes.md#icons) |
 | `<space>bd` | close the tab |
 | `<space>bo` | close the other tabs |
 | `<space>bp` | keep the request open as a tab, or unpin it |
@@ -167,6 +190,10 @@ Nothing is masked in these windows, secrets included.
 | `:e [PATH]` | edit the current request or any workspace file inside lazypost |
 | `:ext [PATH]` | open it in `$EDITOR` instead |
 | `:delete` | delete the request under the cursor |
+| `:rename [NAME]`, `:move [PATH]`, `:duplicate` | rename, move or duplicate the request or folder |
+| `:mkdir PATH` | create a folder |
+| `:icons [nerd\|unicode]` | choose the icon set |
+| `:set mouse`, `:set nomouse` | use the mouse, or leave it to the terminal |
 | `:curl` | copy as curl |
 | `:postman` | copy as a Postman collection |
 | `:import [PATH]` | import a file, or the clipboard without `PATH` |

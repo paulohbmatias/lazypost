@@ -45,6 +45,10 @@ impl Readers {
         }
     }
 
+    pub fn editor_mut(&mut self, focus: Focus) -> Option<&mut Editor> {
+        self.slot(focus).as_mut().map(|reader| &mut reader.editor)
+    }
+
     pub fn take_jumped(&mut self) -> bool {
         [&mut self.request, &mut self.response]
             .into_iter()

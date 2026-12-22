@@ -7,10 +7,12 @@ use ratatui::text::Line;
 
 use super::clipboard::Clipboard;
 use super::editor::Editor;
-use super::input::LineInput;
+use super::hits::Hits;
+use super::input::{Click, Drag, LineInput};
 use super::jumplist::JumpList;
 use super::mode::{KeyState, Mode, Notice, NoticeLevel, Overlay, SearchState};
 use super::pane::{Focus, Pane, RequestTab, ResponseTab};
+use super::render::layout::Sizes;
 use super::runner::Runner;
 use super::tree::{Row, TreeState};
 use super::worker::Worker;
@@ -64,6 +66,11 @@ pub struct App {
     pub saved: SavedResponses,
     pub session_written: Option<String>,
     pub jumps: JumpList,
+    pub hits: Hits,
+    pub sizes: Sizes,
+    pub mouse: bool,
+    pub(super) dragging: Option<Drag>,
+    pub(super) last_click: Option<Click>,
 }
 
 impl App {
@@ -108,6 +115,11 @@ impl App {
             saved: SavedResponses::default(),
             session_written: None,
             jumps: JumpList::default(),
+            hits: Hits::default(),
+            sizes: Sizes::default(),
+            mouse: true,
+            dragging: None,
+            last_click: None,
         };
         if let Some(first) = app.rows().iter().position(|row| !row.is_dir) {
             app.tree.cursor = first;

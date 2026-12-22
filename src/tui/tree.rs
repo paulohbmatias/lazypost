@@ -19,6 +19,7 @@ pub struct TreeState {
     pub offset: Cell<usize>,
     pub height: Cell<u16>,
     collapsed: HashSet<PathBuf>,
+    scrolled_with: Option<usize>,
 }
 
 impl TreeState {
@@ -51,6 +52,20 @@ impl TreeState {
 
     pub fn move_to(&mut self, index: usize, len: usize) {
         self.cursor = index.min(len.saturating_sub(1));
+    }
+
+    pub fn scroll_by(&mut self, delta: isize, len: usize) {
+        let last = len.saturating_sub(self.page()) as isize;
+        let offset = (self.offset.get() as isize + delta).clamp(0, last);
+        self.offset.set(offset as usize);
+        self.scrolled_with = Some(self.cursor);
+    }
+
+    pub fn visible_cursor(&self) -> Option<usize> {
+        let top = self.offset.get();
+        let hidden = self.scrolled_with == Some(self.cursor)
+            && !(top..top + self.page()).contains(&self.cursor);
+        (!hidden).then_some(self.cursor)
     }
 
     pub fn page(&self) -> usize {

@@ -7,29 +7,30 @@ LazyVim-style motions: `hjkl`, counts, `gg`/`G`, `<C-d>`/`<C-u>`, a `<space>` le
 which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 
 ```
- ◆ lazypost  httpbin demo ▾   ▎POST Create •   GET Get with query •
-╭ Collection ────────────────────╮╭ Request ───────────────────────────  Overview  YAML  Resolved  ╮
-│  ▾ 01-basics                   ││  POST   {{base_url}}/users                                     ┃
-│  │ POST Create            201  ││ ────────────────────────────────────────────────────────────── ┃
-│  │ GET  Get with query         ││ ▍Body  json                                                    ┃
-│  │ POST Post JSON              ││    {                                                           ┃
-│  ▾ 02-auth                     ││      "user": "{{user}}"                                        │
-│  │ POST Login                  ││    }                                                           │
-│  │ GET  Who am I               ││ ▍Scripts  post-response                                        │
-│  ▾ 03-misc                     │╰ 01-basics/form.yaml ───────────────────────────────────────────╯
-│  │ GET  I'm a teapot           │╭ Response ───────────────  Body  Headers  Tests  Console  Sent  ╮
-│                                ││  201 Created   2 ms  ·  63 B  ·  application/json  ·  ✓ 2/2    │
-│                                ││ ────────────────────────────────────────────────────────────── │
-│                                ││ 1  {                                                           │
-│                                ││ 2    "method": "POST",                                         │
-│                                ││ 3    "path": "/users",                                         │
-│                                ││ 4    "body": "{\"user\":\"maria\"}"                            │
-│                                ││ 5  }                                                           │
-│                                ││                                                                │
-│                                ││                                                                │
-│                                ││                                                                │
-╰ 6 requests ────────────────────╯╰────────────────────────────────────────────────────── 14:32:05 ╯
- NORMAL  ● dev   httpbin demo › 01-basics › form.yaml                                2 vars  ? help
+ ◆ lazypost   ▣ httpbin demo ▾   ● dev ▾                         / Find   ► Run all   ↙  ≡  ◐  ?  →
+▌POST Create • ×  GET Get with query ×  +
+╭ Collection ───────────── +  ▣  − ╮╭ ↑ Request ───────────────────────  Overview  YAML  Resolved  ╮
+│  ▾ 01-basics                     ││  POST   {{base_url}}/users                          ► Send   ┃
+│  │ POST Create              201  ││ ──────────────────────────────────────────────────────────── ┃
+│  │ GET  Get with query           ││ 1   ▍Body  json                                              ┃
+│  │ POST Post JSON                ││   1    {                                                     │
+│  ▾ 02-auth                       ││   2      "user": "{{user}}"                                  │
+│  │ POST Login                    ││   3    }                                                     │
+│  │ GET  Who am I                 │╰ 01-basics/form.yaml ─────────────────────────────────────────╯
+│  ▾ 03-misc                       │╭ ↓ Response ───────────  Body  Headers  Tests  Console  Sent  ╮
+│  │ GET  I'm a teapot             ││  201 Created   ◷ 1 ms  ·  ↓ 63 B  ·  ✓ 2/2 tests ⧉  ↓  ↵  ≡  │
+│                                  ││ ──────────────────────────────────────────────────────────── │
+│                                  ││ 1   {                                                        │
+│                                  ││   1   "method": "POST",                                      │
+│                                  ││   2   "path": "/users",                                      │
+│                                  ││   3   "body": "{\"user\":\"maria\"}"                         │
+│                                  ││   4 }                                                        │
+│                                  ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+╰ 6 requests ──────────────────────╯╰──────────────────────────────────────────────────── 21:27:13 ╯
+ NORMAL   httpbin demo › 01-basics › form.yaml                                       2 vars  ? help
+⏎ send   v y copy   s jump   K full value   za fold   space w wrap   i edit   space ? help
 ```
 
 ## Highlights
@@ -51,6 +52,10 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 - **Postman and curl in and out.** Import Postman collections, environments, globals and
   curl commands (from a file or the clipboard), export to Postman v2.1 and curl. The round
   trip is lossless and checked against the official Postman schema.
+- **Feels like a desktop app.** Buttons, tabs with a close mark, dialogs, right-click menus,
+  drag to select text or resize panes, and icons, all with the mouse or the keyboard, over
+  SSH too. See [Mouse and menus](docs/keys.md#mouse-and-menus) and
+  [icons](docs/themes.md#icons).
 - **Tabs, workspaces and sessions.** Requests you send or edit stay open as tabs at the top,
   like buffers in LazyVim. Every workspace remembers its tabs, folded folders and the last
   response of each request, and `<space>W` jumps between recent workspaces. See

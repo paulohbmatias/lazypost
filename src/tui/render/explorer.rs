@@ -6,8 +6,12 @@ use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
 use super::frame::{pane_block, scrollbar};
+use super::strip::Strip;
+use crate::tui::actions::Action;
 use crate::tui::app::App;
 use crate::tui::highlight::search_contains;
+use crate::tui::hits::Target;
+use crate::tui::icons::Icon;
 use crate::tui::pane::Focus;
 use crate::tui::theme::{self, bold, fg, palette};
 use crate::tui::tree::Row;
@@ -21,6 +25,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         fg(palette().muted),
     ));
     let inner = block.inner(area);
+    app.hits.add(area, Target::Explorer);
     app.tree.height.set(inner.height);
     let rows = app.rows();
     let items: Vec<ListItem> = rows
@@ -36,10 +41,17 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .block(block)
         .highlight_style(theme::selection(focused));
     let mut state = ListState::default()
-        .with_selected((!empty).then_some(app.tree.cursor))
+        .with_selected(app.tree.visible_cursor().filter(|_| !empty))
         .with_offset(app.tree.offset.get());
     frame.render_stateful_widget(list, area, &mut state);
     app.tree.offset.set(state.offset());
+    let visible = rows.len().saturating_sub(state.offset());
+    for line in 0..visible.min(usize::from(inner.height)) {
+        let area = Rect::new(inner.x, inner.y + line as u16, inner.width, 1);
+        app.hits
+            .add(area, Target::ExplorerRow(state.offset() + line));
+    }
+    toolbar(frame, area, app);
     scrollbar(
         frame,
         area,
@@ -47,6 +59,21 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         state.offset(),
         usize::from(inner.height),
     );
+}
+
+fn toolbar(frame: &mut Frame, area: Rect, app: &App) {
+    let mut strip = Strip::default();
+    strip
+        .icon_button(Icon::Add, Action::NewRequest)
+        .icon_button(Icon::AddFolder, Action::NewFolder)
+        .icon_button(Icon::CollapseAll, Action::CollapseAll);
+    let border = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        height: 1,
+        ..area
+    };
+    strip.render_right(frame, app, border);
 }
 
 fn row_line(app: &App, row: &Row, width: usize, marker: bool) -> Line<'static> {
@@ -61,11 +88,16 @@ fn row_line(app: &App, row: &Row, width: usize, marker: bool) -> Line<'static> {
         }
     };
     if row.is_dir {
-        let icon = if row.expanded { "▾ " } else { "▸ " };
+        let (chevron, folder) = if row.expanded {
+            (Icon::ChevronDown, Icon::FolderOpen)
+        } else {
+            (Icon::ChevronRight, Icon::Folder)
+        };
         return Line::from(vec![
             cursor,
             Span::styled(indent, fg(palette().border)),
-            Span::styled(icon, fg(palette().accent)),
+            Span::styled(format!("{} ", chevron.glyph()), fg(palette().muted)),
+            Span::styled(folder.label(""), fg(palette().accent)),
             Span::styled(row.name.clone(), name_style(bold(palette().text))),
         ]);
     }

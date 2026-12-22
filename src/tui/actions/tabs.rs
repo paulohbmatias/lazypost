@@ -92,6 +92,19 @@ impl App {
         }
     }
 
+    pub fn close_tab_at(&mut self, path: &Path) {
+        if self.selected.as_deref() != Some(path) {
+            return self.tabs.retain(|tab| tab != path);
+        }
+        if self.tabs.iter().any(|tab| tab == path) {
+            return self.close_tab();
+        }
+        if let Some(last) = self.tabs.last().cloned() {
+            self.jumps.settle_in_explorer();
+            self.select(&last);
+        }
+    }
+
     pub fn close_other_tabs(&mut self) {
         let keep = self.selected.clone();
         self.tabs.retain(|tab| Some(tab) == keep.as_ref());

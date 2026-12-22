@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use super::menu::Menu;
 use super::picker::Picker;
 
 const NOTICE_TTL: Duration = Duration::from_secs(6);
@@ -17,6 +18,10 @@ pub enum Mode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Prompt {
     NewRequest,
+    NewFolder,
+    Rename(PathBuf),
+    Move(PathBuf),
+    SaveResponse,
     ConfirmDelete(PathBuf),
 }
 
@@ -26,6 +31,7 @@ pub enum Overlay {
     Variables { cursor: usize },
     Picker(Picker),
     Runner,
+    Menu(Menu),
     Value(Box<crate::tui::reader::ValueView>),
 }
 

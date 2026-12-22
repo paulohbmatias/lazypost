@@ -4,7 +4,8 @@ use std::time::Duration;
 use anyhow::Result;
 use ratatui::crossterm::cursor::SetCursorStyle;
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEvent,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event, KeyEvent,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
@@ -19,10 +20,28 @@ use super::{external, render};
 const FRAME_INTERVAL: Duration = Duration::from_millis(80);
 const MAX_BATCH: usize = 4096;
 
+fn release_mouse_on_panic() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        capture_mouse(false);
+        previous(info);
+    }));
+}
+
+fn capture_mouse(enabled: bool) {
+    let _ = if enabled {
+        execute!(stdout(), EnableMouseCapture)
+    } else {
+        execute!(stdout(), DisableMouseCapture)
+    };
+}
+
 pub fn run(app: &mut App) -> Result<()> {
     let mut terminal = ratatui::init();
+    release_mouse_on_panic();
     let _ = execute!(stdout(), EnableBracketedPaste);
     let result = event_loop(&mut terminal, app);
+    capture_mouse(false);
     let _ = execute!(
         stdout(),
         DisableBracketedPaste,
@@ -58,6 +77,10 @@ fn dispatch(app: &mut App, events: Vec<Event>) {
                 app.handle_keys(std::mem::take(&mut keys));
                 app.handle_paste(&text);
             }
+            Event::Mouse(mouse) => {
+                app.handle_keys(std::mem::take(&mut keys));
+                app.handle_mouse(mouse);
+            }
             _ => {}
         }
     }
@@ -66,8 +89,13 @@ fn dispatch(app: &mut App, events: Vec<Event>) {
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
     let mut shape = CursorShape::Default;
+    let mut mouse = false;
     let neovim = external::Neovim::detect();
     while !app.should_quit {
+        if app.mouse != mouse {
+            mouse = app.mouse;
+            capture_mouse(mouse);
+        }
         terminal.draw(|frame| render::draw(frame, app))?;
         if app.cursor_shape() != shape {
             shape = app.cursor_shape();
@@ -89,6 +117,8 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
                 }
                 continue;
             }
+            capture_mouse(false);
+            mouse = false;
             let outcome = suspend(terminal, || external::open(&path))?;
             if let Err(error) = outcome {
                 app.fail(error);

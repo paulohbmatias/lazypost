@@ -1,6 +1,8 @@
 mod action;
 mod commands;
 mod editing;
+mod files;
+mod menus;
 mod navigation;
 mod pickers;
 mod requests;
@@ -88,6 +90,15 @@ impl App {
             Action::CloseOtherTabs => self.close_other_tabs(),
             Action::TogglePin => self.toggle_pin(),
             Action::SwitchWorkspace => self.open_workspace_picker(),
+            Action::NewFolder => self.prompt_new_folder(),
+            Action::Rename => self.prompt_rename(),
+            Action::Duplicate => self.duplicate_request(),
+            Action::MoveFile => self.prompt_move(),
+            Action::SelectIcons => self.open_icon_picker(),
+            Action::CopySelection => self.copy_selection(),
+            Action::SaveResponse => self.prompt_save_response(),
+            Action::ContextMenu => self.open_context_menu(None),
+            Action::MainMenu => self.open_menu("lazypost".to_string(), super::menu::MAIN, None),
         }
     }
 

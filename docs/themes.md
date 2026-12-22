@@ -1,4 +1,4 @@
-# Themes
+# Themes and icons
 
 lazypost paints its own background, so it looks the same in any terminal that supports
 true color (Windows Terminal, WezTerm, Kitty, Alacritty, iTerm2, GNOME Terminal and most
@@ -38,6 +38,20 @@ saved theme for one session:
 ```sh
 LAZYPOST_THEME=nord lazypost
 ```
+
+## Icons
+
+There are two icon sets: `nerd`, with folder, send, copy and other pictures from a
+[Nerd Font](https://www.nerdfonts.com), and `unicode`, with symbols any font has.
+
+A terminal cannot say which font it uses, so lazypost starts with `nerd` only where a Nerd
+Font is very likely: inside Neovim, in WezTerm, Kitty and Ghostty, or with `NERD_FONT=1`
+set. Everywhere else it starts with `unicode`.
+
+`<space>I` or `:icons nerd` changes it, and the choice is saved as `icons:` in the
+configuration file. If you see boxes or question marks, the terminal font is not a Nerd
+Font: `:icons unicode` brings the symbols back. `LAZYPOST_ICONS` overrides it for one
+session.
 
 ## Adding a theme
 

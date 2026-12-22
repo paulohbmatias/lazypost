@@ -6,6 +6,7 @@ pub enum PickerKind {
     Environment,
     Theme,
     Workspace,
+    Icons,
 }
 
 #[derive(Debug, Clone)]

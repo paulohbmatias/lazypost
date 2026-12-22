@@ -401,7 +401,7 @@ fn tabs_open_switch_close_and_come_back_after_a_restart() {
     let tabs = h.app.open_tabs();
     assert_eq!(tabs.len(), 3);
     assert!(!tabs[2].pinned);
-    let header = h.screen().lines().next().unwrap().to_string();
+    let header = h.screen().lines().nth(1).unwrap().to_string();
     assert!(
         header.contains(&h.app.workspace.request_name(&second)),
         "{header}"
@@ -485,6 +485,8 @@ fn edits_workspace_files_from_goto_keys() {
                 .ends_with("envs\\dev.yaml")
     );
 }
+
+mod mouse;
 
 mod live {
     use std::io::{BufRead, BufReader, Read, Write};
@@ -940,6 +942,20 @@ scripts:
         h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" T");
         h.snapshot("11-theme-picker");
         h.press(KeyCode::Esc, KeyModifiers::NONE);
+        h.keys(" m");
+        h.snapshot("12-menu");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" M");
+        h.snapshot("13-main-menu");
+        h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" n");
+        h.snapshot("14-dialog");
+        h.press(KeyCode::Esc, KeyModifiers::NONE);
+        h.app.select(&h.root.join("01-basics"));
+        h.keys("d");
+        h.snapshot("15-delete");
+        h.press(KeyCode::Esc, KeyModifiers::NONE);
+        crate::tui::icons::set_icons(crate::tui::icons::IconSet::Nerd);
+        h.snapshot("16-nerd");
+        crate::tui::icons::set_icons(crate::tui::icons::IconSet::Unicode);
         h.press(KeyCode::Char('l'), KeyModifiers::CONTROL);
         for name in crate::tui::theme::theme_names() {
             crate::tui::theme::set_theme(name);
@@ -950,6 +966,8 @@ scripts:
         h.app.select(&create);
         h.app.focus = Focus::Request;
         h.app.response.tab = ResponseTab::Body;
+        h.app.request.tab = RequestTab::Overview;
+        h.app.results.retain(|path, _| *path == create);
         h.app.request.viewport.reset();
         if let Some(dir) = std::env::var_os("LAZYPOST_SNAPSHOTS") {
             let full = std::mem::replace(

@@ -1,16 +1,23 @@
+use std::path::Path;
+
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Padding, Paragraph};
 use ratatui::Frame;
 
 use super::buffer::{self, BufferView};
-use super::frame::{key_hint, pane_block, rule, tabs};
+use super::frame::{key_hint, pane_block, rule, sections};
+use super::strip::Strip;
 use crate::http::format_size;
+use crate::tui::actions::Action;
 use crate::tui::app::App;
 use crate::tui::highlight::with_placeholders;
+use crate::tui::hits::{Surface, Target};
+use crate::tui::icons::Icon;
 use crate::tui::mode::Mode;
 use crate::tui::pane::Focus;
 use crate::tui::theme::{self, badge, bold, fg, palette};
+use crate::workspace::RequestDef;
 
 const HEADER_ROWS: u16 = 2;
 
@@ -19,32 +26,51 @@ pub fn render_request(frame: &mut Frame, area: Rect, app: &App) {
         return super::editor::render(frame, area, app, editor);
     }
     let focused = app.focus == Focus::Request;
-    let mut block =
-        pane_block("Request", focused).title(tabs(app.request.tab, focused).right_aligned());
+    let mut block = pane_block(&Icon::Request.label("Request"), focused);
     if let Some(path) = &app.selected {
         block = block.title_bottom(Line::styled(
             format!(" {} ", app.workspace.relative(path)),
             fg(palette().muted),
         ));
     }
-    let url_bar = url_bar(app);
-    if url_bar.is_some() {
+    let address = app
+        .selected
+        .as_ref()
+        .and_then(|path| Some((path, app.workspace.request(path)?)));
+    if address.is_some() {
         block = block.padding(Padding::new(1, 1, HEADER_ROWS, 0));
     }
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    app.hits.add(area, Target::Pane(Focus::Request));
     reader(frame, area, inner, app, Focus::Request);
-    if let Some(line) = url_bar {
-        header(frame, inner, line);
+    if let Some((path, def)) = address {
+        let running = app.running.contains_key(path);
+        header(
+            frame,
+            app,
+            inner,
+            url_bar(app, path, def),
+            send_button(running),
+        );
     }
+    sections(
+        frame,
+        app,
+        area,
+        app.request.tab,
+        focused,
+        Target::RequestSection,
+    );
 }
 
 pub fn render_response(frame: &mut Frame, area: Rect, app: &App) {
     let focused = app.focus == Focus::Response;
-    let mut block =
-        pane_block("Response", focused).title(tabs(app.response.tab, focused).right_aligned());
+    let mut block = pane_block(&Icon::Response.label("Response"), focused);
+    app.hits.add(area, Target::Pane(Focus::Response));
     let Some(summary) = summary(app) else {
-        return empty_response(frame, area, app, block);
+        empty_response(frame, area, app, block);
+        return response_sections(frame, area, app, focused);
     };
     if let Some(at) = app.result().and_then(|output| output.finished_at) {
         block = block.title_bottom(
@@ -56,16 +82,59 @@ pub fn render_response(frame: &mut Frame, area: Rect, app: &App) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
     reader(frame, area, inner, app, Focus::Response);
-    header(frame, inner, summary);
+    let mut buttons = Strip::default();
+    buttons
+        .icon_button(Icon::Copy, Action::CopyContent)
+        .icon_button(Icon::Save, Action::SaveResponse)
+        .icon_button(Icon::Wrap, Action::ToggleWrap)
+        .icon_button(Icon::Menu, Action::ContextMenu);
+    header(frame, app, inner, summary, buttons);
+    response_sections(frame, area, app, focused);
 }
 
-fn header(frame: &mut Frame, inner: Rect, line: Line<'static>) {
+fn response_sections(frame: &mut Frame, area: Rect, app: &App, focused: bool) {
+    sections(
+        frame,
+        app,
+        area,
+        app.response.tab,
+        focused,
+        Target::ResponseSection,
+    );
+}
+
+fn send_button(running: bool) -> Strip {
+    let (icon, text, action, color) = if running {
+        (Icon::Stop, "Cancel", Action::Cancel, palette().red)
+    } else {
+        (Icon::Send, "Send", Action::Run, palette().accent)
+    };
+    let mut strip = Strip::default();
+    strip.push(Span::raw(" ")).target(
+        Target::Perform(action),
+        vec![Span::styled(
+            format!("  {}  ", icon.label(text)),
+            badge(color),
+        )],
+    );
+    strip
+}
+
+fn header(frame: &mut Frame, app: &App, inner: Rect, line: Line<'static>, buttons: Strip) {
     let top = Rect {
         y: inner.y.saturating_sub(HEADER_ROWS),
         height: 1,
         ..inner
     };
-    frame.render_widget(Paragraph::new(line), top);
+    let buttons_width = buttons.width().min(top.width);
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect {
+            width: top.width - buttons_width,
+            ..top
+        },
+    );
+    buttons.render_right(frame, app, top);
     rule(
         frame,
         Rect {
@@ -75,9 +144,7 @@ fn header(frame: &mut Frame, inner: Rect, line: Line<'static>) {
     );
 }
 
-fn url_bar(app: &App) -> Option<Line<'static>> {
-    let path = app.selected.as_ref()?;
-    let def = app.workspace.request(path)?;
+fn url_bar(app: &App, path: &Path, def: &RequestDef) -> Line<'static> {
     let method = def.method.to_ascii_uppercase();
     let vars = app.vars_for(Some(path));
     let mut spans = vec![
@@ -85,7 +152,7 @@ fn url_bar(app: &App) -> Option<Line<'static>> {
         Span::raw("  "),
     ];
     spans.extend(with_placeholders(&def.url, fg(palette().text), Some(&vars)));
-    Some(Line::from(spans))
+    Line::from(spans)
 }
 
 fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
@@ -107,7 +174,7 @@ fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
                 Span::styled(" send   ", fg(palette().subtle)),
                 key_hint("i"),
                 Span::styled(" edit   ", fg(palette().subtle)),
-                key_hint("space"),
+                key_hint("space m"),
                 Span::styled(" menu   ", fg(palette().subtle)),
                 key_hint("?"),
                 Span::styled(" keys", fg(palette().subtle)),
@@ -144,7 +211,7 @@ fn reader(frame: &mut Frame, area: Rect, inner: Rect, app: &App, focus: Focus) {
             Line::default()
         }
     };
-    buffer::render(
+    let text = buffer::render(
         frame,
         BufferView {
             area,
@@ -159,6 +226,7 @@ fn reader(frame: &mut Frame, area: Rect, inner: Rect, app: &App, focus: Focus) {
         },
         &reader.editor,
     );
+    app.hits.add(text, Target::Text(Surface::Pane(focus)));
 }
 
 fn summary(app: &App) -> Option<Line<'static>> {
@@ -173,27 +241,23 @@ fn summary(app: &App) -> Option<Line<'static>> {
             ));
             spans.push(Span::raw("  "));
             spans.push(Span::styled(
-                format!("{} ms", response.elapsed_ms()),
+                Icon::Clock.label(&format!("{} ms", response.elapsed_ms())),
                 bold(palette().text),
             ));
             spans.push(separator());
             spans.push(Span::styled(
-                format_size(response.body.len()),
+                Icon::Size.label(&format_size(response.body.len())),
                 fg(palette().subtle),
             ));
-            if let Some(content_type) = response.content_type() {
-                spans.push(separator());
-                spans.push(Span::styled(content_type.to_string(), fg(palette().muted)));
-            }
         }
         None => spans.push(Span::styled(" FAILED ", badge(palette().red))),
     }
     if !output.tests.is_empty() {
         let failed = output.failed();
         let (mark, color) = if failed == 0 {
-            ("✓", palette().green)
+            (Icon::Ok.glyph(), palette().green)
         } else {
-            ("✗", palette().red)
+            (Icon::Fail.glyph(), palette().red)
         };
         spans.push(separator());
         spans.push(Span::styled(
@@ -204,6 +268,14 @@ fn summary(app: &App) -> Option<Line<'static>> {
     if output.error.is_some() && output.response.is_some() {
         spans.push(separator());
         spans.push(Span::styled("script error", bold(palette().red)));
+    }
+    let content_type = output
+        .response
+        .as_ref()
+        .and_then(|response| response.content_type());
+    if let Some(content_type) = content_type {
+        spans.push(separator());
+        spans.push(Span::styled(content_type.to_string(), fg(palette().muted)));
     }
     Some(Line::from(spans))
 }

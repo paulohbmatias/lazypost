@@ -48,14 +48,25 @@ impl App {
                     self.delete_request(&path);
                 }
             }
-            Prompt::NewRequest => match self.line.handle(key) {
+            prompt => match self.line.handle(key) {
                 LineEvent::Submit(text) => {
                     self.mode = Mode::Normal;
-                    self.create_request(&text);
+                    self.answer_prompt(prompt, &text);
                 }
                 LineEvent::Cancel => self.mode = Mode::Normal,
                 LineEvent::Changed | LineEvent::Ignored => {}
             },
+        }
+    }
+
+    fn answer_prompt(&mut self, prompt: Prompt, text: &str) {
+        match prompt {
+            Prompt::NewRequest => self.create_request(text),
+            Prompt::NewFolder => self.create_folder(text),
+            Prompt::Rename(path) => self.rename(&path, text),
+            Prompt::Move(path) => self.move_file(&path, text),
+            Prompt::SaveResponse => self.save_command(text),
+            Prompt::ConfirmDelete(path) => self.delete_request(&path),
         }
     }
 }

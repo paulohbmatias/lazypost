@@ -1,76 +1,148 @@
+use std::path::PathBuf;
+
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::Span;
+use ratatui::widgets::Block;
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-use crate::tui::actions::OpenTab;
+use super::strip::Strip;
+use crate::tui::actions::{Action, OpenTab};
 use crate::tui::app::App;
+use crate::tui::hits::Target;
+use crate::tui::icons::Icon;
 use crate::tui::theme::{self, badge, bold, fg, palette};
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Block::new().style(Style::new().bg(palette().mantle)), area);
-    let mut spans = vec![
-        Span::styled(" ◆ lazypost ", badge(palette().accent)),
-        Span::styled(
-            format!(" {} ", app.workspace.name()),
-            bold(palette().text).bg(palette().surface),
-        ),
-        Span::styled("▾ ", fg(palette().muted).bg(palette().surface)),
-        Span::raw("  "),
-    ];
-    let used: usize = spans.iter().map(|s| s.content.width()).sum();
-    let available = usize::from(area.width).saturating_sub(used + 1);
-    spans.extend(tab_spans(app, available));
-    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    let mut left = Strip::default();
+    left.target(
+        Target::Perform(Action::MainMenu),
+        vec![Span::styled(
+            format!(" {} ", Icon::App.label("lazypost")),
+            badge(palette().accent),
+        )],
+    );
+    left.push(Span::raw(" "));
+    selector(
+        &mut left,
+        Icon::Workspace,
+        palette().accent,
+        app.workspace.name(),
+        Action::SwitchWorkspace,
+    );
+    left.push(Span::raw(" "));
+    let (environment, color) = match app.env_name() {
+        Some(name) => (name.to_string(), palette().green),
+        None => ("no env".to_string(), palette().muted),
+    };
+    selector(
+        &mut left,
+        Icon::Environment,
+        color,
+        environment,
+        Action::SelectEnvironment,
+    );
+    let left_width = left.width();
+    left.render(frame, app, area);
+
+    let mut right = Strip::default();
+    right
+        .button(Icon::Search, "Find", Action::FindRequest)
+        .push(Span::raw(" "))
+        .button(Icon::Run, "Run all", Action::RunAll)
+        .push(Span::raw(" "))
+        .icon_button(Icon::Import, Action::ImportClipboard)
+        .icon_button(Icon::Variables, Action::ShowVariables)
+        .icon_button(Icon::Theme, Action::SelectTheme)
+        .icon_button(Icon::Help, Action::Help)
+        .icon_button(Icon::Quit, Action::Quit);
+    if left_width + right.width() < area.width {
+        right.render_right(frame, app, area);
+    }
 }
 
-fn tab_spans(app: &App, available: usize) -> Vec<Span<'static>> {
-    let tabs = app.open_tabs();
+fn selector(strip: &mut Strip, icon: Icon, color: Color, name: String, action: Action) {
+    let base = Style::new().bg(palette().surface);
+    strip.target(
+        Target::Perform(action),
+        vec![
+            Span::styled(format!(" {} ", icon.glyph()), base.fg(color)),
+            Span::styled(name, bold(palette().text).bg(palette().surface)),
+            Span::styled(
+                format!(" {} ", Icon::ChevronDown.glyph()),
+                base.fg(palette().muted),
+            ),
+        ],
+    );
+}
+
+struct TabView {
+    label: Vec<Span<'static>>,
+    close: Span<'static>,
+    path: PathBuf,
+}
+
+impl TabView {
+    fn width(&self) -> usize {
+        self.label
+            .iter()
+            .chain([&self.close])
+            .map(|span| span.content.width())
+            .sum()
+    }
+}
+
+pub fn render_tabs(frame: &mut Frame, area: Rect, app: &App) {
+    frame.render_widget(Block::new().style(Style::new().bg(palette().mantle)), area);
+    let tabs: Vec<TabView> = app
+        .open_tabs()
+        .iter()
+        .map(|tab| tab_view(app, tab, Some(&tab.path) == app.selected.as_ref()))
+        .collect();
+    let available = usize::from(area.width).saturating_sub(8);
     let active = tabs
         .iter()
-        .position(|tab| app.selected.as_ref() == Some(&tab.path));
-    let rendered: Vec<Vec<Span<'static>>> = tabs
-        .iter()
-        .map(|tab| tab_label(app, tab, Some(&tab.path) == app.selected.as_ref()))
-        .collect();
-    let widths: Vec<usize> = rendered
-        .iter()
-        .map(|spans| spans.iter().map(|s| s.content.width()).sum::<usize>() + 1)
-        .collect();
+        .position(|tab| app.selected.as_ref() == Some(&tab.path))
+        .unwrap_or(0);
     let mut first = 0;
-    let last_needed = active.unwrap_or(0);
-    while first < last_needed && widths[first..=last_needed].iter().sum::<usize>() + 2 > available {
+    while first < active
+        && tabs[first..=active]
+            .iter()
+            .map(TabView::width)
+            .sum::<usize>()
+            > available
+    {
         first += 1;
     }
-    let mut out = Vec::new();
-    let mut used = 0;
+    let mut strip = Strip::default();
     if first > 0 {
-        out.push(Span::styled("‹ ", fg(palette().muted)));
-        used += 2;
+        strip.target(
+            Target::Perform(Action::PreviousRequestTab),
+            vec![Span::styled(" ‹ ", fg(palette().muted))],
+        );
     }
-    for (index, spans) in rendered.into_iter().enumerate().skip(first) {
-        if used + widths[index] > available {
-            out.push(Span::styled(" ›", fg(palette().muted)));
+    let mut used = 0;
+    for tab in tabs.into_iter().skip(first) {
+        used += tab.width();
+        if used > available {
+            strip.target(
+                Target::Perform(Action::NextRequestTab),
+                vec![Span::styled(" › ", fg(palette().muted))],
+            );
             break;
         }
-        used += widths[index];
-        out.extend(spans);
-        out.push(Span::raw(" "));
+        strip.target(Target::Tab(tab.path.clone()), tab.label);
+        strip.target(Target::CloseTab(tab.path), vec![tab.close]);
     }
-    if tabs.is_empty() {
-        out.push(Span::styled(
-            "no open requests",
-            fg(palette().muted).add_modifier(Modifier::ITALIC),
-        ));
-    }
-    out
+    strip.icon_button(Icon::Add, Action::NewRequest);
+    strip.render(frame, app, area);
 }
 
-fn tab_label(app: &App, tab: &OpenTab, active: bool) -> Vec<Span<'static>> {
+fn tab_view(app: &App, tab: &OpenTab, active: bool) -> TabView {
     let background = if active {
-        palette().surface
+        palette().base
     } else {
         palette().mantle
     };
@@ -93,7 +165,7 @@ fn tab_label(app: &App, tab: &OpenTab, active: bool) -> Vec<Span<'static>> {
         base.fg(color)
     };
     let mut spans = vec![
-        Span::styled(if active { "▎" } else { " " }, base.fg(palette().accent)),
+        Span::styled(if active { "▌" } else { " " }, base.fg(palette().accent)),
         Span::styled(method.trim_end().to_string(), method_style),
         Span::styled(" ", base),
         Span::styled(app.workspace.request_name(&tab.path), name_style),
@@ -120,6 +192,13 @@ fn tab_label(app: &App, tab: &OpenTab, active: bool) -> Vec<Span<'static>> {
         })
     };
     spans.extend(marker);
-    spans.push(Span::styled(" ", base));
-    spans
+    let close = Span::styled(
+        format!(" {} ", Icon::Close.glyph()),
+        base.fg(palette().muted),
+    );
+    TabView {
+        label: spans,
+        close,
+        path: tab.path.clone(),
+    }
 }

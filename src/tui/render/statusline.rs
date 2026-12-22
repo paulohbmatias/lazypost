@@ -1,12 +1,16 @@
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
 
+use super::strip::Strip;
+use crate::tui::actions::Action;
 use crate::tui::app::App;
 use crate::tui::editor::EditorMode;
-use crate::tui::mode::{Mode, NoticeLevel, Overlay, Prompt};
+use crate::tui::hits::Target;
+use crate::tui::icons::Icon;
+use crate::tui::mode::{Mode, NoticeLevel, Overlay};
 use crate::tui::pane::Focus;
 use crate::tui::theme::{badge, bold, fg, palette};
 
@@ -16,17 +20,6 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
     let segment = Style::new().bg(palette().surface);
     let mut left = vec![
         Span::styled(format!(" {label} "), badge(color)),
-        Span::styled(
-            " ● ",
-            segment.fg(match app.env_name() {
-                Some(_) => palette().green,
-                None => palette().muted,
-            }),
-        ),
-        Span::styled(
-            format!("{} ", app.env_name().unwrap_or("no env")),
-            segment.fg(palette().text).add_modifier(Modifier::BOLD),
-        ),
         Span::raw("  "),
         Span::styled(app.workspace.name(), fg(palette().subtle)),
     ];
@@ -45,6 +38,7 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
     }
     frame.render_widget(Paragraph::new(Line::from(left)), area);
 
+    let mut strip = Strip::default();
     let mut right = Vec::new();
     let mut keys = app.keys.display();
     if app.reader_has_focus() {
@@ -81,12 +75,20 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
     if app.wrap {
         right.push(Span::styled("wrap  ", fg(palette().muted)));
     }
-    right.push(Span::styled(
-        format!(" {} vars ", app.state.vars.len()),
-        segment.fg(palette().subtle),
-    ));
-    right.push(Span::styled(" ? help ", badge(color)));
-    frame.render_widget(Paragraph::new(Line::from(right).right_aligned()), area);
+    strip
+        .extend(right)
+        .target(
+            Target::Perform(Action::ShowVariables),
+            vec![Span::styled(
+                format!(" {} vars ", app.state.vars.len()),
+                segment.fg(palette().subtle),
+            )],
+        )
+        .target(
+            Target::Perform(Action::Help),
+            vec![Span::styled(" ? help ", badge(color))],
+        );
+    strip.render_right(frame, app, area);
 }
 
 fn mode_badge(app: &App) -> (&'static str, ratatui::style::Color) {
@@ -109,40 +111,34 @@ fn mode_badge(app: &App) -> (&'static str, ratatui::style::Color) {
 }
 
 pub fn render_command_line(frame: &mut Frame, area: Rect, app: &App) {
-    let (prefix, show_input) = match &app.mode {
-        Mode::Command => (":".to_string(), true),
-        Mode::Search => ("/".to_string(), true),
-        Mode::Prompt(Prompt::NewRequest) => ("new request (path): ".to_string(), true),
-        Mode::Prompt(Prompt::ConfirmDelete(path)) => (
-            format!("delete {}? (y/N)", app.workspace.relative(path)),
-            false,
-        ),
-        Mode::Normal => {
-            let line = match &app.notice {
-                Some(notice) if notice.level == NoticeLevel::Error => Line::from(vec![
-                    Span::styled("✗ ", bold(palette().red)),
-                    Span::styled(notice.text.clone(), fg(palette().red)),
-                ]),
-                Some(notice) => Line::from(vec![
-                    Span::styled("● ", fg(palette().accent)),
-                    Span::styled(notice.text.clone(), fg(palette().text)),
-                ]),
-                None => hints(app),
-            };
-            frame.render_widget(Paragraph::new(line), area);
-            return;
+    let prefix = match &app.mode {
+        Mode::Command => ":",
+        Mode::Search => "/",
+        Mode::Prompt(_) | Mode::Normal => {
+            return frame.render_widget(Paragraph::new(notice_line(app)), area)
         }
     };
-    let mut spans = vec![Span::styled(prefix.clone(), fg(palette().yellow))];
-    if show_input {
-        spans.push(Span::styled(
-            app.line.text().to_string(),
-            fg(palette().text),
-        ));
-        let x = area.x + prefix.chars().count() as u16 + app.line.cursor_column();
-        frame.set_cursor_position(Position::new(x.min(area.right().saturating_sub(1)), area.y));
+    let line = Line::from(vec![
+        Span::styled(prefix, fg(palette().yellow)),
+        Span::styled(app.line.text().to_string(), fg(palette().text)),
+    ]);
+    frame.render_widget(Paragraph::new(line), area);
+    let x = area.x + 1 + app.line.cursor_column();
+    frame.set_cursor_position(Position::new(x.min(area.right().saturating_sub(1)), area.y));
+}
+
+fn notice_line(app: &App) -> Line<'static> {
+    match &app.notice {
+        Some(notice) if notice.level == NoticeLevel::Error => Line::from(vec![
+            Span::styled(format!("{} ", Icon::Fail.glyph()), bold(palette().red)),
+            Span::styled(notice.text.clone(), fg(palette().red)),
+        ]),
+        Some(notice) => Line::from(vec![
+            Span::styled(format!("{} ", Icon::Info.glyph()), fg(palette().accent)),
+            Span::styled(notice.text.clone(), fg(palette().text)),
+        ]),
+        None => hints(app),
     }
-    frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 fn hints(app: &App) -> Line<'static> {
@@ -168,7 +164,7 @@ fn hints(app: &App) -> Line<'static> {
         &[
             ("⏎", "send"),
             ("i", "edit"),
-            ("space", "menu"),
+            ("space m", "menu"),
             ("space space", "find"),
             ("/", "search"),
             ("?", "help"),

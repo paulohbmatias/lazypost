@@ -69,8 +69,10 @@ impl App {
         }
         self.save_session();
         let settings_path = self.settings_path.take();
+        let mouse = self.mouse;
         *self = App::new(root);
         self.settings_path = settings_path;
+        self.mouse = mouse;
         self.remember_workspace();
         if self.notice.is_none() {
             self.notify(format!(

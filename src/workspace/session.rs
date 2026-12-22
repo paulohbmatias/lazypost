@@ -28,6 +28,10 @@ pub struct Session {
     pub hide_explorer: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrap: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explorer_width: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<u16>,
 }
 
 pub type SavedResponses = IndexMap<String, SavedOutput>;

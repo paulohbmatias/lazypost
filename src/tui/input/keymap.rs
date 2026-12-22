@@ -45,6 +45,7 @@ impl Key {
             KeyCode::BackTab => "<S-Tab>".into(),
             KeyCode::Backspace => "<BS>".into(),
             KeyCode::Esc => "<Esc>".into(),
+            KeyCode::F(number) => format!("<F{number}>"),
             KeyCode::Up => "↑".into(),
             KeyCode::Down => "↓".into(),
             KeyCode::Left => "←".into(),
@@ -149,6 +150,7 @@ pub const GLOBAL: Keymap = Keymap {
             PreviousRequestTab,
             "previous open request",
         ),
+        bind(&[Key::code(KeyCode::F(2))], Rename, "rename"),
         bind(&[Key::char('L')], NextRequestTab, "next open request"),
         bind(&[Key::char('[')], PreviousTab, "previous section"),
         bind(&[Key::char(']')], NextTab, "next section"),
@@ -192,7 +194,11 @@ pub const EXPLORER: Keymap = Keymap {
         ),
         bind(&[Key::char('o')], ToggleFolder, "toggle folder"),
         bind(&[Key::char('a')], NewRequest, "new request here"),
-        bind(&[Key::char('d')], DeleteRequest, "delete request"),
+        bind(&[Key::char('A')], NewFolder, "new folder here"),
+        bind(&[Key::char('c')], Rename, "rename request or folder"),
+        bind(&[Key::char('D')], Duplicate, "duplicate request"),
+        bind(&[Key::char('m')], MoveFile, "move request or folder"),
+        bind(&[Key::char('d')], DeleteRequest, "delete request or folder"),
         bind(&[Key::char('R')], RunFolder, "run folder"),
         bind(&[Key::char('/')], FindRequest, "find request"),
     ],
@@ -225,6 +231,9 @@ pub const LEADER: Keymap = Keymap {
         bind(&[Key::char('s')], SelectEnvironment, "select environment"),
         bind(&[Key::char('T')], SelectTheme, "choose theme"),
         bind(&[Key::char('W')], SwitchWorkspace, "switch workspace"),
+        bind(&[Key::char('m')], ContextMenu, "menu for what is focused"),
+        bind(&[Key::char('M')], MainMenu, "main menu"),
+        bind(&[Key::char('I')], SelectIcons, "choose icons"),
         bind(&[Key::char('b')], Prefix('b'), "+tabs"),
         bind(&[Key::char('v')], ShowVariables, "variables"),
         bind(
@@ -317,6 +326,21 @@ pub fn prefix_keymap(prefix: char) -> Option<&'static Keymap> {
     ALL.iter()
         .copied()
         .find(|keymap| keymap.prefix == Some(prefix))
+}
+
+pub fn shortcut(action: Action) -> Option<String> {
+    [&LEADER, &EXPLORER, &YANK, &GOTO, &TABS, &GLOBAL]
+        .into_iter()
+        .find_map(|keymap| {
+            let binding = keymap.bindings.iter().find(|b| b.action == action)?;
+            let prefix = match keymap.prefix {
+                Some(' ') => "␣".to_string(),
+                Some('b') => "␣b".to_string(),
+                Some(prefix) => prefix.to_string(),
+                None => String::new(),
+            };
+            Some(format!("{prefix}{}", binding.keys.first()?.label()))
+        })
 }
 
 pub fn prefix_label(prefix: char) -> String {

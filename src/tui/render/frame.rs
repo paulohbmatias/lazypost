@@ -6,6 +6,9 @@ use ratatui::widgets::{
 };
 use ratatui::Frame;
 
+use super::strip::Strip;
+use crate::tui::app::App;
+use crate::tui::hits::Target;
 use crate::tui::pane::Tab;
 use crate::tui::theme::{badge, bold, border, fg, palette};
 
@@ -49,18 +52,47 @@ pub fn key_hint(key: &str) -> Span<'static> {
     )
 }
 
-pub fn tabs<T: Tab>(current: T, focused: bool) -> Line<'static> {
-    let mut spans = vec![Span::raw(" ")];
+pub fn sections<T: Tab>(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    current: T,
+    focused: bool,
+    target: impl Fn(T) -> Target,
+) {
+    let mut strip = Strip::default();
+    strip.push(Span::raw(" "));
     for tab in T::ALL {
         let style = match (*tab == current, focused) {
             (true, true) => badge(palette().accent),
             (true, false) => bold(palette().text).bg(palette().surface),
             (false, _) => fg(palette().muted),
         };
-        spans.push(Span::styled(format!(" {} ", tab.title()), style));
+        strip.target(
+            target(*tab),
+            vec![Span::styled(format!(" {} ", tab.title()), style)],
+        );
     }
-    spans.push(Span::raw(" "));
-    Line::from(spans)
+    strip.push(Span::raw(" "));
+    let border = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        height: 1,
+        ..area
+    };
+    strip.render_right(frame, app, border);
+}
+
+pub fn popup_rows(app: &App, area: Rect, offset: usize, len: usize) {
+    let visible = len.saturating_sub(offset).min(usize::from(area.height));
+    for row in 0..visible {
+        let line = Rect {
+            y: area.y + row as u16,
+            height: 1,
+            ..area
+        };
+        app.hits.add(line, Target::PopupRow(offset + row));
+    }
 }
 
 pub fn scrollbar(frame: &mut Frame, area: Rect, len: usize, position: usize, visible: usize) {
