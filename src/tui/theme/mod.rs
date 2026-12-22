@@ -112,7 +112,7 @@ pub fn method_label(method: &str) -> String {
 
 pub fn status(code: u16) -> Color {
     match code {
-        200..=299 => palette().green,
+        100..=299 => palette().green,
         300..=399 => palette().cyan,
         400..=499 => palette().yellow,
         _ => palette().red,

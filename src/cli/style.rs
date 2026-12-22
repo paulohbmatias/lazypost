@@ -34,7 +34,7 @@ pub fn paint(text: impl AsRef<str>, tone: Tone) -> String {
 
 pub fn status(code: u16) -> Tone {
     match code {
-        200..=299 => Tone::Green,
+        100..=299 => Tone::Green,
         300..=399 => Tone::Cyan,
         400..=499 => Tone::Yellow,
         _ => Tone::Red,

@@ -123,6 +123,10 @@ impl App {
 
     pub fn reader(&self, focus: Focus) -> RefMut<'_, Reader> {
         let content = self.content(focus);
+        let is_live = self
+            .selected
+            .as_ref()
+            .is_some_and(|path| self.is_live(path));
         let key = self.reader_key_for(focus);
         let signature = signature(&content);
         let mut readers = self.readers.borrow_mut();
@@ -132,12 +136,13 @@ impl App {
             .is_none_or(|reader| reader.key != key || reader.signature != signature);
         if stale {
             let mut editor = Editor::reader(&content.full_text());
-            if let Some(previous) = slot.as_ref().filter(|reader| reader.key == key) {
-                let at_the_end = previous.editor.is_on_last_line();
+            let previous = slot.as_ref().filter(|reader| reader.key == key);
+            let follows = previous.map_or(is_live, |reader| reader.editor.is_on_last_line());
+            if let Some(previous) = previous {
                 editor.set_position(previous.editor.cursor());
-                if at_the_end && matches!(content, Content::Messages(_)) {
-                    editor.go_to_last_line();
-                }
+            }
+            if follows && matches!(content, Content::Messages(_)) {
+                editor.go_to_last_line();
             }
             *slot = Some(Reader {
                 key,
