@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -14,7 +14,7 @@ use super::pane::{Focus, Pane, RequestTab, ResponseTab};
 use super::runner::Runner;
 use super::tree::{Row, TreeState};
 use super::worker::Worker;
-use crate::http::{Job, RunOutput};
+use crate::http::{Cancel, Job, RunOutput};
 use crate::vars::{VarMap, Vars};
 use crate::workspace::{fingerprint, SavedResponses, State, Workspace};
 
@@ -42,7 +42,7 @@ pub struct App {
     pub response: Pane<ResponseTab>,
     pub wrap: bool,
     pub results: HashMap<PathBuf, RunOutput>,
-    pub running: HashSet<PathBuf>,
+    pub running: HashMap<PathBuf, Cancel>,
     pub runner: Option<Runner>,
     pub keys: KeyState,
     pub search: SearchState,
@@ -73,6 +73,7 @@ impl App {
         state.env = workspace.initial_env(&state);
         let mut app = App {
             fingerprint: fingerprint(&workspace.root),
+            worker: Worker::new(&workspace.root),
             workspace,
             state,
             focus: Focus::Tree,
@@ -87,7 +88,7 @@ impl App {
             response: Pane::new(ResponseTab::Body),
             wrap: false,
             results: HashMap::new(),
-            running: HashSet::new(),
+            running: HashMap::new(),
             runner: None,
             keys: KeyState::default(),
             search: SearchState::default(),
@@ -99,7 +100,6 @@ impl App {
             editor: None,
             readers: RefCell::default(),
             should_quit: false,
-            worker: Worker::new(),
             clipboard: Clipboard::default(),
             last_scan: Instant::now(),
             settings_path: crate::settings::default_path(),

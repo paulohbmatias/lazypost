@@ -94,7 +94,7 @@ fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
     let running = app
         .selected
         .as_ref()
-        .is_some_and(|path| app.running.contains(path));
+        .is_some_and(|path| app.running.contains_key(path));
     let lines = if running {
         vec![Line::from(vec![
             Span::styled(app.spinner().to_string(), bold(palette().yellow)),

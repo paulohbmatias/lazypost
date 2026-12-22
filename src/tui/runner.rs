@@ -1,9 +1,7 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::http::RunOutput;
+use crate::http::{Cancel, RunOutput};
 
 #[derive(Debug, Clone)]
 pub struct ItemReport {
@@ -42,7 +40,7 @@ pub struct Runner {
     pub cursor: usize,
     started: Instant,
     finished: Option<Duration>,
-    cancel: Arc<AtomicBool>,
+    cancel: Cancel,
 }
 
 impl Runner {
@@ -53,16 +51,16 @@ impl Runner {
             cursor: 0,
             started: Instant::now(),
             finished: None,
-            cancel: Arc::new(AtomicBool::new(false)),
+            cancel: Cancel::default(),
         }
     }
 
-    pub fn cancel_flag(&self) -> Arc<AtomicBool> {
+    pub fn cancel_flag(&self) -> Cancel {
         self.cancel.clone()
     }
 
     pub fn cancel(&self) {
-        self.cancel.store(true, Ordering::Relaxed);
+        self.cancel.cancel();
     }
 
     pub fn is_running(&self) -> bool {

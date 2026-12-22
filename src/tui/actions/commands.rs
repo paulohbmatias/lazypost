@@ -53,8 +53,13 @@ impl App {
             "wrap" => self.toggle_wrap(),
             "reload" => self.reload(true),
             "clearcookies" => {
-                self.worker.clear_cookies();
+                self.worker.session().cookies.clear();
                 self.notify("cookies cleared");
+            }
+            "cancel" => self.cancel_current(),
+            "signout" => {
+                self.worker.session().tokens.clear();
+                self.notify("OAuth 2 tokens forgotten");
             }
             "clearvars" => {
                 self.state.vars.clear();
@@ -200,6 +205,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (":reload", "reload the workspace"),
     (":clearvars", "remove all runtime variables"),
     (":clearcookies", "forget cookies"),
+    (":cancel", "stop the request or run in progress"),
+    (":signout", "forget the OAuth 2 tokens"),
     (":N", "go to line N"),
     (":qa!", "quit even with unsaved changes"),
 ];

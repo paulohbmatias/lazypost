@@ -111,7 +111,12 @@ impl App {
                 {
                     self.notice = None;
                 }
-                if self.editor_has_focus() {
+                let interrupts = key.code == KeyCode::Char('c')
+                    && key.modifiers == KeyModifiers::CONTROL
+                    && !self.running.is_empty();
+                if interrupts {
+                    self.cancel_current();
+                } else if self.editor_has_focus() {
                     self.editor_key(key);
                 } else if self.reader_has_focus() {
                     self.reader_key(key);

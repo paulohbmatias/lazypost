@@ -18,7 +18,11 @@ pub fn to_curl(request: &ResolvedRequest) -> String {
         };
         parts.push(format!("--header {}", quote(&header)));
     }
-    if let Some(handshake) = &request.handshake {
+    if let Some(handshake) = request
+        .handshake
+        .as_ref()
+        .filter(|handshake| !matches!(handshake, Handshake::OAuth2(_)))
+    {
         let params = handshake.params();
         let username = params
             .get("username")
@@ -36,8 +40,8 @@ pub fn to_curl(request: &ResolvedRequest) -> String {
             _ => username.to_string(),
         };
         parts.push(match handshake {
-            Handshake::Digest(_) => "--digest".into(),
             Handshake::Ntlm(_) => "--ntlm".into(),
+            _ => "--digest".into(),
         });
         parts.push(format!(
             "--user {}",
@@ -75,6 +79,30 @@ pub fn to_curl(request: &ResolvedRequest) -> String {
     if request.options.insecure.unwrap_or(false) {
         parts.push("--insecure".into());
     }
+    if let Some(ca) = &request.options.ca {
+        parts.push(format!("--cacert {}", quote(ca)));
+    }
+    if let Some(certificate) = &request.options.certificate {
+        let passphrase = certificate
+            .passphrase
+            .as_ref()
+            .map(|passphrase| format!(":{passphrase}"))
+            .unwrap_or_default();
+        if let Some(pfx) = &certificate.pfx {
+            parts.push("--cert-type P12".into());
+            parts.push(format!("--cert {}", quote(&format!("{pfx}{passphrase}"))));
+        } else if let Some(cert) = &certificate.cert {
+            parts.push(format!("--cert {}", quote(&format!("{cert}{passphrase}"))));
+        }
+        if let Some(key) = &certificate.key {
+            parts.push(format!("--key {}", quote(key)));
+        }
+    }
+    match request.options.proxy.as_deref() {
+        None | Some("") => {}
+        Some("none") => parts.push("--noproxy '*'".into()),
+        Some(proxy) => parts.push(format!("--proxy {}", quote(proxy))),
+    }
     if request.options.follow_redirects.unwrap_or(true) {
         parts.push("--location".into());
     }
@@ -92,7 +120,7 @@ fn quote(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::interop::curl::parse;
-    use crate::workspace::Options;
+    use crate::workspace::{ClientCertificate, Options};
 
     fn request(method: &str, body: ResolvedBody) -> ResolvedRequest {
         ResolvedRequest {
@@ -127,6 +155,26 @@ mod tests {
         assert_eq!(
             imported.body.unwrap().raw.as_deref(),
             Some("{\"a\":\"it's\"}")
+        );
+    }
+
+    #[test]
+    fn certificates_and_proxy_survive_the_round_trip() {
+        let mut original = request("GET", ResolvedBody::Empty);
+        original.options.ca = Some("ca.pem".into());
+        original.options.proxy = Some("socks5://127.0.0.1:1080".into());
+        original.options.certificate = Some(ClientCertificate {
+            pfx: Some("C:/certs/me.p12".into()),
+            passphrase: Some("s3cret".into()),
+            ..ClientCertificate::default()
+        });
+        let imported = parse(&to_curl(&original)).unwrap().remove(0);
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        assert_eq!(imported.request.options.ca, original.options.ca);
+        assert_eq!(imported.request.options.proxy, original.options.proxy);
+        assert_eq!(
+            imported.request.options.certificate,
+            original.options.certificate
         );
     }
 }

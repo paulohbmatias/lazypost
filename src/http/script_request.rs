@@ -1,11 +1,9 @@
-use std::sync::Arc;
-
-use reqwest::cookie::Jar;
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
 
 use super::client;
 use super::resolve::{Part, PartValue, ResolvedBody, ResolvedRequest};
+use super::session::HttpSession;
 use crate::script::SendFn;
 use crate::workspace::Options;
 
@@ -46,13 +44,13 @@ impl Payload {
     }
 }
 
-pub fn sender(jar: Arc<Jar>, options: Options) -> SendFn {
+pub fn sender(session: HttpSession, options: Options) -> SendFn {
     Box::new(move |payload: &Json| {
         let request = match Payload::deserialize(payload) {
             Ok(payload) => payload.into_request(options.clone()),
             Err(error) => return json!({ "error": format!("invalid request: {error}") }),
         };
-        match client::send(&request, &jar) {
+        match client::send(&request, &session) {
             Ok(response) => json!({ "response": response.to_script_value() }),
             Err(error) => json!({ "error": error }),
         }

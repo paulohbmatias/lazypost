@@ -20,14 +20,14 @@ pub use env::{Environment, ENVS_DIR, LOCAL_SUFFIX};
 pub use fields::{Entry, KeyValues};
 pub use files::FileKind;
 pub use request::{
-    file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, GraphQl, Options,
-    RequestDef, Scripts, PARAM_AUTH_TYPES,
+    file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, ClientCertificate,
+    GraphQl, Options, RequestDef, Scripts, PARAM_AUTH_TYPES,
 };
 pub use scaffold::{request_template, scaffold};
 pub use session::{
     load_responses, relative_key, resolve_key, save_responses, SavedResponses, Session,
 };
-pub use state::State;
+pub use state::{write_private, State, STATE_DIR};
 pub use tree::{fingerprint, LoadedFolder, LoadedRequest, Node};
 pub use yaml::{scalar_to_string, to_var_map};
 

@@ -1,6 +1,6 @@
 [package]
 name = "lazypost"
-version = "0.1.6"
+version = "0.2.0"
 edition = "2021"
 description = "Postman in the terminal: YAML requests, Postman-compatible JavaScript and LazyVim-style keys"
 readme = "README.md"
@@ -14,6 +14,7 @@ anyhow = "1"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+cookie_store = { version = "0.22", features = ["serde_json"] }
 clap = { version = "4", features = ["derive"] }
 getrandom = { version = "0.4", features = ["sys_rng"] }
 hex = "0.4"
@@ -24,10 +25,11 @@ md4 = "0.11"
 p256 = { version = "0.14", features = ["ecdsa", "pem"] }
 p384 = { version = "0.14", features = ["ecdsa", "pem"] }
 p521 = { version = "0.14", features = ["ecdsa", "pem"] }
+p12-keystore = "0.4"
+pkcs8 = { version = "0.11", features = ["encryption", "pem"] }
 rand = "0.8"
 ratatui = "0.29"
 reqwest = { version = "0.12", default-features = false, features = [
-    "blocking",
     "rustls-tls",
     "rustls-tls-native-roots",
     "cookies",
@@ -35,6 +37,7 @@ reqwest = { version = "0.12", default-features = false, features = [
     "gzip",
     "brotli",
     "deflate",
+    "socks",
 ] }
 rquickjs = "0.9"
 rsa = { version = "0.10", features = ["sha1", "pkcs1v15"] }
@@ -43,6 +46,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 serde_yaml = "0.9"
 sha1 = { version = "0.11", features = ["oid"] }
 sha2 = { version = "0.11", features = ["oid"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 unicode-width = "0.2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
@@ -53,4 +57,5 @@ strip = true
 codegen-units = 1
 
 [dev-dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 jsonschema = { version = "0.28", default-features = false }

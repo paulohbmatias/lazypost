@@ -3,7 +3,8 @@ use serde_yaml::Value;
 use super::tokenize;
 use crate::http::encode_query;
 use crate::workspace::{
-    ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, Entry, KeyValues, RequestDef,
+    ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, ClientCertificate, Entry, KeyValues,
+    RequestDef,
 };
 
 const IGNORED_FLAGS: &[&str] = &[
@@ -84,18 +85,10 @@ const IGNORED_WITH_VALUE: &[&str] = &[
     "-K",
     "--config",
     "--limit-rate",
-    "-x",
-    "--proxy",
     "-U",
     "--proxy-user",
-    "--cacert",
     "--capath",
-    "-E",
-    "--cert",
-    "--key",
-    "--cert-type",
     "--key-type",
-    "--pass",
     "--resolve",
     "--connect-to",
     "--interface",
@@ -121,7 +114,6 @@ const IGNORED_WITH_VALUE: &[&str] = &[
     "--time-cond",
     "--unix-socket",
     "--abstract-unix-socket",
-    "--noproxy",
     "--preproxy",
     "--happy-eyeballs-timeout-ms",
     "--aws-sigv4",
@@ -148,7 +140,18 @@ struct Parsed {
     location: bool,
     timeout: Option<f64>,
     json: bool,
+    proxy: Option<String>,
+    ca: Option<String>,
+    certificate: Option<ClientCertificate>,
+    pkcs12: bool,
     ignored: Vec<String>,
+}
+
+impl Parsed {
+    fn certificate_mut(&mut self) -> &mut ClientCertificate {
+        self.certificate
+            .get_or_insert_with(ClientCertificate::default)
+    }
 }
 
 #[derive(Debug)]
@@ -224,6 +227,15 @@ fn takes_value(option: &str) -> bool {
             | "--range"
             | "-T"
             | "--upload-file"
+            | "-x"
+            | "--proxy"
+            | "--noproxy"
+            | "--cacert"
+            | "-E"
+            | "--cert"
+            | "--cert-type"
+            | "--key"
+            | "--pass"
     ) || IGNORED_WITH_VALUE.contains(&option)
 }
 
@@ -358,6 +370,14 @@ fn convert(words: &[String]) -> Result<CurlImport, String> {
             "-k" | "--insecure" => parsed.insecure = true,
             "-L" | "--location" => parsed.location = true,
             "-m" | "--max-time" => parsed.timeout = value.parse().ok(),
+            "-x" | "--proxy" => parsed.proxy = Some(value),
+            "--noproxy" if value == "*" => parsed.proxy = Some("none".into()),
+            "--noproxy" => parsed.ignored.push(format!("--noproxy {value}")),
+            "--cacert" => parsed.ca = Some(value),
+            "-E" | "--cert" => parsed.certificate_mut().cert = Some(value),
+            "--key" => parsed.certificate_mut().key = Some(value),
+            "--pass" => parsed.certificate_mut().passphrase = Some(value),
+            "--cert-type" => parsed.pkcs12 = value.eq_ignore_ascii_case("P12"),
             "--url-query" => parsed.url_query.push(urlencode_argument(&value)),
             other if IGNORED_FLAGS.contains(&other) => {}
             other if IGNORED_WITH_VALUE.contains(&other) => {
@@ -524,7 +544,33 @@ fn build(parsed: Parsed) -> Result<CurlImport, String> {
         request.options.follow_redirects = None;
     }
     request.options.timeout = parsed.timeout;
+    request.options.proxy = parsed.proxy.clone();
+    request.options.ca = parsed.ca.clone();
+    request.options.certificate = parsed
+        .certificate
+        .clone()
+        .map(|certificate| split_certificate(certificate, parsed.pkcs12));
     Ok(CurlImport { request, warnings })
+}
+
+fn split_certificate(mut certificate: ClientCertificate, pkcs12: bool) -> ClientCertificate {
+    if let Some(argument) = certificate.cert.take() {
+        let split = argument
+            .rsplit_once(':')
+            .filter(|(path, rest)| path.len() > 1 && !rest.contains(['/', '\\']));
+        let (path, passphrase) = match split {
+            Some((path, passphrase)) => (path.to_string(), Some(passphrase.to_string())),
+            None => (argument, None),
+        };
+        certificate.passphrase = certificate.passphrase.or(passphrase);
+        let bundled = path.ends_with(".p12") || path.ends_with(".pfx");
+        if pkcs12 || bundled {
+            certificate.pfx = Some(path);
+        } else {
+            certificate.cert = Some(path);
+        }
+    }
+    certificate
 }
 
 fn data_text(data: &[Data]) -> String {

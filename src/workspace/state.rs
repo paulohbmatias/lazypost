@@ -1,5 +1,5 @@
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -26,14 +26,10 @@ impl State {
     }
 
     pub fn save(&self, root: &Path) -> Result<()> {
-        let dir = root.join(STATE_DIR);
-        fs::create_dir_all(&dir)?;
-        let ignore = dir.join(".gitignore");
-        if !ignore.exists() {
-            fs::write(ignore, "*\n")?;
-        }
-        fs::write(state_path(root), serde_yaml::to_string(self)?)?;
-        Ok(())
+        Ok(write_private(
+            &state_path(root),
+            &serde_yaml::to_string(self)?,
+        )?)
     }
 
     pub fn apply(&mut self, changes: &[(String, Option<String>)]) -> bool {
@@ -49,6 +45,23 @@ impl State {
         }
         !changes.is_empty()
     }
+}
+
+pub fn write_private(file: &Path, text: &str) -> io::Result<()> {
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir)?;
+        let ignore = dir.join(".gitignore");
+        if !ignore.exists() {
+            fs::write(ignore, "*\n")?;
+        }
+    }
+    fs::write(file, text)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(file, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
 }
 
 fn state_path(root: &Path) -> PathBuf {

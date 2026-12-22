@@ -47,6 +47,7 @@ impl App {
             Action::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
             Action::Quit => self.quit(),
             Action::Run => self.run_current(),
+            Action::Cancel => self.cancel_current(),
             Action::RunFolder => self.run_folder(),
             Action::RunAll => self.run_all(),
             Action::Edit => self.edit_current(),

@@ -99,7 +99,7 @@ fn row_line(app: &App, row: &Row, width: usize, marker: bool) -> Line<'static> {
 }
 
 fn status_span(app: &App, row: &Row) -> Span<'static> {
-    if app.running.contains(&row.path) {
+    if app.running.contains_key(&row.path) {
         return Span::styled(app.spinner().to_string(), fg(palette().yellow));
     }
     match app.results.get(&row.path) {

@@ -20,6 +20,7 @@ pub enum Action {
     Help,
     Quit,
     Run,
+    Cancel,
     RunFolder,
     RunAll,
     Edit,

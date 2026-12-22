@@ -1,13 +1,11 @@
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{anyhow, bail, Result};
-use reqwest::cookie::Jar;
 
 use super::args::RunArgs;
 use super::style::{paint, status, Tone};
-use crate::http::{next_index, Job, RunOutput, MAX_STEPS};
+use crate::http::{next_index, HttpSession, Job, RunOutput, MAX_STEPS};
 use crate::workspace::{State, Workspace};
 
 pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
@@ -57,7 +55,7 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
         )
     );
 
-    let jar = Arc::new(Jar::default());
+    let session = HttpSession::new(&workspace.root);
     let started = Instant::now();
     let mut summary = Summary::default();
 
@@ -78,7 +76,7 @@ pub fn run(args: RunArgs, root: &Path, scope: Option<&Path>) -> Result<i32> {
         steps += 1;
         let path = &paths[index];
         let job = Job::new(&workspace, path, env_name.as_deref());
-        let output = job.execute(&state.vars, &jar);
+        let output = job.execute(&state.vars, &session);
         state.apply(&output.changes);
         print_output(&job, &output, args.verbose);
         summary.add(&output);

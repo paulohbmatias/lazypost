@@ -11,7 +11,7 @@ use anyhow::{anyhow, Result};
 use args::ExportFormat;
 pub use args::{Args, Command};
 
-use crate::http::Job;
+use crate::http::{HttpSession, Job};
 use crate::interop::curl::to_curl;
 use crate::workspace::{scaffold, State, Workspace};
 
@@ -96,7 +96,8 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     let state = State::load(&workspace.root);
     let env_name = env.or_else(|| workspace.initial_env(&state));
     let job = Job::new(&workspace, &file, env_name.as_deref());
-    let (resolved, missing) = job.preview(&state.vars);
+    let (resolved, missing) =
+        job.preview_with_token(&state.vars, &HttpSession::new(&workspace.root));
     if !missing.is_empty() {
         eprintln!("missing vars: {}", missing.join(", "));
     }

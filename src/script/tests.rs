@@ -381,6 +381,7 @@ fn send_request_uses_the_host() {
                 "body": "{\"token\":\"t-1\"}", "time": 3, "size": 15
             }})
         })),
+        ..Services::default()
     };
     let runner = ScriptRunner::new(Vars::default(), services).unwrap();
     runner

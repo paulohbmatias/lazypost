@@ -6,11 +6,13 @@ use serde_json::{json, Value as Json};
 use url::Url;
 
 use super::headers::{self, AUTHORIZATION, CONTENT_TYPE};
+use super::oauth2;
 use super::template::{pairs_to_json, BodyTemplate, RequestTemplate};
 use crate::auth;
 use crate::vars::{VarMap, Vars};
 use crate::workspace::{
-    scalar_to_string, ApiKeyLocation, Auth, AuthParams, Options, PARAM_AUTH_TYPES,
+    scalar_to_string, ApiKeyLocation, Auth, AuthParams, ClientCertificate, Options,
+    PARAM_AUTH_TYPES,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,12 +40,15 @@ pub enum ResolvedBody {
 pub enum Handshake {
     Digest(auth::Params),
     Ntlm(auth::Params),
+    OAuth2(auth::Params),
 }
 
 impl Handshake {
     pub fn params(&self) -> &auth::Params {
         match self {
-            Handshake::Digest(params) | Handshake::Ntlm(params) => params,
+            Handshake::Digest(params) | Handshake::Ntlm(params) | Handshake::OAuth2(params) => {
+                params
+            }
         }
     }
 }
@@ -108,7 +113,7 @@ impl<'a> Resolver<'a> {
             url: url.to_string(),
             headers,
             body,
-            options: template.options.clone(),
+            options: self.options(&template.options),
             handshake,
         })
     }
@@ -168,6 +173,9 @@ impl<'a> Resolver<'a> {
             if kind == "digest" && !params.contains_key("nonce") {
                 return Ok(Some(Handshake::Digest(params)));
             }
+            if kind == "oauth2" && oauth2::is_requested(&params) {
+                return Ok(Some(Handshake::OAuth2(params)));
+            }
             if kind == "ntlm" {
                 return Ok(Some(Handshake::Ntlm(params)));
             }
@@ -185,6 +193,28 @@ impl<'a> Resolver<'a> {
             auth::sign(kind, &params, &mut request)?;
         }
         Ok(None)
+    }
+
+    fn options(&mut self, options: &Options) -> Options {
+        let mut optional = |text: &Option<String>| text.as_ref().map(|text| self.text(text));
+        let ca = optional(&options.ca);
+        let proxy = optional(&options.proxy);
+        let certificate = options
+            .certificate
+            .as_ref()
+            .map(|certificate| ClientCertificate {
+                cert: optional(&certificate.cert),
+                key: optional(&certificate.key),
+                pfx: optional(&certificate.pfx),
+                passphrase: optional(&certificate.passphrase),
+                hosts: certificate.hosts.clone(),
+            });
+        Options {
+            ca,
+            proxy,
+            certificate,
+            ..options.clone()
+        }
     }
 
     fn body(&mut self, body: &BodyTemplate) -> ResolvedBody {

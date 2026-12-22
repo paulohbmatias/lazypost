@@ -104,7 +104,7 @@ fn tab_label(app: &App, tab: &OpenTab, active: bool) -> Vec<Span<'static>> {
         .is_some_and(|editor| editor.path() == tab.path && editor.is_modified());
     let marker = if editing {
         Some(Span::styled(" ●", base.fg(palette().yellow)))
-    } else if app.running.contains(&tab.path) {
+    } else if app.running.contains_key(&tab.path) {
         Some(Span::styled(
             format!(" {}", app.spinner()),
             base.fg(palette().yellow),

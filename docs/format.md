@@ -193,7 +193,7 @@ auth:
 
 | Type | Parameters |
 |---|---|
-| `oauth2` | `accessToken`, `addTokenTo` (`header` or `queryParams`), `headerPrefix` |
+| `oauth2` | `accessToken`, `addTokenTo` (`header` or `queryParams`), `headerPrefix`; or let lazypost [fetch the token](#oauth-2) |
 | `digest` | `username`, `password`; the challenge is answered automatically, or give `realm`, `nonce`, `algorithm`, `qop`, `opaque` |
 | `awsv4` | `accessKey`, `secretKey`, `region`, `service`, `sessionToken`, `addAuthDataToQuery` |
 | `jwt` | `algorithm`, `secret` or `privateKey`, `payload`, `header`, `addTokenTo`, `headerPrefix`, `queryParamKey` |
@@ -206,6 +206,39 @@ auth:
 Every parameter supports `{{variables}}`. Auth is inherited: a request without `auth` uses
 the one from the closest `folder.yaml`, then `lazypost.yaml`; `auth: { none: true }` turns
 the inherited one off. An explicit `Authorization` header always wins over `auth`.
+
+#### OAuth 2
+
+Leave `accessToken` out and describe where the token comes from. lazypost fetches it before
+sending, keeps it in `.lazypost/tokens.yaml` (never in git), reuses it until it expires and
+renews it with the refresh token when there is one:
+
+```yaml
+auth:
+  oauth2:
+    grant_type: client_credentials
+    accessTokenUrl: https://login.example.com/oauth/token
+    clientId: "{{client_id}}"
+    clientSecret: "{{client_secret}}"
+    scope: read write
+```
+
+| `grant_type` | Needs |
+|---|---|
+| `client_credentials` (default without `authUrl`) | `accessTokenUrl`, `clientId`, `clientSecret` |
+| `password_credentials` | the same plus `username` and `password` |
+| `authorization_code` (default with `authUrl`) | `authUrl`, `accessTokenUrl`, `clientId` |
+| `authorization_code_with_pkce` | the same; `challengeAlgorithm` is `S-256` or `plain` |
+| `implicit` | `authUrl`, `clientId` |
+
+The last three open your browser to sign in. Register the `redirect_uri` with the provider;
+it must point to this computer and defaults to `http://localhost:8765/callback`. They work in
+the app; `lazypost run` uses the token saved by the app and renews it when it can.
+
+Optional: `scope`, `audience`, `resource`, `state`, `refreshTokenUrl`,
+`client_authentication` (`header`, the default, or `body`), and the Postman lists
+`authRequestParams`, `tokenRequestParams` and `refreshRequestParams`. `:signout` forgets
+every token.
 
 ### Options
 
@@ -221,6 +254,24 @@ options:
 | `timeout` | `30` | Seconds, including the body download. |
 | `follow_redirects` | `true` | Follows up to 10 redirects. |
 | `insecure` | `false` | Accept invalid TLS certificates. |
+| `ca` | | PEM file with certificate authorities to trust besides the system ones. |
+| `certificate` | | Client certificate for mutual TLS, see below. |
+| `proxy` | system | `http://`, `https://` or `socks5://` address, with `user:password@` if needed. `none` ignores the system proxy and the `HTTP_PROXY` variables. |
+
+```yaml
+options:
+  ca: certs/company-ca.pem
+  certificate:
+    cert: certs/client.pem
+    key: certs/client.key
+    passphrase: "{{cert_passphrase}}"
+    hosts: [api.bank.com, "*.bank.com"]
+```
+
+`certificate` takes PEM files (`cert` and `key`, which may be one file and may be encrypted)
+or a PKCS#12 file (`pfx: certs/client.p12`). `hosts` limits where it is sent; without it, the
+certificate goes to every host. Paths are relative to the file they are written in. Keep the
+keys out of git and the passphrase in a `.local.yaml` environment.
 
 Request options override the ones in `lazypost.yaml` field by field.
 

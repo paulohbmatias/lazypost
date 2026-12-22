@@ -1,5 +1,6 @@
 mod actions;
 mod app;
+mod browser;
 mod clipboard;
 mod content;
 mod editor;

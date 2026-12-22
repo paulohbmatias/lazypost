@@ -597,6 +597,27 @@ scripts:
     }
 
     #[test]
+    fn ctrl_c_cancels_a_request_and_keeps_the_last_response() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mut h = Harness::new();
+        std::fs::write(
+            h.root.join("slow.yaml"),
+            format!("name: Slow\nmethod: GET\nurl: http://127.0.0.1:{port}/\n"),
+        )
+        .unwrap();
+        h.app.reload(false);
+        let path = h.root.join("slow.yaml");
+        h.app.select(&path);
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        let _open = listener.accept().unwrap();
+        h.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        wait_until(&mut h, |app| app.running.is_empty());
+        assert!(h.app.results.is_empty());
+        assert!(show(&mut h).contains("Slow: cancelled"));
+    }
+
+    #[test]
     fn travels_through_positions_sections_and_panes() {
         let mut h = live_harness();
         send_and_focus_response(&mut h);

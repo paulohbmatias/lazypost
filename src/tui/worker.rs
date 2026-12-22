@@ -1,11 +1,9 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
 
-use reqwest::cookie::Jar;
-
-use crate::http::{next_index, Job, RunOutput, MAX_STEPS};
+use crate::http::{next_index, Cancel, HttpSession, Job, RunOutput, MAX_STEPS};
 use crate::vars::VarMap;
 
 pub enum WorkerEvent {
@@ -22,33 +20,38 @@ pub enum WorkerEvent {
         output: Box<RunOutput>,
     },
     BatchFinished,
+    SignIn(String),
 }
 
 pub struct Worker {
     sender: Sender<WorkerEvent>,
     receiver: Receiver<WorkerEvent>,
-    jar: Arc<Jar>,
+    session: HttpSession,
 }
 
 impl Worker {
-    pub fn new() -> Worker {
+    pub fn new(root: &Path) -> Worker {
         let (sender, receiver) = mpsc::channel();
+        let requests = sender.clone();
+        let session = HttpSession::new(root).with_sign_in(Arc::new(move |url: &str| {
+            let _ = requests.send(WorkerEvent::SignIn(url.to_string()));
+        }));
         Worker {
             sender,
             receiver,
-            jar: Arc::new(Jar::default()),
+            session,
         }
     }
 
-    pub fn clear_cookies(&mut self) {
-        self.jar = Arc::new(Jar::default());
+    pub fn session(&self) -> &HttpSession {
+        &self.session
     }
 
-    pub fn run(&self, job: Job, runtime: VarMap) {
+    pub fn run(&self, job: Job, runtime: VarMap, cancel: Cancel) {
         let sender = self.sender.clone();
-        let jar = self.jar.clone();
+        let session = self.session.with_cancel(cancel);
         thread::spawn(move || {
-            let output = job.execute(&runtime, &jar);
+            let output = job.execute(&runtime, &session);
             let _ = sender.send(WorkerEvent::Finished {
                 job,
                 output: Box::new(output),
@@ -56,21 +59,21 @@ impl Worker {
         });
     }
 
-    pub fn run_batch(&self, jobs: Vec<Job>, mut runtime: VarMap, cancel: Arc<AtomicBool>) {
+    pub fn run_batch(&self, jobs: Vec<Job>, mut runtime: VarMap, cancel: Cancel) {
         let sender = self.sender.clone();
-        let jar = self.jar.clone();
+        let session = self.session.with_cancel(cancel.clone());
         thread::spawn(move || {
             let names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
             let mut current = (!jobs.is_empty()).then_some(0);
             let mut steps = 0;
             while let Some(index) = current {
-                if cancel.load(Ordering::Relaxed) || steps == MAX_STEPS {
+                if cancel.is_cancelled() || steps == MAX_STEPS {
                     break;
                 }
                 steps += 1;
                 let job = jobs[index].clone();
                 let _ = sender.send(WorkerEvent::BatchItemStarted { index });
-                let output = job.execute(&runtime, &jar);
+                let output = job.execute(&runtime, &session);
                 apply_changes(&mut runtime, &output);
                 current = next_index(&names, index, output.next.as_ref());
                 let _ = sender.send(WorkerEvent::BatchItemFinished {

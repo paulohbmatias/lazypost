@@ -1,8 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::http::RunOutput;
+use crate::http::{Cancel, RunOutput};
 use crate::tui::app::App;
+use crate::tui::browser;
 use crate::tui::mode::{Mode, Overlay, Prompt};
 use crate::tui::runner::{ItemState, RunItem, Runner};
 use crate::tui::worker::WorkerEvent;
@@ -20,14 +21,46 @@ impl App {
         if !self.save_before_run() {
             return;
         }
-        if self.running.contains(&path) {
-            self.notify("request is already running");
+        if self.running.contains_key(&path) {
+            self.notify("request is already running, <C-c> cancels it");
             return;
         }
         self.pin(&path);
         self.jumps.settle_in_explorer();
-        self.running.insert(path.clone());
-        self.worker.run(self.job(&path), self.state.vars.clone());
+        let cancel = Cancel::default();
+        self.running.insert(path.clone(), cancel.clone());
+        self.worker
+            .run(self.job(&path), self.state.vars.clone(), cancel);
+    }
+
+    pub fn cancel_current(&mut self) {
+        let running = self
+            .current_request()
+            .and_then(|path| self.running.get(&path));
+        if let Some(cancel) = running {
+            cancel.cancel();
+            return;
+        }
+        match self.runner.as_ref().filter(|runner| runner.is_running()) {
+            Some(runner) => {
+                runner.cancel();
+                self.notify("run cancelled");
+            }
+            None => self.notify("nothing is running, :q quits"),
+        }
+    }
+
+    fn sign_in(&mut self, url: &str) {
+        if browser::open(url) {
+            self.notify("sign in with the browser to go on, <C-c> gives up");
+        } else {
+            match self.clipboard.copy(url.to_string()) {
+                Ok(_) => {
+                    self.notify("sign-in address copied: open it in a browser, <C-c> gives up")
+                }
+                Err(_) => self.notify(format!("open this in a browser: {url}")),
+            }
+        }
     }
 
     pub fn run_folder(&mut self) {
@@ -85,7 +118,17 @@ impl App {
         for event in self.worker.drain() {
             match event {
                 WorkerEvent::Finished { job, output } => {
-                    self.running.remove(&job.path);
+                    let cancelled = self
+                        .running
+                        .remove(&job.path)
+                        .is_some_and(|cancel| cancel.is_cancelled());
+                    if cancelled && output.response.is_none() {
+                        self.notify(format!(
+                            "{}: cancelled",
+                            self.workspace.request_name(&job.path)
+                        ));
+                        continue;
+                    }
                     self.notify(summary(&self.workspace.request_name(&job.path), &output));
                     self.store_result(job.path, *output);
                 }
@@ -100,6 +143,7 @@ impl App {
                     }
                     self.store_result(job.path, *output);
                 }
+                WorkerEvent::SignIn(url) => self.sign_in(&url),
                 WorkerEvent::BatchFinished => {
                     if let Some(runner) = self.runner.as_mut() {
                         runner.finish();

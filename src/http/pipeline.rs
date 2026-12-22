@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use chrono::{DateTime, Local};
-use reqwest::cookie::Jar;
 use serde_json::json;
 
 use super::client;
+use super::oauth2;
 use super::resolve::{ResolvedRequest, Resolver};
 use super::response::HttpResponse;
 use super::script_request;
+use super::session::HttpSession;
 use super::template::RequestTemplate;
 use crate::script::{Event, NextRequest, ScriptRunner, Services, TestResult, VarChange};
 use crate::vars::{VarMap, Vars, RUNTIME_LAYER};
@@ -62,6 +62,8 @@ impl Job {
     pub fn new(workspace: &Workspace, path: &Path, env: Option<&str>) -> Job {
         let folders: Vec<FolderConfig> =
             workspace.folder_chain(path).into_iter().cloned().collect();
+        let mut config = workspace.config.clone();
+        config.options = config.options.anchored(&workspace.root);
         let mut layers = workspace.base_layers(env);
         let folder_layers = folders.iter().filter(|f| !f.vars.is_empty()).map(|folder| {
             (
@@ -80,7 +82,7 @@ impl Job {
                 .get(path)
                 .map(|loaded| loaded.def.clone())
                 .unwrap_or_else(|| Err("request not found".into())),
-            config: workspace.config.clone(),
+            config,
             folders,
             layers,
         }
@@ -124,9 +126,16 @@ impl Job {
         self.path.parent().unwrap_or(Path::new("."))
     }
 
+    fn template(&self, def: &RequestDef) -> Result<RequestTemplate, String> {
+        let mut template = RequestTemplate::new(def, &self.folders, &self.config)?;
+        let own = def.options.anchored(self.base_dir());
+        template.options = self.config.options.overridden_by(&own);
+        Ok(template)
+    }
+
     pub fn preview(&self, runtime: &VarMap) -> (Result<ResolvedRequest, String>, Vec<String>) {
         let template = match &self.def {
-            Ok(def) => RequestTemplate::new(def, &self.folders, &self.config),
+            Ok(def) => self.template(def),
             Err(e) => Err(e.clone()),
         };
         let vars = self.vars(runtime);
@@ -135,15 +144,28 @@ impl Job {
         (resolved, resolver.missing())
     }
 
-    pub fn execute(&self, runtime: &VarMap, jar: &Arc<Jar>) -> RunOutput {
+    pub fn preview_with_token(
+        &self,
+        runtime: &VarMap,
+        session: &HttpSession,
+    ) -> (Result<ResolvedRequest, String>, Vec<String>) {
+        let (mut resolved, missing) = self.preview(runtime);
+        if let Ok(request) = &mut resolved {
+            oauth2::apply_cached(request, &session.tokens);
+        }
+        (resolved, missing)
+    }
+
+    pub fn execute(&self, runtime: &VarMap, session: &HttpSession) -> RunOutput {
         let mut output = RunOutput::default();
         let services = Services {
             request_name: self.name.clone(),
             environment: self.environment.clone(),
             send: Some(script_request::sender(
-                jar.clone(),
+                session.clone(),
                 self.config.options.clone(),
             )),
+            cancel: session.cancel.clone(),
         };
         let runner = match ScriptRunner::new(self.vars(runtime), services) {
             Ok(runner) => runner,
@@ -152,7 +174,7 @@ impl Job {
                 return output;
             }
         };
-        if let Err(error) = self.run_stages(&runner, jar, &mut output) {
+        if let Err(error) = self.run_stages(&runner, session, &mut output) {
             output.error = Some(error);
         }
         let host = runner.finish();
@@ -167,14 +189,14 @@ impl Job {
     fn run_stages(
         &self,
         runner: &ScriptRunner,
-        jar: &Arc<Jar>,
+        session: &HttpSession,
         output: &mut RunOutput,
     ) -> Result<(), String> {
         let def = self
             .def
             .as_ref()
             .map_err(|e| format!("invalid request file: {e}"))?;
-        let mut template = RequestTemplate::new(def, &self.folders, &self.config)?;
+        let mut template = self.template(def)?;
 
         for stage in self.stages(def, |s| s.pre.as_ref()) {
             let bindings = json!({ "request": template.to_script_value(&self.name) });
@@ -192,10 +214,12 @@ impl Job {
         let mut resolver = Resolver::new(&vars, self.base_dir());
         let resolved = resolver.resolve(&template);
         output.missing = resolver.missing();
-        let resolved = resolved?;
+        let mut resolved = resolved?;
+        output.sent = Some(resolved.clone());
+        oauth2::authorize(&mut resolved, session)?;
         output.sent = Some(resolved.clone());
 
-        let response = client::send(&resolved, jar)?;
+        let response = client::send(&resolved, session)?;
         let bindings = json!({
             "request": resolved.to_script_value(&self.name),
             "response": response.to_script_value(),

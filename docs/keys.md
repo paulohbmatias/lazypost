@@ -20,6 +20,7 @@ Any motion accepts a count: `5j`, `3<C-d>`, `2gt`.
 | `H` `L` | previous / next open request tab |
 | `[` `]`, `gT` `gt` | previous / next section of the request or response pane |
 | `r` | send the request |
+| `<C-c>` | cancel the request or run in progress; the last response stays |
 | `i` | edit the request inside lazypost, see [Editing](#editing) |
 | `e` | open the request in `$EDITOR` (in the request and response panes, where `e` is a motion: `gf` or `<space>E`); inside Neovim it opens there, see [Neovim](neovim.md) |
 | `w` | toggle line wrap (in the request and response panes `w` is a word motion: use `<space>w`) |
@@ -175,6 +176,8 @@ Nothing is masked in these windows, secrets included.
 | `:reload` | reload the workspace |
 | `:clearvars` | remove every runtime variable |
 | `:clearcookies` | forget cookies |
+| `:cancel` | stop the request or run in progress |
+| `:signout` | forget the OAuth 2 tokens |
 | `:N` | go to line `N` |
 
 The command line supports `<C-a>` `<C-e>` `<C-u>` `<C-w>`, arrows, `<Home>` and `<End>`.

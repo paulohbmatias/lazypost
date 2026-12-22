@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use super::host::{Host, NextRequest};
 use super::modules::{self, PRELUDE};
+use crate::http::Cancel;
 use crate::vars::Vars;
 
 const MEMORY_LIMIT: usize = 256 * 1024 * 1024;
@@ -34,6 +35,7 @@ pub struct Services {
     pub request_name: String,
     pub environment: Option<String>,
     pub send: Option<SendFn>,
+    pub cancel: Cancel,
 }
 
 pub struct ScriptRunner {
@@ -50,7 +52,10 @@ impl ScriptRunner {
         runtime.set_memory_limit(MEMORY_LIMIT);
         let deadline = Rc::new(Cell::new(Instant::now() + SCRIPT_TIMEOUT));
         let watched = deadline.clone();
-        runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > watched.get())));
+        let cancel = services.cancel.clone();
+        runtime.set_interrupt_handler(Some(Box::new(move || {
+            cancel.is_cancelled() || Instant::now() > watched.get()
+        })));
         Ok(ScriptRunner {
             runtime,
             host: Rc::new(RefCell::new(Host::new(vars))),
@@ -198,11 +203,12 @@ impl ScriptRunner {
             )?,
         )?;
         let h = self.host.clone();
+        let cancel = self.services.cancel.clone();
         object.set(
             "sleep",
             Function::new(ctx.clone(), move |millis: f64| {
                 let duration = h.borrow_mut().sleep_for(millis);
-                std::thread::sleep(duration);
+                cancel.sleep(duration);
             })?,
         )?;
         let h = self.host.clone();

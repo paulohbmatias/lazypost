@@ -30,6 +30,36 @@ pub struct Options {
     pub follow_redirects: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub insecure: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<ClientCertificate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientCertificate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cert: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pfx: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passphrase: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hosts: Vec<String>,
+}
+
+fn anchor(path: &Option<String>, dir: &Path) -> Option<String> {
+    path.as_ref().map(|path| {
+        if path.trim_start().starts_with("{{") {
+            return path.clone();
+        }
+        dir.join(path).to_string_lossy().into_owned()
+    })
 }
 
 impl Options {
@@ -38,6 +68,28 @@ impl Options {
             timeout: other.timeout.or(self.timeout),
             follow_redirects: other.follow_redirects.or(self.follow_redirects),
             insecure: other.insecure.or(self.insecure),
+            ca: other.ca.clone().or_else(|| self.ca.clone()),
+            certificate: other
+                .certificate
+                .clone()
+                .or_else(|| self.certificate.clone()),
+            proxy: other.proxy.clone().or_else(|| self.proxy.clone()),
+        }
+    }
+
+    pub fn anchored(&self, dir: &Path) -> Options {
+        Options {
+            ca: anchor(&self.ca, dir),
+            certificate: self
+                .certificate
+                .as_ref()
+                .map(|certificate| ClientCertificate {
+                    cert: anchor(&certificate.cert, dir),
+                    key: anchor(&certificate.key, dir),
+                    pfx: anchor(&certificate.pfx, dir),
+                    ..certificate.clone()
+                }),
+            ..self.clone()
         }
     }
 

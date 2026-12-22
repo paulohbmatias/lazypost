@@ -127,7 +127,7 @@
         },
         "oauth2": {
           "type": "object",
-          "description": "accessToken, addTokenTo (header|queryParams), headerPrefix",
+          "description": "accessToken, or grant_type, accessTokenUrl, authUrl, clientId, clientSecret, scope, username, password, redirect_uri to fetch one; addTokenTo (header|queryParams), headerPrefix",
           "additionalProperties": {}
         },
         "digest": {
@@ -266,6 +266,17 @@
           "type": "boolean",
           "default": false,
           "description": "Accept invalid TLS certificates."
+        },
+        "ca": {
+          "type": "string",
+          "description": "PEM file with extra certificate authorities, relative to this file."
+        },
+        "certificate": {
+          "$ref": "#/$defs/clientCertificate"
+        },
+        "proxy": {
+          "type": "string",
+          "description": "http://, https:// or socks5:// address, or none to ignore the system proxy."
         }
       }
     },
@@ -312,6 +323,32 @@
           }
         }
       ]
+    },
+    "clientCertificate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Client certificate (mTLS): cert and key in PEM, or a pfx/p12 file.",
+      "properties": {
+        "cert": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "pfx": {
+          "type": "string"
+        },
+        "passphrase": {
+          "type": "string"
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only send it to these hosts, such as api.bank.com or *.bank.com."
+        }
+      }
     }
   }
 }

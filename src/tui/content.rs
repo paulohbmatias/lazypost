@@ -97,7 +97,9 @@ impl App {
                 return cache.lines.clone();
             }
         }
-        let (resolved, missing) = self.job(path).preview(&self.state.vars);
+        let (resolved, missing) = self
+            .job(path)
+            .preview_with_token(&self.state.vars, self.worker.session());
         let vars = self.vars_for(Some(path));
         let mut lines = Vec::new();
         if let Some(description) = self
@@ -141,7 +143,7 @@ impl App {
         let is_running = self
             .selected
             .as_ref()
-            .is_some_and(|p| self.running.contains(p));
+            .is_some_and(|p| self.running.contains_key(p));
         let Some(output) = self.result() else {
             let text = if is_running {
                 format!("{} sending…", self.spinner())

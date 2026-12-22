@@ -51,7 +51,9 @@ impl App {
             self.notify("no request selected");
             return;
         };
-        let (resolved, missing) = self.job(&path).preview(&self.state.vars);
+        let (resolved, missing) = self
+            .job(&path)
+            .preview_with_token(&self.state.vars, self.worker.session());
         match resolved {
             Ok(request) => {
                 self.copy(render(&request), what);
