@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::pipeline::RunOutput;
 use super::response::HttpResponse;
+use super::stream::{Head, Message};
 use super::visual::Visual;
 use crate::script::TestResult;
 
@@ -42,6 +43,8 @@ pub struct SavedResponse {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub truncated: bool,
     pub elapsed_ms: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<Message>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,6 +68,7 @@ impl SavedOutput {
                     body: body.to_string(),
                     truncated: body.len() < response.text.len(),
                     elapsed_ms: u64::try_from(response.elapsed.as_millis()).unwrap_or(u64::MAX),
+                    messages: response.messages.clone(),
                 }
             }),
             tests: output
@@ -99,14 +103,19 @@ impl SavedOutput {
     pub fn restore(self) -> RunOutput {
         RunOutput {
             response: self.response.map(|saved| {
-                HttpResponse::new(
-                    saved.status,
-                    saved.reason,
-                    saved.url,
-                    saved.headers,
-                    saved.body.into_bytes(),
-                    Duration::from_millis(saved.elapsed_ms),
-                )
+                let head = Head {
+                    status: saved.status,
+                    reason: saved.reason,
+                    url: saved.url,
+                    headers: saved.headers,
+                };
+                let body = saved.body.into_bytes();
+                let elapsed = Duration::from_millis(saved.elapsed_ms);
+                if saved.messages.is_empty() {
+                    HttpResponse::from_head(head, body, elapsed)
+                } else {
+                    HttpResponse::streamed(head, saved.messages, body, elapsed)
+                }
             }),
             tests: self
                 .tests

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::cancel::Cancel;
 use super::cookies::CookieJar;
 use super::oauth2::TokenCache;
+use super::stream::Live;
 
 pub type SignIn = Arc<dyn Fn(&str) + Send + Sync>;
 
@@ -13,6 +14,7 @@ pub struct HttpSession {
     pub tokens: Arc<TokenCache>,
     pub cancel: Cancel,
     pub sign_in: Option<SignIn>,
+    pub live: Option<Live>,
 }
 
 impl HttpSession {
@@ -31,6 +33,13 @@ impl HttpSession {
     pub fn with_cancel(&self, cancel: Cancel) -> HttpSession {
         HttpSession {
             cancel,
+            ..self.clone()
+        }
+    }
+
+    pub fn with_live(&self, live: Option<Live>) -> HttpSession {
+        HttpSession {
+            live,
             ..self.clone()
         }
     }

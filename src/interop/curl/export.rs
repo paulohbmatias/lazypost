@@ -130,6 +130,7 @@ mod tests {
             body,
             options: Options::default(),
             handshake: None,
+            stream: Default::default(),
         }
     }
 

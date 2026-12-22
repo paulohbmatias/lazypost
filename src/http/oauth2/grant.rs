@@ -178,6 +178,7 @@ impl<'a> Settings<'a> {
                 body: ResolvedBody::Bytes(body.into_bytes()),
                 options: self.options.clone(),
                 handshake: None,
+                stream: Default::default(),
             },
             self.session,
         )?;

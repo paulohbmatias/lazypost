@@ -3,8 +3,8 @@ use serde_json::{json, Value as Json};
 use super::headers::{self, CONTENT_TYPE};
 use crate::vars::VarMap;
 use crate::workspace::{
-    scalar_to_string, to_var_map, Auth, Body, Entry, FolderConfig, KeyValues, Options, RequestDef,
-    WorkspaceConfig,
+    scalar_to_string, to_var_map, Auth, Body, Entry, FolderConfig, GrpcSource, KeyValues, Options,
+    RequestDef, WorkspaceConfig,
 };
 
 pub const JSON_CONTENT_TYPE: &str = "application/json";
@@ -76,6 +76,20 @@ fn parts(values: &KeyValues) -> Vec<PartTemplate> {
                 })
         })
         .collect()
+}
+
+fn message_template(value: &serde_yaml::Value) -> Result<BodyTemplate, String> {
+    match value {
+        serde_yaml::Value::Mapping(_) | serde_yaml::Value::Sequence(_) => {
+            serde_json::to_value(value)
+                .map(BodyTemplate::Json)
+                .map_err(|e| format!("messages: {e}"))
+        }
+        text => Ok(BodyTemplate::Raw {
+            text: scalar_to_string(text),
+            content_type: None,
+        }),
+    }
 }
 
 fn graphql_variables(variables: Option<&serde_yaml::Value>) -> Result<Json, String> {
@@ -175,6 +189,8 @@ pub struct RequestTemplate {
     pub body: BodyTemplate,
     pub auth: Option<Auth>,
     pub options: Options,
+    pub messages: Vec<BodyTemplate>,
+    pub grpc: GrpcSource,
 }
 
 pub fn effective_auth(
@@ -231,6 +247,12 @@ impl RequestTemplate {
             body,
             auth: effective_auth(def, folders, config),
             options: config.options.overridden_by(&def.options),
+            messages: def
+                .messages
+                .iter()
+                .map(message_template)
+                .collect::<Result<_, _>>()?,
+            grpc: def.grpc.clone().unwrap_or_default(),
         })
     }
 

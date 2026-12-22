@@ -66,6 +66,7 @@ impl App {
             Prompt::Rename(path) => self.rename(&path, text),
             Prompt::Move(path) => self.move_file(&path, text),
             Prompt::SaveResponse => self.save_command(text),
+            Prompt::Message(path) => self.answer_message(path, text),
             Prompt::ConfirmDelete(path) => self.delete_request(&path),
         }
     }

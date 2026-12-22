@@ -7,11 +7,12 @@ use url::Url;
 
 use super::headers::{self, AUTHORIZATION, CONTENT_TYPE};
 use super::oauth2;
+use super::stream::StreamInput;
 use super::template::{pairs_to_json, BodyTemplate, RequestTemplate};
 use crate::auth;
 use crate::vars::{VarMap, Vars};
 use crate::workspace::{
-    scalar_to_string, ApiKeyLocation, Auth, AuthParams, ClientCertificate, Options,
+    scalar_to_string, ApiKeyLocation, Auth, AuthParams, ClientCertificate, Options, Protocol,
     PARAM_AUTH_TYPES,
 };
 
@@ -61,6 +62,7 @@ pub struct ResolvedRequest {
     pub body: ResolvedBody,
     pub options: Options,
     pub handshake: Option<Handshake>,
+    pub stream: StreamInput,
 }
 
 pub struct Resolver<'a> {
@@ -115,7 +117,30 @@ impl<'a> Resolver<'a> {
             body,
             options: self.options(&template.options),
             handshake,
+            stream: self.stream(template),
         })
+    }
+
+    fn stream(&mut self, template: &RequestTemplate) -> StreamInput {
+        let messages = template
+            .messages
+            .iter()
+            .map(|message| match self.body(message) {
+                ResolvedBody::Bytes(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                _ => String::new(),
+            })
+            .collect();
+        let mut paths = |texts: &[String]| {
+            texts
+                .iter()
+                .map(|text| self.base_dir.join(self.text(text)))
+                .collect()
+        };
+        StreamInput {
+            messages,
+            protos: paths(&template.grpc.protos),
+            import_paths: paths(&template.grpc.import_paths),
+        }
     }
 
     fn text(&mut self, text: &str) -> String {
@@ -271,6 +296,10 @@ impl<'a> Resolver<'a> {
 }
 
 impl ResolvedRequest {
+    pub fn protocol(&self) -> Protocol {
+        Protocol::of(&self.url)
+    }
+
     pub fn body_text(&self) -> String {
         match &self.body {
             ResolvedBody::Empty => String::new(),

@@ -40,14 +40,15 @@ impl Cancel {
         }
     }
 
-    pub fn run<T>(&self, work: impl Future<Output = Result<T, String>>) -> Result<T, String> {
-        runtime().block_on(async {
-            tokio::select! {
-                biased;
-                _ = self.cancelled() => Err(CANCELLED.to_string()),
-                result = work => result,
-            }
-        })
+    pub async fn guard<T>(
+        &self,
+        work: impl Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        tokio::select! {
+            biased;
+            _ = self.cancelled() => Err(CANCELLED.to_string()),
+            result = work => result,
+        }
     }
 
     pub fn sleep(&self, duration: Duration) {
@@ -87,7 +88,7 @@ mod tests {
             other.cancel();
         });
         let started = Instant::now();
-        let result: Result<(), String> = cancel.run(std::future::pending());
+        let result: Result<(), String> = runtime().block_on(cancel.guard(std::future::pending()));
         assert_eq!(result, Err(CANCELLED.to_string()));
         cancel.sleep(Duration::from_secs(20));
         assert!(started.elapsed() < Duration::from_secs(5));

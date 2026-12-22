@@ -18,7 +18,16 @@ jobs:
             runner: ubuntu-24.04
           - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -27,15 +36,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Prepare the system
+        run: |
+          case "${{ matrix.target }}" in
+            *-linux-musl)
+              sudo apt-get update && sudo apt-get install -y musl-tools
+              echo "CC=musl-gcc" >> "$GITHUB_ENV" ;;
+            *-windows-msvc)
+              echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV" ;;
+            x86_64-apple-darwin)
+              softwareupdate --install-rosetta --agree-to-license || true ;;
+          esac
       - run: cargo build --release --locked --target ${{ matrix.target }}
-        env:
-          CC: musl-gcc
       - name: Check the binary
         run: |
           bin=target/${{ matrix.target }}/release/lazypost
           file "$bin"
-          if ldd "$bin" 2>&1 | grep -q "=>"; then exit 1; fi
+          if [ "$RUNNER_OS" = Linux ] && ldd "$bin" 2>&1 | grep -q "=>"; then exit 1; fi
           "$bin" --version
           "$bin" init smoke >/dev/null
           test -f smoke/lazypost.yaml
@@ -43,16 +60,30 @@ jobs:
       - name: Package
         run: |
           name=lazypost-${{ matrix.target }}
+          exe=""
+          if [ "$RUNNER_OS" = Windows ]; then exe=".exe"; fi
           mkdir -p "dist/$name"
-          cp target/${{ matrix.target }}/release/lazypost README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          cp "target/${{ matrix.target }}/release/lazypost$exe" README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
           cp -R docs "dist/$name/docs"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            asset="$name.zip"
+            7z a -tzip "$asset" "$name" >/dev/null
+          else
+            asset="$name.tar.gz"
+            tar -czf "$asset" "$name"
+          fi
+          if command -v sha256sum >/dev/null; then
+            sha256sum "$asset" > "$asset.sha256"
+          else
+            shasum -a 256 "$asset" > "$asset.sha256"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: lazypost-${{ matrix.target }}
           path: |
             dist/*.tar.gz
+            dist/*.zip
             dist/*.sha256
 
   publish:
@@ -65,7 +96,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: cp install.sh dist/
+      - run: cp install.sh install.ps1 dist/
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

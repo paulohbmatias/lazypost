@@ -14,10 +14,7 @@ impl App {
             .order
             .iter()
             .map(|path| PickerItem {
-                badge: self
-                    .workspace
-                    .request(path)
-                    .map(|d| d.method.to_uppercase()),
+                badge: self.workspace.request(path).map(|d| d.verb()),
                 label: self.workspace.request_name(path),
                 detail: self.workspace.relative(path),
                 value: path.display().to_string(),

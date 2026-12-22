@@ -18,6 +18,7 @@ mod picker;
 mod reader;
 mod render;
 mod runner;
+mod running;
 #[cfg(test)]
 mod snapshot;
 mod terminal;

@@ -15,6 +15,7 @@ mod tests;
 use self::snippet::Snippet;
 use super::curl::to_curl;
 use crate::http::ResolvedRequest;
+use crate::workspace::Protocol;
 
 pub struct Language {
     pub id: &'static str,
@@ -76,6 +77,15 @@ impl Language {
     }
 
     pub fn generate(&self, request: &ResolvedRequest) -> Code {
+        let mut code = self.code_for(request);
+        if request.protocol() != Protocol::Http {
+            code.warnings
+                .push("this only covers plain HTTP, not the stream".into());
+        }
+        code
+    }
+
+    fn code_for(&self, request: &ResolvedRequest) -> Code {
         if self.id == CURL {
             return Code {
                 text: to_curl(request),

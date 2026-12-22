@@ -97,6 +97,7 @@ fn request(pairs: &[(&str, &str)]) -> ResolvedRequest {
         body: ResolvedBody::Empty,
         options: Options::default(),
         handshake: Some(Handshake::OAuth2(params)),
+        stream: Default::default(),
     }
 }
 

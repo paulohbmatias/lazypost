@@ -3,6 +3,7 @@ use std::time::Duration;
 use serde_json::{json, Value as Json};
 
 use super::headers::{self, CONTENT_TYPE};
+use super::stream::{Head, Message, MessageKind};
 
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
@@ -15,6 +16,7 @@ pub struct HttpResponse {
     pub json: Option<Json>,
     pub lines: Vec<String>,
     pub elapsed: Duration,
+    pub messages: Vec<Message>,
 }
 
 impl HttpResponse {
@@ -43,7 +45,53 @@ impl HttpResponse {
             json,
             lines,
             elapsed,
+            messages: Vec::new(),
         }
+    }
+
+    pub fn from_head(head: Head, body: Vec<u8>, elapsed: Duration) -> HttpResponse {
+        HttpResponse::new(
+            head.status,
+            head.reason,
+            head.url,
+            head.headers,
+            body,
+            elapsed,
+        )
+    }
+
+    pub fn streamed(
+        head: Head,
+        messages: Vec<Message>,
+        body: Vec<u8>,
+        elapsed: Duration,
+    ) -> HttpResponse {
+        let body = if body.is_empty() {
+            let received: Vec<&str> = messages
+                .iter()
+                .filter(|message| message.kind == MessageKind::Received)
+                .map(|message| message.text.as_str())
+                .collect();
+            received.join("\n").into_bytes()
+        } else {
+            body
+        };
+        HttpResponse {
+            status: head.status,
+            reason: head.reason,
+            url: head.url,
+            headers: head.headers,
+            text: String::from_utf8_lossy(&body).into_owned(),
+            body,
+            json: None,
+            lines: messages.iter().flat_map(Message::lines).collect(),
+            elapsed,
+            messages,
+        }
+    }
+
+    pub fn is_stream(&self) -> bool {
+        !self.messages.is_empty()
     }
 
     pub fn is_json(&self) -> bool {
@@ -67,6 +115,7 @@ impl HttpResponse {
             "body": self.text,
             "time": self.elapsed_ms() as u64,
             "size": self.body.len(),
+            "messages": self.messages.iter().map(Message::to_script_value).collect::<Vec<_>>(),
         })
     }
 }

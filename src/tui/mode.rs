@@ -22,6 +22,7 @@ pub enum Prompt {
     Rename(PathBuf),
     Move(PathBuf),
     SaveResponse,
+    Message(PathBuf),
     ConfirmDelete(PathBuf),
 }
 

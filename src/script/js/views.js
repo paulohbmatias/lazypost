@@ -318,6 +318,7 @@ class ResponseView {
     this.status = data.reason;
     this.responseTime = data.time;
     this.responseSize = data.size;
+    this.messages = data.messages || [];
     this.headers = new PropertyList(headerEntries(data.header_list), true);
     this.cookies = cookieList(data.header_list);
   }

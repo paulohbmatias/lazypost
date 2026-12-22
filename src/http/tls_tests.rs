@@ -65,6 +65,7 @@ fn get(url: String, options: Options) -> ResolvedRequest {
         body: ResolvedBody::Empty,
         options,
         handshake: None,
+        stream: Default::default(),
     }
 }
 

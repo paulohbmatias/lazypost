@@ -153,7 +153,7 @@ fn print_output(job: &Job, output: &RunOutput, verbose: bool) {
     let method = job
         .def
         .as_ref()
-        .map(|d| d.method.to_uppercase())
+        .map(|d| d.verb())
         .unwrap_or_else(|_| "?".into());
     let mut line = format!(
         "{mark} {} {}",

@@ -145,7 +145,7 @@ fn header(frame: &mut Frame, app: &App, inner: Rect, line: Line<'static>, button
 }
 
 fn url_bar(app: &App, path: &Path, def: &RequestDef) -> Line<'static> {
-    let method = def.method.to_ascii_uppercase();
+    let method = def.verb();
     let vars = app.vars_for(Some(path));
     let mut spans = vec![
         Span::styled(format!(" {method} "), badge(theme::method(&method))),
@@ -233,6 +233,10 @@ fn summary(app: &App) -> Option<Line<'static>> {
     let output = app.result()?;
     let separator = || Span::styled("  ·  ", fg(palette().border));
     let mut spans = Vec::new();
+    if app.selected.as_ref().is_some_and(|path| app.is_live(path)) {
+        spans.push(Span::styled(" LIVE ", badge(palette().yellow)));
+        spans.push(Span::raw(" "));
+    }
     match &output.response {
         Some(response) => {
             spans.push(Span::styled(
@@ -245,6 +249,14 @@ fn summary(app: &App) -> Option<Line<'static>> {
                 bold(palette().text),
             ));
             spans.push(separator());
+            if response.is_stream() {
+                let count = response.messages.len();
+                spans.push(Span::styled(
+                    format!("{count} messages"),
+                    fg(palette().subtle),
+                ));
+                spans.push(separator());
+            }
             spans.push(Span::styled(
                 Icon::Size.label(&format_size(response.body.len())),
                 fg(palette().subtle),

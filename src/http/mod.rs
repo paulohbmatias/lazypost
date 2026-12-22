@@ -12,6 +12,7 @@ mod response;
 mod saved;
 mod script_request;
 mod session;
+mod stream;
 mod template;
 #[cfg(test)]
 mod tls_tests;
@@ -25,6 +26,7 @@ pub use pipeline::{layered, Job, RunOutput};
 #[cfg(test)]
 pub use resolve::Part;
 pub use resolve::{encode_query, Handshake, PartValue, ResolvedBody, ResolvedRequest};
-pub use response::format_size;
+pub use response::{format_size, HttpResponse};
 pub use saved::SavedOutput;
 pub use session::HttpSession;
+pub use stream::{Input, Live};

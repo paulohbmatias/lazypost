@@ -6,18 +6,22 @@ use super::highlight::{json_line, with_placeholders, yaml_document};
 use super::pane::{Focus, RequestTab, ResponseTab};
 use super::theme::{bold, fg, palette};
 use crate::http::{ResolvedRequest, RunOutput};
+use crate::workspace::Protocol;
+
+const MESSAGE_HEAD: usize = 12;
 
 pub enum Content<'a> {
     Styled(Vec<Line<'static>>),
     Json(&'a [String]),
     Plain(&'a [String]),
+    Messages(&'a [String]),
 }
 
 impl Content<'_> {
     pub fn len(&self) -> usize {
         match self {
             Content::Styled(lines) => lines.len(),
-            Content::Json(lines) | Content::Plain(lines) => lines.len(),
+            Content::Json(lines) | Content::Plain(lines) | Content::Messages(lines) => lines.len(),
         }
     }
 
@@ -25,6 +29,7 @@ impl Content<'_> {
         match self {
             Content::Styled(lines) => lines[index].clone(),
             Content::Json(lines) => Line::from(json_line(&lines[index])),
+            Content::Messages(lines) => message_line(&lines[index]),
             Content::Plain(lines) => Line::styled(lines[index].clone(), fg(palette().text)),
         }
     }
@@ -36,7 +41,9 @@ impl Content<'_> {
                 .iter()
                 .map(|s| s.content.as_ref())
                 .collect(),
-            Content::Json(lines) | Content::Plain(lines) => lines[index].clone(),
+            Content::Json(lines) | Content::Plain(lines) | Content::Messages(lines) => {
+                lines[index].clone()
+            }
         }
     }
 
@@ -156,6 +163,7 @@ impl App {
         };
         match self.response.tab {
             ResponseTab::Body => match &output.response {
+                Some(response) if response.is_stream() => Content::Messages(&response.lines),
                 Some(response) if response.is_json() => Content::Json(&response.lines),
                 Some(response) => Content::Plain(&response.lines),
                 None => Content::Styled(
@@ -191,6 +199,23 @@ impl App {
             ),
         }
     }
+}
+
+fn message_line(text: &str) -> Line<'static> {
+    let color = match text.chars().next() {
+        Some('→') => palette().accent,
+        Some('←') => palette().green,
+        Some('·') => return Line::styled(text.to_string(), fg(palette().muted)),
+        _ => return Line::from(json_line(text)),
+    };
+    let split = text
+        .char_indices()
+        .nth(MESSAGE_HEAD)
+        .map_or(text.len(), |(index, _)| index);
+    let (head, body) = text.split_at(split);
+    let mut spans = vec![Span::styled(head.to_string(), fg(color))];
+    spans.extend(json_line(body));
+    Line::from(spans)
 }
 
 fn welcome_lines(empty: bool) -> Vec<Line<'static>> {
@@ -251,11 +276,9 @@ fn request_lines(
     request: &ResolvedRequest,
     vars: Option<&crate::vars::Vars>,
 ) -> Vec<Line<'static>> {
+    let verb = Protocol::verb(&request.url, &request.method);
     let mut first = vec![
-        Span::styled(
-            request.method.clone(),
-            bold(super::theme::method(&request.method)),
-        ),
+        Span::styled(verb.clone(), bold(super::theme::method(&verb))),
         Span::raw(" "),
     ];
     first.extend(with_placeholders(&request.url, fg(palette().text), vars));
@@ -266,6 +289,17 @@ fn request_lines(
         lines.push(Line::default());
         lines.push(section("Body"));
         for text in body.lines() {
+            lines.push(Line::from(with_placeholders(
+                text,
+                fg(palette().text),
+                vars,
+            )));
+        }
+    }
+    if !request.stream.messages.is_empty() {
+        lines.push(Line::default());
+        lines.push(section("Messages"));
+        for text in &request.stream.messages {
             lines.push(Line::from(with_placeholders(
                 text,
                 fg(palette().text),

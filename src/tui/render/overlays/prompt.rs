@@ -64,6 +64,12 @@ fn dialog(app: &App, prompt: &Prompt) -> Dialog {
             "File to write the body to, like users.json",
             "Save",
         ),
+        Prompt::Message(path) => text(
+            Icon::Send,
+            "Send a message",
+            &format!("To {}, <Esc> goes back", app.workspace.request_name(path)),
+            "Send",
+        ),
         Prompt::ConfirmDelete(path) => {
             let relative = app.workspace.relative(path);
             let message = if path.is_dir() {

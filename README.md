@@ -48,9 +48,13 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   and the bundled lodash, crypto-js, moment, uuid, ajv and tv4. Scripts copied from Postman
   run unchanged.
 - **Collection runner.** Run a folder or the whole collection inside the TUI, or headless
-  with `lazypost run` for CI, with a non-zero exit code when a test fails.
-- **Postman and curl in and out.** Import Postman collections, environments, globals and
-  curl commands (from a file or the clipboard), export to Postman v2.1 and curl. The round
+  with `lazypost run` for CI, with a non-zero exit code when a test fails, a JUnit report and
+  one run per row of a CSV or JSON file.
+- **Streaming.** Server-sent events, WebSocket and gRPC (with reflection or `.proto` files), with
+  the messages arriving live and a prompt to answer them. See [Streaming](docs/streaming.md).
+- **Postman and curl in and out.** Import Postman collections, environments, globals, OpenAPI,
+  Swagger, Insomnia and curl commands (from a file or the clipboard), export to Postman v2.1,
+  and copy a request as curl, Python, JavaScript, Go and other languages. The round
   trip is lossless and checked against the official Postman schema.
 - **Feels like a desktop app.** Buttons, tabs with a close mark, dialogs, right-click menus,
   drag to select text or resize panes, and icons, all with the mouse or the keyboard, over
@@ -63,7 +67,9 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 - **Responses you can read like code.** The request and response panes are read-only Vim
   buffers: a cursor, every motion, `v` and `yi"` to copy a token, folds for JSON objects and
   arrays (`za`, `zM`, `zR`), soft wrap, and `K` to open a long value in a window that shows
-  all of it.
+  all of it. Previous responses are kept, `:diff` compares two of them.
+- **The Vim you expect.** Registers, macros, marks, `:%s`, jumps with `s`, undo and text objects
+  in the built-in editor.
 - **Neovim integration.** A plugin in this repository opens lazypost in a floating window,
   like lazygit in LazyVim: `gf` opens the request in the Neovim around it, the session keeps
   running while you edit, and `:LazypostRun` runs the current request in a split. See
@@ -71,7 +77,7 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 - **Themes.** Eight color themes (Tokyo Night, Catppuccin Mocha and Latte, Kanagawa, Nord,
   Dracula, Everforest, Gruvbox) with a live preview: `<space>T` or `:theme`. The choice is
   saved for next time, see [Themes](docs/themes.md).
-- **Batteries included.** Cookies, redirects, timeouts, every Postman auth type (bearer,
+- **Batteries included.** Cookies you can edit, redirects, timeouts, proxy, client certificates, every Postman auth type (bearer,
   basic, API key, OAuth 1 and 2, AWS Signature, Digest, NTLM, JWT, Hawk, Akamai EdgeGrid, ASAP),
   JSON, form, multipart, raw, file and GraphQL bodies, response search.
 
@@ -99,9 +105,28 @@ To do it by hand, download `lazypost-x86_64-unknown-linux-musl.tar.gz` (or the
 `aarch64` one) from the [releases](https://github.com/paulohbmatias/lazypost/releases)
 and copy `lazypost` to a folder on your `PATH`.
 
+### macOS
+
+The same script, for Apple silicon and Intel:
+
+```sh
+curl -fsSL https://github.com/paulohbmatias/lazypost/releases/latest/download/install.sh | sh
+```
+
+### Windows
+
+In PowerShell, for 64-bit Windows 10 or later:
+
+```powershell
+irm https://github.com/paulohbmatias/lazypost/releases/latest/download/install.ps1 | iex
+```
+
+It checks the SHA-256, puts `lazypost.exe` in `%LOCALAPPDATA%\Programs\lazypost` and adds that
+folder to your `PATH`. `$env:LAZYPOST_INSTALL_DIR` and `$env:LAZYPOST_VERSION` work as above.
+
 ### From source
 
-On Windows, macOS or anywhere else, with a stable Rust toolchain and a C compiler:
+Anywhere else, with a stable Rust toolchain and a C compiler:
 
 ```sh
 cargo install --git https://github.com/paulohbmatias/lazypost
@@ -177,8 +202,9 @@ scripts:
 | [Request and workspace format](docs/format.md) | every YAML field, bodies, auth, options |
 | [Variables](docs/variables.md) | layers, precedence, dynamic values, environments |
 | [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
+| [Streaming](docs/streaming.md) | server-sent events, WebSocket and gRPC |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
-| [Import and export](docs/import-export.md) | Postman collections and environments, curl |
+| [Import and export](docs/import-export.md) | Postman, OpenAPI, Insomnia, curl, code in 12 formats |
 | [Workspaces, tabs and sessions](docs/workspaces.md) | open tabs, recent workspaces, what is saved |
 | [Themes](docs/themes.md) | color themes, live preview, where the choice is saved |
 | [Command line](docs/cli.md) | `run`, `init`, `import`, `export`, CI usage |

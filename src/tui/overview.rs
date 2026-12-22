@@ -6,7 +6,9 @@ use unicode_width::UnicodeWidthStr;
 use super::highlight::{json_line, script_line, with_placeholders};
 use super::theme::{bold, fg, palette};
 use crate::vars::Vars;
-use crate::workspace::{Auth, Body, Entry, KeyValues, RequestDef, PARAM_AUTH_TYPES};
+use crate::workspace::{
+    scalar_to_string, Auth, Body, Entry, GrpcSource, KeyValues, RequestDef, PARAM_AUTH_TYPES,
+};
 
 const MAX_KEY_WIDTH: usize = 28;
 const INDENT: &str = "   ";
@@ -28,6 +30,8 @@ pub fn lines(def: &RequestDef, vars: &Vars) -> Vec<Line<'static>> {
     if let Some(body) = &def.body {
         body_section(&mut out, body, vars);
     }
+    messages_section(&mut out, &def.messages, vars);
+    grpc_section(&mut out, def.grpc.as_ref(), vars);
     auth_section(&mut out, def.auth.as_ref(), vars);
     scripts_section(&mut out, def);
     table_section(&mut out, "Variables", &def.vars, vars);
@@ -188,6 +192,39 @@ fn body_section(out: &mut Vec<Line<'static>>, body: &Body, vars: &Vars) {
     }
     heading(out, "Body", Some(detail));
     out.extend(lines);
+    out.push(Line::default());
+}
+
+fn messages_section(out: &mut Vec<Line<'static>>, messages: &[Value], vars: &Vars) {
+    if messages.is_empty() {
+        return;
+    }
+    heading(out, "Messages", Some(messages.len().to_string()));
+    for message in messages {
+        match message {
+            Value::Mapping(_) | Value::Sequence(_) => out.extend(json_lines(message)),
+            text => out.push(indented(with_placeholders(
+                &scalar_to_string(text),
+                fg(palette().text),
+                Some(vars),
+            ))),
+        }
+    }
+    out.push(Line::default());
+}
+
+fn grpc_section(out: &mut Vec<Line<'static>>, source: Option<&GrpcSource>, vars: &Vars) {
+    let Some(source) = source else {
+        return;
+    };
+    heading(out, "gRPC", None);
+    let protos = source.protos.iter().map(|path| ("proto", path));
+    let imports = source.import_paths.iter().map(|path| ("import path", path));
+    let rows: Vec<_> = protos
+        .chain(imports)
+        .map(|(key, path)| (key.to_string(), path.clone(), false, None))
+        .collect();
+    table(out, &rows, vars);
     out.push(Line::default());
 }
 

@@ -12,13 +12,14 @@ fail() {
 }
 
 case "$(uname -s)" in
-    Linux) ;;
-    *) fail "prebuilt binaries are for Linux; elsewhere run: cargo install --git https://github.com/$repo" ;;
+    Linux) system="unknown-linux-musl" ;;
+    Darwin) system="apple-darwin" ;;
+    *) fail "no prebuilt binary for $(uname -s); run: cargo install --git https://github.com/$repo" ;;
 esac
 
 case "$(uname -m)" in
-    x86_64 | amd64) target="x86_64-unknown-linux-musl" ;;
-    aarch64 | arm64) target="aarch64-unknown-linux-musl" ;;
+    x86_64 | amd64) target="x86_64-$system" ;;
+    aarch64 | arm64) target="aarch64-$system" ;;
     *) fail "no prebuilt binary for $(uname -m); run: cargo install --git https://github.com/$repo" ;;
 esac
 

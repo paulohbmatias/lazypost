@@ -38,6 +38,7 @@ pub const GUIDES: &[Guide] = &[
     guide!("format", "docs/format.md"),
     guide!("variables", "docs/variables.md"),
     guide!("scripting", "docs/scripting.md"),
+    guide!("streaming", "docs/streaming.md"),
     guide!("import-export", "docs/import-export.md"),
     guide!("workspaces", "docs/workspaces.md"),
     guide!("themes", "docs/themes.md"),

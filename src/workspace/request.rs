@@ -4,6 +4,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use super::fields::KeyValues;
+use super::protocol::Protocol;
 use serde_yaml::Value;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -36,6 +37,8 @@ pub struct Options {
     pub certificate: Option<ClientCertificate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_messages: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -74,6 +77,7 @@ impl Options {
                 .clone()
                 .or_else(|| self.certificate.clone()),
             proxy: other.proxy.clone().or_else(|| self.proxy.clone()),
+            max_messages: other.max_messages.or(self.max_messages),
         }
     }
 
@@ -262,6 +266,15 @@ pub struct Body {
     pub postman: Option<Value>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GrpcSource {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protos: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub import_paths: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RequestDef {
@@ -284,6 +297,10 @@ pub struct RequestDef {
     pub auth: Option<Auth>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grpc: Option<GrpcSource>,
     #[serde(default, skip_serializing_if = "Scripts::is_empty")]
     pub scripts: Scripts,
     #[serde(default, skip_serializing_if = "Options::is_empty")]
@@ -317,10 +334,16 @@ impl RequestDef {
             headers: KeyValues::default(),
             auth: None,
             body: None,
+            messages: Vec::new(),
+            grpc: None,
             scripts: Scripts::default(),
             options: Options::default(),
             postman: None,
         }
+    }
+
+    pub fn verb(&self) -> String {
+        Protocol::verb(&self.url, &self.method)
     }
 
     pub fn display_name(&self, path: &Path) -> String {

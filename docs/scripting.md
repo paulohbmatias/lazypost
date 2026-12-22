@@ -119,6 +119,7 @@ original body. In post scripts `pm.request` describes what was actually sent.
 | `responseTime` | milliseconds |
 | `responseSize`, `size()` | bytes |
 | `cookies` | same as `pm.cookies` |
+| `messages` | messages of a [stream](streaming.md#in-scripts) |
 
 ### Assertions
 

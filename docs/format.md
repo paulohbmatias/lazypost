@@ -12,7 +12,7 @@ runner.
 |---|---|---|
 | `name` | string | Name in the explorer. Defaults to the file name. |
 | `method` | string | HTTP method, `GET` by default. Any token is accepted. |
-| `url` | string | **Required.** `http://` is added when the scheme is missing. |
+| `url` | string | **Required.** `http://` is added when the scheme is missing. `ws://`, `wss://`, `grpc://` and `grpcs://` are in [streaming.md](streaming.md). |
 | `description` | string | Shown at the top of the Overview and Resolved sections. |
 | `vars` | key-values | Variables visible only to this request. |
 | `path_vars` | key-values | Values for `:name` segments of the URL path, as in Postman. |
@@ -20,6 +20,8 @@ runner.
 | `headers` | key-values | Headers. They override headers from `lazypost.yaml`, case-insensitively. |
 | `auth` | object | See [Auth](#auth). |
 | `body` | object | See [Body](#body). |
+| `messages` | list | Messages for a WebSocket or gRPC stream, see [streaming.md](streaming.md). |
+| `grpc` | object | `protos` and `import_paths` for gRPC without reflection, see [streaming.md](streaming.md#grpc). |
 | `scripts` | object | `pre` and `post` JavaScript with the Postman API, see [scripting.md](scripting.md). |
 | `options` | object | See [Options](#options). |
 | `postman` | any | Postman fields kept for a lossless export, see [import-export.md](import-export.md). |
@@ -257,6 +259,7 @@ options:
 | `ca` | | PEM file with certificate authorities to trust besides the system ones. |
 | `certificate` | | Client certificate for mutual TLS, see below. |
 | `proxy` | system | `http://`, `https://` or `socks5://` address, with `user:password@` if needed. `none` ignores the system proxy and the `HTTP_PROXY` variables. |
+| `max_messages` | | Stop a [stream](streaming.md) after receiving this many messages. |
 
 ```yaml
 options:

@@ -14,9 +14,10 @@ use super::mode::{KeyState, Mode, Notice, NoticeLevel, Overlay, SearchState};
 use super::pane::{Focus, Pane, RequestTab, ResponseTab};
 use super::render::layout::Sizes;
 use super::runner::Runner;
+use super::running::Running;
 use super::tree::{Row, TreeState};
 use super::worker::Worker;
-use crate::http::{layered, Cancel, Job, RunOutput};
+use crate::http::{layered, Job, RunOutput};
 use crate::vars::{VarMap, Vars};
 use crate::workspace::{fingerprint, SavedResponses, State, Workspace};
 
@@ -44,7 +45,7 @@ pub struct App {
     pub response: Pane<ResponseTab>,
     pub wrap: bool,
     pub results: HashMap<PathBuf, RunOutput>,
-    pub running: HashMap<PathBuf, Cancel>,
+    pub running: HashMap<PathBuf, Running>,
     pub runner: Option<Runner>,
     pub keys: KeyState,
     pub search: SearchState,

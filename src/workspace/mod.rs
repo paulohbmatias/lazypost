@@ -4,6 +4,7 @@ mod fields;
 mod files;
 mod history;
 mod naming;
+mod protocol;
 mod request;
 mod scaffold;
 mod session;
@@ -23,9 +24,10 @@ pub use fields::{Entry, KeyValues};
 pub use files::{FileKind, COOKIES_FILE};
 pub use history::History;
 pub use naming::set_document_name;
+pub use protocol::Protocol;
 pub use request::{
     file_stem, ApiKeyAuth, ApiKeyLocation, Auth, AuthParams, BasicAuth, Body, ClientCertificate,
-    GraphQl, Options, RequestDef, Scripts, PARAM_AUTH_TYPES,
+    GraphQl, GrpcSource, Options, RequestDef, Scripts, PARAM_AUTH_TYPES,
 };
 pub use scaffold::{request_template, scaffold};
 pub use session::{

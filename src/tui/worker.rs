@@ -1,15 +1,23 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
 
-use crate::http::{next_step, Cancel, HttpSession, Iteration, Job, RunOutput, MAX_STEPS};
+use tokio::sync::mpsc::UnboundedSender;
+
+use crate::http::{
+    next_step, Cancel, HttpResponse, HttpSession, Input, Iteration, Job, Live, RunOutput, MAX_STEPS,
+};
 use crate::workspace::{State, COOKIES_FILE, STATE_DIR};
 
 pub enum WorkerEvent {
     Finished {
         job: Job,
         output: Box<RunOutput>,
+    },
+    Live {
+        path: PathBuf,
+        response: Box<HttpResponse>,
     },
     BatchItemStarted {
         index: usize,
@@ -49,9 +57,17 @@ impl Worker {
         &self.session
     }
 
-    pub fn run(&self, job: Job, state: State, cancel: Cancel) {
+    pub fn run(&self, job: Job, state: State, cancel: Cancel) -> UnboundedSender<Input> {
         let sender = self.sender.clone();
-        let session = self.session.with_cancel(cancel);
+        let updates = self.sender.clone();
+        let path = job.path.clone();
+        let (live, input) = Live::new(move |response| {
+            let _ = updates.send(WorkerEvent::Live {
+                path: path.clone(),
+                response: Box::new(response),
+            });
+        });
+        let session = self.session.with_cancel(cancel).with_live(Some(live));
         thread::spawn(move || {
             let output = job.execute(&state, &session, &Iteration::default());
             let _ = sender.send(WorkerEvent::Finished {
@@ -59,6 +75,7 @@ impl Worker {
                 output: Box::new(output),
             });
         });
+        input
     }
 
     pub fn run_batch(

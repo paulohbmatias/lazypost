@@ -201,6 +201,15 @@ impl Editor {
         self.view.scroll_into_view(&self.layout(), self.cursor);
     }
 
+    pub fn is_on_last_line(&self) -> bool {
+        self.cursor.row + 1 >= self.buffer.len()
+    }
+
+    pub fn go_to_last_line(&mut self) {
+        let row = self.buffer.len().saturating_sub(1);
+        self.set_position(Pos { row, col: 0 });
+    }
+
     pub fn place(&self) -> Place {
         Place {
             cursor: self.cursor,

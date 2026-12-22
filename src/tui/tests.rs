@@ -843,6 +843,69 @@ scripts:
         }
     }
 
+    fn echo_socket() -> u16 {
+        use futures_util::{SinkExt, StreamExt};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async move {
+                listener.set_nonblocking(true).unwrap();
+                let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+                while let Some(Ok(frame)) = socket.next().await {
+                    if frame.is_text() {
+                        socket.send(frame).await.unwrap();
+                    }
+                }
+            });
+        });
+        port
+    }
+
+    #[test]
+    fn chats_over_a_websocket() {
+        let port = echo_socket();
+        let mut h = Harness::new();
+        let path = h.root.join("chat.yaml");
+        std::fs::write(
+            &path,
+            format!(
+                "name: Chat\nurl: ws://127.0.0.1:{port}/\nvars:\n  who: maria\nscripts:\n  post: |\n    pm.test('echoes', () => pm.expect(pm.response.messages.filter((m) => m.type === 'received').length).to.equal(1));\n"
+            ),
+        )
+        .unwrap();
+        h.app.reload(false);
+        h.app.select(&path);
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(&mut h, |app| app.is_live(&path));
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        h.keys("hi {{who}}");
+        h.press(KeyCode::Enter, KeyModifiers::NONE);
+        wait_until(&mut h, |app| {
+            app.results[&path]
+                .response
+                .as_ref()
+                .is_some_and(|response| response.text == "hi maria")
+        });
+        let screen = h.screen();
+        assert!(screen.contains("Send a message"), "{screen}");
+        h.press(KeyCode::Esc, KeyModifiers::NONE);
+        let screen = h.screen();
+        assert!(screen.contains("LIVE"), "{screen}");
+        h.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        wait_until(&mut h, |app| app.running.is_empty());
+        let output = &h.app.results[&path];
+        assert_eq!((output.passed(), output.failed()), (2, 0), "{output:?}");
+        let screen = h.screen();
+        assert!(screen.contains("hi maria"), "{screen}");
+        assert!(!screen.contains("LIVE"), "{screen}");
+    }
+
     #[test]
     fn keeps_and_compares_previous_responses() {
         let mut h = live_harness();

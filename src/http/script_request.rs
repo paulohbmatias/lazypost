@@ -40,6 +40,7 @@ impl Payload {
             body,
             options,
             handshake: None,
+            stream: Default::default(),
         }
     }
 }

@@ -148,7 +148,10 @@ fn tab_view(app: &App, tab: &OpenTab, active: bool) -> TabView {
     };
     let base = Style::new().bg(background);
     let (method, color) = match app.workspace.request(&tab.path) {
-        Some(def) => (theme::method_label(&def.method), theme::method(&def.method)),
+        Some(def) => {
+            let verb = def.verb();
+            (theme::method_label(&verb), theme::method(&verb))
+        }
         None => ("ERR ".to_string(), palette().red),
     };
     let mut name_style = if active {

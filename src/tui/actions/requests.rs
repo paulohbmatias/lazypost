@@ -6,6 +6,7 @@ use crate::tui::app::App;
 use crate::tui::browser;
 use crate::tui::mode::{Mode, Overlay, Prompt};
 use crate::tui::runner::{ItemState, Plan, RunItem, Runner};
+use crate::tui::running::Running;
 use crate::tui::worker::WorkerEvent;
 use crate::workspace::{file_stem, request_template, ENVS_DIR};
 
@@ -21,6 +22,10 @@ impl App {
         if !self.save_before_run() {
             return;
         }
+        if self.is_live(&path) {
+            self.prompt_message(path);
+            return;
+        }
         if self.running.contains_key(&path) {
             self.notify("request is already running, <C-c> cancels it");
             return;
@@ -28,16 +33,17 @@ impl App {
         self.pin(&path);
         self.jumps.settle_in_explorer();
         let cancel = Cancel::default();
-        self.running.insert(path.clone(), cancel.clone());
-        self.worker.run(self.job(&path), self.state.clone(), cancel);
+        let job = self.job(&path);
+        let input = self.worker.run(job, self.state.clone(), cancel.clone());
+        self.running.insert(path, Running::new(cancel, input));
     }
 
     pub fn cancel_current(&mut self) {
         let running = self
             .current_request()
-            .and_then(|path| self.running.get(&path));
-        if let Some(cancel) = running {
-            cancel.cancel();
+            .and_then(|path| self.running.get_mut(&path));
+        if let Some(running) = running {
+            running.stop();
             return;
         }
         match self.runner.as_ref().filter(|runner| runner.is_running()) {
@@ -143,7 +149,7 @@ impl App {
                 method: self
                     .workspace
                     .request(path)
-                    .map(|d| d.method.to_uppercase())
+                    .map(|d| d.verb())
                     .unwrap_or_default(),
                 state: ItemState::Pending,
             })
@@ -164,7 +170,8 @@ impl App {
                     let cancelled = self
                         .running
                         .remove(&job.path)
-                        .is_some_and(|cancel| cancel.is_cancelled());
+                        .is_some_and(|running| running.is_cancelled());
+                    self.leave_message_prompt(&job.path);
                     if cancelled && output.response.is_none() {
                         self.notify(format!(
                             "{}: cancelled",
@@ -175,6 +182,7 @@ impl App {
                     self.notify(summary(&self.workspace.request_name(&job.path), &output));
                     self.store_result(job, *output);
                 }
+                WorkerEvent::Live { path, response } => self.show_live(path, *response),
                 WorkerEvent::BatchItemStarted { index } => {
                     if let Some(runner) = self.runner.as_mut() {
                         runner.mark_running(index);
@@ -193,6 +201,12 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    fn leave_message_prompt(&mut self, path: &Path) {
+        if matches!(&self.mode, Mode::Prompt(Prompt::Message(open)) if open == path) {
+            self.mode = Mode::Normal;
         }
     }
 

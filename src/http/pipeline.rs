@@ -180,7 +180,7 @@ impl Job {
             request_name: self.name.clone(),
             environment: self.environment.clone(),
             send: Some(script_request::sender(
-                session.clone(),
+                session.with_live(None),
                 self.config.options.clone(),
             )),
             cancel: session.cancel.clone(),

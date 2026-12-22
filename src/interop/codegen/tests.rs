@@ -16,6 +16,7 @@ fn request(body: ResolvedBody) -> ResolvedRequest {
         body,
         options: Options::default(),
         handshake: None,
+        stream: Default::default(),
     }
 }
 

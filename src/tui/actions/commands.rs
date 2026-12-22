@@ -84,6 +84,8 @@ impl App {
                 self.notify("cookies cleared");
             }
             "cancel" => self.cancel_current(),
+            "send" => self.send_message(argument),
+            "finish" => self.finish_sending(),
             "signout" => {
                 self.worker.session().tokens.clear();
                 self.notify("OAuth 2 tokens forgotten");
@@ -304,6 +306,11 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "previous responses of the request, or forget them",
     ),
     (":diff", "compare the response with a previous one"),
+    (
+        ":send [MESSAGE]",
+        "send a message to the open WebSocket or gRPC stream",
+    ),
+    (":finish", "end the sending side of the stream"),
     (":cancel", "stop the request or run in progress"),
     (":signout", "forget the OAuth 2 tokens"),
     (":N", "go to line N"),

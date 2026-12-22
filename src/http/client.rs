@@ -1,16 +1,22 @@
 use std::error::Error;
+use std::future::Future;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use reqwest::header::HeaderMap;
 use reqwest::redirect::Policy;
-use reqwest::{multipart, Client, Method, Proxy, RequestBuilder};
+use reqwest::{multipart, Client, Method, Proxy, RequestBuilder, StatusCode};
+use tokio::time::{timeout_at, Instant as Deadline};
 
-use super::headers::{self, AUTHORIZATION};
+use super::cancel::runtime;
+use super::headers::{self, AUTHORIZATION, CONTENT_TYPE};
 use super::identity;
 use super::resolve::{Handshake, PartValue, ResolvedBody, ResolvedRequest};
 use super::response::HttpResponse;
 use super::session::HttpSession;
+use super::stream::{self, grpc, Head};
 use crate::auth;
+use crate::workspace::Protocol;
 
 const DEFAULT_TIMEOUT_SECS: f64 = 30.0;
 const NO_PROXY: &str = "none";
@@ -18,35 +24,134 @@ const MAX_REDIRECTS: usize = 10;
 const USER_AGENT: &str = concat!("lazypost/", env!("CARGO_PKG_VERSION"));
 
 pub fn send(request: &ResolvedRequest, session: &HttpSession) -> Result<HttpResponse, String> {
-    session.cancel.run(exchange(request, session))
+    runtime().block_on(exchange(request, session))
 }
 
 async fn exchange(
     request: &ResolvedRequest,
     session: &HttpSession,
 ) -> Result<HttpResponse, String> {
-    let client = build_client(request, session)?;
-    let started = Instant::now();
-    let explicit = headers::contains(&request.headers, AUTHORIZATION);
-    let response = match &request.handshake {
-        Some(Handshake::Digest(params)) if !explicit => {
-            send_digest(&client, request, params).await?
+    let clock = Clock::start(request);
+    let watched = request.options.timeout.is_some() || session.live.is_none();
+    let deadline = watched.then_some(clock.deadline);
+    match request.protocol() {
+        Protocol::Http => over_http(request, session, &clock, deadline).await,
+        Protocol::WebSocket => over_websocket(request, session, &clock, deadline).await,
+        Protocol::Grpc => {
+            let client = build_client(request, session)?;
+            grpc::invoke(&client, request, session, clock.deadline, deadline).await
         }
-        Some(Handshake::Ntlm(params)) if !explicit => send_ntlm(&client, request, params).await?,
-        _ => execute(&client, request, None).await?,
+    }
+}
+
+struct Clock {
+    started: Instant,
+    deadline: Deadline,
+    limit: Duration,
+}
+
+impl Clock {
+    fn start(request: &ResolvedRequest) -> Clock {
+        let seconds = request.options.timeout.unwrap_or(DEFAULT_TIMEOUT_SECS);
+        let limit = Duration::from_secs_f64(seconds.max(0.1));
+        Clock {
+            started: Instant::now(),
+            deadline: Deadline::now() + limit,
+            limit,
+        }
+    }
+
+    async fn within<T>(
+        &self,
+        session: &HttpSession,
+        work: impl Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        let timed = async {
+            match timeout_at(self.deadline, work).await {
+                Ok(result) => result,
+                Err(_) => Err(format!("timed out after {} s", self.limit.as_secs_f64())),
+            }
+        };
+        session.cancel.guard(timed).await
+    }
+}
+
+async fn over_http(
+    request: &ResolvedRequest,
+    session: &HttpSession,
+    clock: &Clock,
+    deadline: Option<Deadline>,
+) -> Result<HttpResponse, String> {
+    let client = build_client(request, session)?;
+    let started = clock.within(session, authorized(&client, request)).await?;
+    let content_type = headers::get(&started.head.headers, CONTENT_TYPE).unwrap_or_default();
+    if stream::is_event_stream(content_type) {
+        let content_type = content_type.to_string();
+        let events = stream::Events {
+            head: started.head,
+            content_type: &content_type,
+            started: clock.started,
+            limit: request.options.max_messages,
+            deadline,
+        };
+        return Ok(events.read(started.response, session).await);
+    }
+    clock.within(session, started.finish(clock.started)).await
+}
+
+async fn over_websocket(
+    request: &ResolvedRequest,
+    session: &HttpSession,
+    clock: &Clock,
+    deadline: Option<Deadline>,
+) -> Result<HttpResponse, String> {
+    let handshake = stream::WebSocketHandshake::new();
+    let mut opening = request.clone();
+    opening.method = Method::GET.to_string();
+    opening.url = stream::http_address(&request.url);
+    opening.body = ResolvedBody::Empty;
+    for (name, value) in handshake.headers() {
+        opening
+            .headers
+            .retain(|(key, _)| !key.eq_ignore_ascii_case(name));
+        opening.headers.push((name.to_string(), value));
+    }
+    let client = build_client(request, session)?;
+    let mut started = clock.within(session, authorized(&client, &opening)).await?;
+    if started.head.status != StatusCode::SWITCHING_PROTOCOLS.as_u16() {
+        return clock.within(session, started.finish(clock.started)).await;
+    }
+    started.head.url = request.url.clone();
+    let conversation = stream::Conversation {
+        handshake,
+        head: started.head,
+        messages: &request.stream.messages,
+        started: clock.started,
+        limit: request.options.max_messages,
+        deadline,
     };
-    Ok(response.finish(started))
+    stream::converse(conversation, started.response, session).await
+}
+
+async fn authorized(client: &Client, request: &ResolvedRequest) -> Result<Started, String> {
+    let explicit = headers::contains(&request.headers, AUTHORIZATION);
+    match &request.handshake {
+        Some(Handshake::Digest(params)) if !explicit => send_digest(client, request, params).await,
+        Some(Handshake::Ntlm(params)) if !explicit => send_ntlm(client, request, params).await,
+        _ => execute(client, request, None).await,
+    }
 }
 
 async fn send_digest(
     client: &Client,
     request: &ResolvedRequest,
     params: &auth::Params,
-) -> Result<Raw, String> {
+) -> Result<Started, String> {
     let first = execute(client, request, None).await?;
     let Some(challenge) = first.challenge(auth::parse_digest_challenge) else {
         return Ok(first);
     };
+    first.drain().await?;
     let url = reqwest::Url::parse(&request.url).map_err(|e| e.to_string())?;
     let uri = match url.query() {
         Some(query) => format!("{}?{query}", url.path()),
@@ -65,11 +170,12 @@ async fn send_ntlm(
     client: &Client,
     request: &ResolvedRequest,
     params: &auth::Params,
-) -> Result<Raw, String> {
+) -> Result<Started, String> {
     let first = execute(client, request, Some(auth::ntlm_negotiate())).await?;
     let Some(challenge) = first.challenge(auth::parse_ntlm_challenge) else {
         return Ok(first);
     };
+    first.drain().await?;
     let credentials = auth::NtlmCredentials::from_params(params);
     execute(
         client,
@@ -79,44 +185,50 @@ async fn send_ntlm(
     .await
 }
 
-struct Raw {
-    status: reqwest::StatusCode,
-    url: String,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+struct Started {
+    head: Head,
+    response: reqwest::Response,
 }
 
-impl Raw {
+impl Started {
     fn challenge<T>(&self, parse: impl Fn(&str) -> Option<T>) -> Option<T> {
-        if self.status != reqwest::StatusCode::UNAUTHORIZED {
+        if self.head.status != StatusCode::UNAUTHORIZED.as_u16() {
             return None;
         }
-        self.headers
+        self.head
+            .headers
             .iter()
             .filter(|(name, _)| name.eq_ignore_ascii_case("www-authenticate"))
             .find_map(|(_, value)| parse(value))
     }
 
-    fn finish(self, started: Instant) -> HttpResponse {
-        HttpResponse::new(
-            self.status.as_u16(),
-            self.status
-                .canonical_reason()
-                .unwrap_or_default()
-                .to_string(),
-            self.url,
-            self.headers,
-            self.body,
-            started.elapsed(),
-        )
+    async fn drain(self) -> Result<(), String> {
+        self.response.bytes().await.map(drop).map_err(describe)
     }
+
+    async fn finish(self, started: Instant) -> Result<HttpResponse, String> {
+        let body = self.response.bytes().await.map_err(describe)?.to_vec();
+        Ok(HttpResponse::from_head(self.head, body, started.elapsed()))
+    }
+}
+
+pub fn header_list(headers: &HeaderMap) -> Vec<(String, String)> {
+    headers
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.to_string(),
+                String::from_utf8_lossy(value.as_bytes()).into_owned(),
+            )
+        })
+        .collect()
 }
 
 async fn execute(
     client: &Client,
     request: &ResolvedRequest,
     authorization: Option<String>,
-) -> Result<Raw, String> {
+) -> Result<Started, String> {
     let method = Method::from_bytes(request.method.as_bytes())
         .map_err(|_| format!("invalid method '{}'", request.method))?;
     let mut builder = client.request(method, &request.url);
@@ -129,23 +241,14 @@ async fn execute(
     let builder = attach_body(builder, &request.body)?;
     let response = builder.send().await.map_err(describe)?;
     let status = response.status();
-    let url = response.url().to_string();
-    let headers = response
-        .headers()
-        .iter()
-        .map(|(name, value)| {
-            (
-                name.to_string(),
-                String::from_utf8_lossy(value.as_bytes()).into_owned(),
-            )
-        })
-        .collect();
-    let body = response.bytes().await.map_err(describe)?.to_vec();
-    Ok(Raw {
-        status,
-        url,
-        headers,
-        body,
+    Ok(Started {
+        head: Head {
+            status: status.as_u16(),
+            reason: status.canonical_reason().unwrap_or_default().to_string(),
+            url: response.url().to_string(),
+            headers: header_list(response.headers()),
+        },
+        response,
     })
 }
 
@@ -157,6 +260,13 @@ fn build_client(request: &ResolvedRequest, session: &HttpSession) -> Result<Clie
         Policy::none()
     };
     let mut builder = Client::builder();
+    match request.protocol() {
+        Protocol::WebSocket => builder = builder.http1_only(),
+        Protocol::Grpc if request.url.starts_with("grpc://") => {
+            builder = builder.http2_prior_knowledge();
+        }
+        _ => {}
+    }
     if matches!(request.handshake, Some(Handshake::Ntlm(_))) {
         builder = builder.http1_only().pool_max_idle_per_host(1);
     }
@@ -182,9 +292,6 @@ fn build_client(request: &ResolvedRequest, session: &HttpSession) -> Result<Clie
     builder
         .cookie_provider(session.cookies.clone())
         .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs_f64(
-            options.timeout.unwrap_or(DEFAULT_TIMEOUT_SECS).max(0.1),
-        ))
         .danger_accept_invalid_certs(options.insecure.unwrap_or(false))
         .redirect(redirect)
         .build()
@@ -226,7 +333,7 @@ fn file_part(path: &Path) -> Result<multipart::Part, String> {
     Ok(multipart::Part::bytes(bytes).file_name(name))
 }
 
-fn describe(error: impl Error) -> String {
+pub fn describe(error: impl Error) -> String {
     let mut message = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {
@@ -338,6 +445,7 @@ mod tests {
             body: ResolvedBody::Bytes(b"{}".to_vec()),
             options: Options::default(),
             handshake: Some(Handshake::Ntlm(params)),
+            stream: Default::default(),
         }
     }
 

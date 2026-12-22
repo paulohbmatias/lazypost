@@ -101,7 +101,7 @@ impl std::fmt::Debug for ValueView {
 
 fn signature(content: &Content) -> Signature {
     match content {
-        Content::Json(lines) | Content::Plain(lines) => {
+        Content::Json(lines) | Content::Plain(lines) | Content::Messages(lines) => {
             Signature::Slice(lines.as_ptr() as usize, lines.len())
         }
         Content::Styled(_) => Signature::Text(content.full_text()),
@@ -133,7 +133,11 @@ impl App {
         if stale {
             let mut editor = Editor::reader(&content.full_text());
             if let Some(previous) = slot.as_ref().filter(|reader| reader.key == key) {
+                let at_the_end = previous.editor.is_on_last_line();
                 editor.set_position(previous.editor.cursor());
+                if at_the_end && matches!(content, Content::Messages(_)) {
+                    editor.go_to_last_line();
+                }
             }
             *slot = Some(Reader {
                 key,

@@ -215,6 +215,8 @@ Nothing is masked in these windows, secrets included.
 | `:history [clear]`, `:diff` | previous responses, or forget them / compare |
 | `:cookies` | see and edit cookies |
 | `:clearcookies` | forget cookies |
+| `:send [TEXT]` | send a message to the open [stream](streaming.md) |
+| `:finish` | end the sending side of the stream |
 | `:cancel` | stop the request or run in progress |
 | `:signout` | forget the OAuth 2 tokens |
 | `:N` | go to line `N` |

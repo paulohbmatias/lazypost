@@ -4,7 +4,7 @@ use serde_json::{json, Map, Value};
 
 use super::fields::{auth_out_any, description_out, entries_out, scripts_out, to_json, ListKind};
 use super::url::{build, parse_query, split_raw};
-use crate::workspace::{Body, Entry, KeyValues, Node, Options, RequestDef, Workspace};
+use crate::workspace::{Body, Entry, KeyValues, Node, Options, Protocol, RequestDef, Workspace};
 
 pub const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 
@@ -173,6 +173,12 @@ impl<'a> Exporter<'a> {
         if def.options.timeout.is_some() {
             self.warnings.push(format!(
                 "{}: options.timeout was not exported",
+                self.workspace.relative(path)
+            ));
+        }
+        if Protocol::of(&def.url) != Protocol::Http {
+            self.warnings.push(format!(
+                "{}: Postman collections have no WebSocket or gRPC requests, only the URL and headers were exported",
                 self.workspace.relative(path)
             ));
         }

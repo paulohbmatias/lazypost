@@ -103,7 +103,10 @@ fn row_line(app: &App, row: &Row, width: usize, marker: bool) -> Line<'static> {
     }
     let loaded = app.workspace.requests.get(&row.path);
     let (label, color) = match loaded.map(|l| &l.def) {
-        Some(Ok(def)) => (theme::method_label(&def.method), theme::method(&def.method)),
+        Some(Ok(def)) => {
+            let verb = def.verb();
+            (theme::method_label(&verb), theme::method(&verb))
+        }
         _ => ("ERR ".to_string(), palette().red),
     };
     let status = status_span(app, row);

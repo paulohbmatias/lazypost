@@ -51,6 +51,31 @@
     "body": {
       "$ref": "#/$defs/body"
     },
+    "messages": {
+      "type": "array",
+      "description": "Messages sent in order over a WebSocket or gRPC stream: JSON or text."
+    },
+    "grpc": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the gRPC types come from. Server reflection is used without it.",
+      "properties": {
+        "protos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": ".proto files, relative to this file."
+        },
+        "import_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Folders to resolve imports from."
+        }
+      }
+    },
     "scripts": {
       "$ref": "#/$defs/scripts"
     },
@@ -277,6 +302,11 @@
         "proxy": {
           "type": "string",
           "description": "http://, https:// or socks5:// address, or none to ignore the system proxy."
+        },
+        "max_messages": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Stop a stream after receiving this many messages."
         }
       }
     },

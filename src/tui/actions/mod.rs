@@ -10,6 +10,7 @@ mod pickers;
 mod requests;
 mod search;
 mod session;
+mod streams;
 mod tabs;
 mod theme;
 mod transfer;
