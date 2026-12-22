@@ -119,6 +119,7 @@ A which-key popup lists the options after `<space>`, `g`, `y` and `z`.
 | `yy` | copy the pane content in the explorer; in the request and response panes it copies the line |
 | `yA` | copy the whole pane (the raw body in the response pane) |
 | `yc` | copy as curl |
+| `yC` | copy as code: pick Python, JavaScript, Go, Java, C#, PHP, Ruby, Rust and others |
 | `yP` | copy as a Postman collection |
 | `yu` | copy the resolved URL |
 | `yp` | copy the file path |
@@ -201,6 +202,7 @@ Nothing is masked in these windows, secrets included.
 | `:icons [nerd\|unicode]` | choose the icon set |
 | `:set mouse`, `:set nomouse` | use the mouse, or leave it to the terminal |
 | `:curl` | copy as curl |
+| `:code [LANGUAGE]` | copy as code |
 | `:postman` | copy as a Postman collection |
 | `:import [PATH]` | import a file, or the clipboard without `PATH` |
 | `:export [PATH]` | export the collection, the active environment and the globals to Postman |

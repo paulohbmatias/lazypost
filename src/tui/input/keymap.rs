@@ -295,6 +295,7 @@ pub const YANK: Keymap = Keymap {
         bind(&[Key::char('y')], CopyContent, "copy pane content"),
         bind(&[Key::char('A')], CopyContent, "copy the whole pane"),
         bind(&[Key::char('c')], CopyCurl, "copy as curl"),
+        bind(&[Key::char('C')], CopyCode, "copy as code: Python, Go..."),
         bind(&[Key::char('P')], CopyPostman, "copy as Postman collection"),
         bind(&[Key::char('u')], CopyUrl, "copy resolved URL"),
         bind(&[Key::char('p')], CopyPath, "copy file path"),

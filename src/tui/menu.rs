@@ -89,6 +89,7 @@ pub const REQUEST: &[MenuItem] = &[
     Entry(DeleteRequest, "Delete"),
     Separator,
     Entry(CopyCurl, "Copy as curl"),
+    Entry(CopyCode, "Copy as code..."),
     Entry(CopyPostman, "Copy as Postman collection"),
     Entry(CopyUrl, "Copy URL"),
     Entry(CopyPath, "Copy file path"),
@@ -118,6 +119,7 @@ pub const TAB: &[MenuItem] = &[
     Separator,
     Entry(Duplicate, "Duplicate"),
     Entry(CopyCurl, "Copy as curl"),
+    Entry(CopyCode, "Copy as code..."),
 ];
 
 pub const REQUEST_PANE: &[MenuItem] = &[
@@ -128,6 +130,7 @@ pub const REQUEST_PANE: &[MenuItem] = &[
     Entry(CopySelection, "Copy the selection"),
     Entry(CopyContent, "Copy everything"),
     Entry(CopyCurl, "Copy as curl"),
+    Entry(CopyCode, "Copy as code..."),
     Entry(CopyUrl, "Copy URL"),
     Separator,
     Entry(ShowUsedVariables, "Variables used"),

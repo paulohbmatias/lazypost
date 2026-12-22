@@ -48,6 +48,7 @@ pub enum Action {
     Reload,
     CopyContent,
     CopyCurl,
+    CopyCode,
     CopyPostman,
     ImportClipboard,
     ExportPostman,
@@ -105,6 +106,7 @@ impl Action {
             Action::CopyContent
             | Action::CopySelection
             | Action::CopyCurl
+            | Action::CopyCode
             | Action::CopyPostman
             | Action::CopyUrl
             | Action::CopyPath => Icon::Copy,

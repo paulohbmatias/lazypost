@@ -1,5 +1,7 @@
-use crate::interop::curl::to_curl;
+use super::super::picker::{Picker, PickerItem, PickerKind};
+use crate::interop::codegen::{Language, LANGUAGES};
 use crate::tui::app::App;
+use crate::tui::mode::Overlay;
 use crate::tui::pane::{Focus, ResponseTab};
 
 impl App {
@@ -24,7 +26,47 @@ impl App {
     }
 
     pub fn copy_curl(&mut self) {
-        self.copy_resolved("curl command", to_curl);
+        self.copy_code("curl");
+    }
+
+    pub fn open_language_picker(&mut self) {
+        if self.current_request().is_none() {
+            return self.notify("no request selected");
+        }
+        let items = LANGUAGES
+            .iter()
+            .map(|language| PickerItem {
+                badge: None,
+                label: language.label.to_string(),
+                detail: String::new(),
+                value: language.id.to_string(),
+            })
+            .collect();
+        self.overlay = Some(Overlay::Picker(Picker::new(
+            PickerKind::Language,
+            "Copy as code",
+            items,
+        )));
+    }
+
+    pub fn copy_code(&mut self, name: &str) {
+        let language = match Language::find(name) {
+            Ok(language) => language,
+            Err(error) => return self.fail(error),
+        };
+        let mut warnings = Vec::new();
+        self.copy_resolved(&format!("{} code", language.label), |request| {
+            let code = language.generate(request);
+            warnings = code.warnings;
+            code.text
+        });
+        if !warnings.is_empty() {
+            self.fail(format!(
+                "copied {} code, {}",
+                language.label,
+                warnings.join("; ")
+            ));
+        }
     }
 
     pub fn copy_url(&mut self) {
@@ -45,7 +87,7 @@ impl App {
     fn copy_resolved(
         &mut self,
         what: &str,
-        render: impl Fn(&crate::http::ResolvedRequest) -> String,
+        render: impl FnOnce(&crate::http::ResolvedRequest) -> String,
     ) {
         let Some(path) = self.current_request() else {
             self.notify("no request selected");

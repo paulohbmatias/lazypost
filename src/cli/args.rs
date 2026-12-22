@@ -33,13 +33,11 @@ pub enum Command {
         #[arg(help = "Target folder (default: current folder)")]
         dir: Option<PathBuf>,
     },
-    #[command(
-        about = "Import Postman collections, environments, globals or curl commands (format is detected)"
-    )]
+    #[command(about = "Import Postman, Insomnia, OpenAPI, Swagger or curl (format is detected)")]
     Import(ImportArgs),
     #[command(
         subcommand,
-        about = "Export the workspace to Postman or a request to curl"
+        about = "Export the workspace to Postman, or a request to curl or code"
     )]
     Export(ExportFormat),
     #[command(about = "Read the guides: list them, show one, or save them as Markdown")]
@@ -98,6 +96,20 @@ pub enum ExportFormat {
         all_envs: bool,
         #[arg(long, help = "Also export globals.yaml as a Postman globals file")]
         globals: bool,
+    },
+    #[command(about = "Print a request as code in another language")]
+    Code {
+        #[arg(help = "Request file")]
+        file: PathBuf,
+        #[arg(
+            short,
+            long,
+            value_name = "NAME",
+            help = "curl, httpie, powershell, python, javascript, axios, go, java, csharp, php, ruby or rust"
+        )]
+        lang: String,
+        #[arg(short, long, help = "Environment name")]
+        env: Option<String>,
     },
     #[command(about = "Print a request as a curl command")]
     Curl {

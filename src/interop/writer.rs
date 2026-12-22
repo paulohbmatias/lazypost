@@ -134,6 +134,13 @@ pub fn file_name(name: &str) -> String {
     }
 }
 
+pub fn free_environment(root: &Path, name: &str) -> String {
+    let path = free_path(&root.join(ENVS_DIR), &file_name(name), ".yaml");
+    path.file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 pub fn write_environment(
     root: &Path,
     name: &str,

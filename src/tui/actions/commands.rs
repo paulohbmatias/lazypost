@@ -65,6 +65,8 @@ impl App {
             "new" => self.create_request(argument),
             "delete" => self.prompt_delete(),
             "curl" => self.copy_curl(),
+            "code" if argument.is_empty() => self.open_language_picker(),
+            "code" => self.copy_code(argument),
             "postman" => self.copy_postman(),
             "import" => self.import_command(argument),
             "export" => self.export_command(argument),
@@ -270,10 +272,11 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (":menu", "open the main menu"),
     (":curl", "copy the request as curl"),
+    (":code [LANGUAGE]", "copy the request as code"),
     (":postman", "copy the request as a Postman collection"),
     (
         ":import [PATH]",
-        "import a file, or the clipboard: curl, Postman collection, environment",
+        "import a file, or the clipboard: curl, Postman, Insomnia, OpenAPI",
     ),
     (
         ":export [PATH]",

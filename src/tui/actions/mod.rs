@@ -80,6 +80,7 @@ impl App {
             Action::Reload => self.reload(true),
             Action::CopyContent => self.copy_content(),
             Action::CopyCurl => self.copy_curl(),
+            Action::CopyCode => self.open_language_picker(),
             Action::CopyPostman => self.copy_postman(),
             Action::ImportClipboard => self.import_clipboard(),
             Action::ExportPostman => self.export_command(""),

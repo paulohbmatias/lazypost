@@ -9,6 +9,7 @@ pub enum PickerKind {
     Icons,
     History,
     Compare,
+    Language,
 }
 
 #[derive(Debug, Clone)]

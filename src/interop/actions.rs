@@ -5,8 +5,12 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::Value;
 
 use super::curl;
+use super::foreign::{self, Foreign};
 use super::postman::{self, Kind};
-use super::writer::{file_name, to_yaml, write_environment, write_request, write_tree, WriteMode};
+use super::writer::{
+    file_name, free_environment, to_yaml, write_environment, write_request, write_tree,
+    ImportedTree, WriteMode,
+};
 use crate::workspace::{Entry, Environment, KeyValues, Workspace, CONFIG_FILE, GLOBALS_FILE};
 
 #[derive(Debug, Default)]
@@ -20,8 +24,10 @@ pub fn import_text(text: &str, root: &Path, target: &Path) -> Result<Report> {
     if curl::looks_like_curl(text) {
         return import_curl(text, target);
     }
-    let json: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| anyhow!("not a curl command nor JSON: {e}"))?;
+    let json = parse_document(text.trim_start_matches('\u{feff}'))?;
+    if let Some(result) = foreign::read(&json) {
+        return write_foreign(result.map_err(|e| anyhow!(e))?, root, target);
+    }
     match postman::detect(&json) {
         Some(Kind::Collection) => import_collection(&json, root, target),
         Some(Kind::Environment) => {
@@ -60,9 +66,43 @@ pub fn import_text(text: &str, root: &Path, target: &Path) -> Result<Report> {
             })
         }
         None => {
-            bail!("unrecognised JSON: expected a Postman collection, environment or globals export")
+            bail!("unrecognised document: expected a Postman, Insomnia, OpenAPI or Swagger file")
         }
     }
+}
+
+fn parse_document(text: &str) -> Result<Value> {
+    if text.trim_start().starts_with(['{', '[']) {
+        return serde_json::from_str(text).map_err(|e| anyhow!("invalid JSON: {e}"));
+    }
+    serde_yaml::from_str::<Value>(text)
+        .ok()
+        .filter(Value::is_object)
+        .ok_or_else(|| anyhow!("not a curl command, JSON or YAML document"))
+}
+
+fn write_foreign(foreign: Foreign, root: &Path, target: &Path) -> Result<Report> {
+    let is_new = !root.join(CONFIG_FILE).exists();
+    let collection = foreign.tree.config.name.clone().unwrap_or_default();
+    let mut report = write_collection(&foreign.tree, foreign.warnings, root, target)?;
+    let count = foreign.environments.len();
+    for (name, entries) in foreign.environments {
+        let name = if is_new {
+            name
+        } else {
+            format!("{collection} {name}")
+        };
+        let name = free_environment(root, name.trim());
+        report
+            .created
+            .extend(write_environment(root, &name, &entries)?);
+    }
+    if count > 0 {
+        report
+            .summary
+            .push_str(&format!(" and {count} environments"));
+    }
+    Ok(report)
 }
 
 pub fn import_file(path: &Path, root: &Path, target: &Path) -> Result<Report> {
@@ -89,6 +129,15 @@ fn import_curl(text: &str, target: &Path) -> Result<Report> {
 
 fn import_collection(json: &Value, root: &Path, target: &Path) -> Result<Report> {
     let (tree, warnings) = postman::import_collection(json).map_err(|e| anyhow!(e))?;
+    write_collection(&tree, warnings, root, target)
+}
+
+fn write_collection(
+    tree: &ImportedTree,
+    warnings: Vec<String>,
+    root: &Path,
+    target: &Path,
+) -> Result<Report> {
     let mode = if root.join(CONFIG_FILE).exists() {
         WriteMode::Folder
     } else {
@@ -99,7 +148,7 @@ fn import_collection(json: &Value, root: &Path, target: &Path) -> Result<Report>
     } else {
         target
     };
-    let path = write_tree(destination, &tree, mode)?;
+    let path = write_tree(destination, tree, mode)?;
     let count = count_requests(&tree.items);
     let where_ = if mode == WriteMode::Workspace {
         "as the workspace"

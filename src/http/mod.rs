@@ -22,6 +22,8 @@ pub use cookies::validate as validate_cookies;
 pub use flow::{next_step, MAX_STEPS};
 pub use iteration::{load_rows, Iteration};
 pub use pipeline::{layered, Job, RunOutput};
+#[cfg(test)]
+pub use resolve::Part;
 pub use resolve::{encode_query, Handshake, PartValue, ResolvedBody, ResolvedRequest};
 pub use response::format_size;
 pub use saved::SavedOutput;

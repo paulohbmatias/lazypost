@@ -1,7 +1,8 @@
 # Import and export
 
 lazypost reads and writes Postman and curl so you can move a collection in either
-direction without losing anything.
+direction without losing anything. It also imports OpenAPI, Swagger and Insomnia, and turns
+a request into code.
 
 | From | To | TUI | CLI |
 |---|---|---|---|
@@ -9,6 +10,9 @@ direction without losing anything.
 | Postman collection v2.0 or v2.1 | workspace or folder | `:import FILE`, or `<space>i` with the JSON in the clipboard | `lazypost import FILE` |
 | Postman environment | `envs/<name>.yaml` | `:import FILE` | `lazypost import FILE` |
 | Postman globals | `globals.yaml` | `:import FILE` | `lazypost import FILE` |
+| OpenAPI 3.x or Swagger 2.0, JSON or YAML | workspace or folder | `:import FILE`, or `<space>i` | `lazypost import FILE` |
+| Insomnia export (v4 JSON or v5 YAML) | workspace or folder | `:import FILE`, or `<space>i` | `lazypost import FILE` |
+| request | code in 12 formats | `yC`, `:code [LANGUAGE]` | `lazypost export code FILE --lang python` |
 | request | curl | `yc`, `<space>c`, `:curl` | `lazypost export curl FILE` |
 | request | Postman collection with one item | `yP`, `:postman` | |
 | workspace | Postman collection v2.1 | `<space>x`, `:export [FILE]` | `lazypost export postman` |
@@ -53,6 +57,43 @@ The parser accepts what browsers and API docs produce with "copy as cURL":
 
 Form bodies become `body.form`, JSON bodies become a raw body with `language: json`, and
 the query string is split into `query` only when that does not change the URL.
+
+### OpenAPI and Swagger
+
+Every operation becomes a request, in one folder per tag, with an example of the body built
+from the schema (its `example`, `default` or `enum` when there is one).
+
+- The first server becomes the `base_url` variable; when there are several, each one is also
+  written as an environment.
+- Path parameters become `path_vars`. Optional query parameters and headers are written
+  disabled, so the first request sends only what is required.
+- Security schemes become `auth`, using the variables `token`, `api_key`, `username`,
+  `password`, `client_id` and `client_secret`. Fill in the ones you need.
+- References to other files are not followed; bundle the document first. Each one is
+  reported as a warning.
+
+### Insomnia
+
+Folders, HTTP requests, scripts, auth, folder variables and sub environments are imported.
+Nested variables keep their path as the name (`{{ _.api.version }}` becomes
+`{{api.version}}`), and the template tags `uuid`, `timestamp` and `now` become dynamic
+values. Other template tags, and gRPC and WebSocket requests, are reported as warnings.
+
+## Code
+
+`yC` lists the formats and copies the request with its variables, headers and auth already
+filled in. `:code go` skips the list, and the CLI prints it:
+
+```sh
+lazypost export code requests/login.yaml --lang python -e dev
+```
+
+`curl`, `httpie`, `powershell` (7 or newer), `python` (requests), `javascript` (fetch),
+`axios`, `go`, `java` (OkHttp), `csharp`, `php`, `ruby` and `rust` (reqwest) are available.
+Digest and NTLM, certificates, proxy, timeout and redirect options are only written to curl;
+the other formats warn when the request uses them.
+
+The code contains the real values, tokens included: check it before sharing.
 
 ## Exporting
 

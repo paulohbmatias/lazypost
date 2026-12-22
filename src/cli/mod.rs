@@ -13,7 +13,7 @@ use args::ExportFormat;
 pub use args::{Args, Command};
 
 use crate::http::{HttpSession, Job};
-use crate::interop::curl::to_curl;
+use crate::interop::codegen::Language;
 use crate::workspace::{scaffold, State, Workspace};
 
 pub fn resolve_root(dir: Option<PathBuf>) -> PathBuf {
@@ -57,14 +57,15 @@ pub fn execute(command: Command) -> Result<i32> {
             run::run(args, &root, scope.as_deref())
         }
         Command::Init { dir } => init(&dir.unwrap_or_else(|| PathBuf::from("."))),
-        Command::Curl { file, env } => curl(&file, env),
+        Command::Curl { file, env } => code(&file, env, "curl"),
         Command::Docs { name, write } => match (name, write) {
             (_, Some(dir)) => docs::write(&dir),
             (Some(name), None) => docs::show(&name),
             (None, None) => docs::list(),
         },
         Command::Import(args) => transfer::import(args),
-        Command::Export(ExportFormat::Curl { file, env }) => curl(&file, env),
+        Command::Export(ExportFormat::Curl { file, env }) => code(&file, env, "curl"),
+        Command::Export(ExportFormat::Code { file, lang, env }) => code(&file, env, &lang),
         Command::Export(ExportFormat::Postman {
             dir,
             output,
@@ -83,7 +84,8 @@ fn init(dir: &Path) -> Result<i32> {
     Ok(0)
 }
 
-fn curl(file: &Path, env: Option<String>) -> Result<i32> {
+fn code(file: &Path, env: Option<String>, language: &str) -> Result<i32> {
+    let language = Language::find(language).map_err(|e| anyhow!(e))?;
     let file = std::path::absolute(file)?;
     let start = file.parent().ok_or_else(|| anyhow!("invalid path"))?;
     let workspace = Workspace::load(&Workspace::find_root(start));
@@ -101,6 +103,10 @@ fn curl(file: &Path, env: Option<String>) -> Result<i32> {
     if !missing.is_empty() {
         eprintln!("missing vars: {}", missing.join(", "));
     }
-    println!("{}", to_curl(&resolved.map_err(|e| anyhow!(e))?));
+    let code = language.generate(&resolved.map_err(|e| anyhow!(e))?);
+    for warning in &code.warnings {
+        eprintln!("{warning}");
+    }
+    println!("{}", code.text);
     Ok(0)
 }

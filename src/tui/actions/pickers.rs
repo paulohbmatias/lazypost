@@ -65,6 +65,7 @@ impl App {
             PickerKind::Workspace => self.switch_workspace(&PathBuf::from(value)),
             PickerKind::History => self.show_past_response(&value),
             PickerKind::Compare => self.compare_with_past(&value),
+            PickerKind::Language => self.copy_code(&value),
             PickerKind::Icons => self.icons_command(&value),
             PickerKind::Theme => {
                 self.theme_before_preview = None;

@@ -1,5 +1,9 @@
 mod actions;
+pub mod codegen;
 pub mod curl;
+mod foreign;
+mod insomnia;
+mod openapi;
 pub mod postman;
 mod slug;
 mod writer;
