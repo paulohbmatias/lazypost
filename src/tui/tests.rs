@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::Terminal;
 
 use super::app::App;
@@ -329,6 +331,127 @@ fn ctrl_s_saves_and_moving_away_closes_a_clean_editor() {
     h.press(KeyCode::Char('h'), KeyModifiers::CONTROL).keys("j");
     assert!(h.app.editor.is_none());
     assert_ne!(h.app.selected.as_ref(), Some(&path));
+}
+
+fn accept(h: &mut Harness) {
+    h.press(KeyCode::Tab, KeyModifiers::NONE);
+}
+
+#[test]
+fn suggestions_fill_a_new_request() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("meth");
+    assert!(h.screen().contains("HTTP method"), "{}", h.screen());
+    accept(&mut h);
+    assert!(h.app.assist.popup().is_some());
+    h.keys("po");
+    enter(&mut h);
+    enter(&mut h);
+    h.keys("ur");
+    accept(&mut h);
+    h.keys("{{ba");
+    accept(&mut h);
+    h.keys("/orders");
+    esc(&mut h);
+    h.keys("ohea");
+    accept(&mut h);
+    h.keys("cont");
+    h.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    h.press(KeyCode::Char('p'), KeyModifiers::CONTROL);
+    let label = h.app.assist.popup().unwrap().current().label.clone();
+    accept(&mut h);
+    esc(&mut h);
+    let lines = h.app.editor.as_ref().unwrap().lines().to_vec();
+    assert_eq!(
+        lines,
+        [
+            "method: POST",
+            "url: \"{{base_url}}/orders\"",
+            "headers:",
+            &format!("  {label}: "),
+        ]
+    );
+    h.keys("u");
+    assert_eq!(h.app.editor.as_ref().unwrap().lines().len(), 2);
+}
+
+#[test]
+fn suggestions_can_be_closed_and_turned_off() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("me");
+    assert!(h.app.assist.popup().is_some());
+    h.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
+    assert!(h.app.assist.popup().is_none());
+    h.keys("t");
+    assert!(h.app.assist.popup().is_some());
+    esc(&mut h);
+    assert!(h.app.assist.popup().is_none());
+    h.keys(":set nocomplete");
+    enter(&mut h);
+    h.keys("ccme");
+    assert!(h.app.assist.popup().is_none());
+    h.press(KeyCode::Char(' '), KeyModifiers::CONTROL);
+    assert!(h.app.assist.popup().is_some());
+    let settings = std::fs::read_to_string(h.app.settings_path.as_ref().unwrap()).unwrap();
+    assert!(settings.contains("complete: false"), "{settings}");
+}
+
+#[test]
+fn an_accepted_suggestion_repeats_with_dot() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("meth");
+    accept(&mut h);
+    esc(&mut h);
+    h.keys(".");
+    let line = h.app.editor.as_ref().unwrap().lines()[0].clone();
+    assert_eq!(line.matches("method:").count(), 2, "{line}");
+}
+
+#[test]
+fn the_command_line_completes_too() {
+    let mut h = Harness::new();
+    h.keys(":them");
+    assert!(h.screen().contains("theme"));
+    accept(&mut h);
+    assert_eq!(h.app.line.text(), "theme");
+    h.keys(" nor");
+    accept(&mut h);
+    assert_eq!(h.app.line.text(), "theme nord");
+    esc(&mut h);
+    assert!(h.app.assist.popup().is_none());
+    h.keys(":w");
+    enter(&mut h);
+    assert_eq!(h.app.mode, crate::tui::mode::Mode::Normal);
+}
+
+#[test]
+fn a_click_accepts_a_suggestion() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("me");
+    let screen = h.screen();
+    let (row, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains("metadata"))
+        .or_else(|| {
+            screen
+                .lines()
+                .enumerate()
+                .find(|(_, line)| line.contains("◇ method"))
+        })
+        .expect("a suggestion on the screen");
+    let column = line.chars().position(|c| c == '◇').unwrap();
+    h.app.handle_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: column as u16 + 3,
+        row: row as u16,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(h.app.editor.as_ref().unwrap().lines()[0], "method: ");
 }
 
 #[test]
@@ -1119,6 +1242,31 @@ scripts:
         });
         h.snapshot("17-stream");
         h.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        let post = h.root.join("01-basics/post-json.yaml");
+        h.app.select(&post);
+        h.keys("iGopo");
+        h.snapshot("18-fields");
+        esc(&mut h);
+        h.keys("ccscripts:");
+        enter(&mut h);
+        h.keys("post: |");
+        enter(&mut h);
+        h.keys("const body = pm.response.json();");
+        enter(&mut h);
+        h.keys("body.");
+        h.snapshot("19-response-fields");
+        esc(&mut h);
+        h.keys("ccpm.response.to.");
+        h.snapshot("20-api");
+        esc(&mut h);
+        h.keys("cctest");
+        h.snapshot("21-snippets");
+        esc(&mut h);
+        h.keys(":q!");
+        enter(&mut h);
+        h.keys(":th");
+        h.snapshot("22-command");
+        esc(&mut h);
         h.app.select(&h.root.join("01-basics"));
         h.keys("d");
         h.snapshot("15-delete");

@@ -225,7 +225,8 @@ fn reader(frame: &mut Frame, area: Rect, inner: Rect, app: &App, focus: Focus) {
             line: &line,
         },
         &reader.editor,
-    );
+    )
+    .text;
     app.hits.add(text, Target::Text(Surface::Pane(focus)));
 }
 

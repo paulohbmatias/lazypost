@@ -56,7 +56,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, editor: &Editor) {
         .filter(|_| !app.search.query.is_empty())
         .unwrap_or_default();
     let line = |row: usize| highlighted.get(row).cloned().unwrap_or_default();
-    let text = buffer::render(
+    let drawn = buffer::render(
         frame,
         BufferView {
             area,
@@ -68,6 +68,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, editor: &Editor) {
         },
         editor,
     );
+    app.assist.anchor(drawn.caret);
     app.hits
-        .add(text, Target::Text(Surface::Pane(Focus::Request)));
+        .add(drawn.text, Target::Text(Surface::Pane(Focus::Request)));
 }

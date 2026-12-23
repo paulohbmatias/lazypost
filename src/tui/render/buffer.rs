@@ -133,7 +133,12 @@ fn decorate(
     }
 }
 
-pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) -> Rect {
+pub struct Drawn {
+    pub text: Rect,
+    pub caret: Option<Position>,
+}
+
+pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) -> Drawn {
     let inner = view.inner;
     let lines = editor.lines();
     let gutter = lines.len().to_string().len().max(MIN_GUTTER) + 1;
@@ -231,16 +236,21 @@ pub fn render(frame: &mut Frame, view: BufferView, editor: &Editor) -> Rect {
     }
     scrollbar(frame, view.area, lines.len(), editor.view().top(), height);
 
-    if let (true, Some((column, y))) = (view.show_cursor, cursor_at) {
-        let x = inner.x as usize + gutter + column;
-        if x < usize::from(inner.right()) {
-            frame.set_cursor_position(Position::new(x as u16, y));
-        }
+    let caret = cursor_at
+        .filter(|_| view.show_cursor)
+        .map(|(column, y)| (usize::from(inner.x) + gutter + column, y))
+        .filter(|(x, _)| *x < usize::from(inner.right()))
+        .map(|(x, y)| Position::new(x as u16, y));
+    if let Some(caret) = caret {
+        frame.set_cursor_position(caret);
     }
 
-    Rect {
-        x: inner.x + gutter as u16,
-        width: width as u16,
-        ..inner
+    Drawn {
+        text: Rect {
+            x: inner.x + gutter as u16,
+            width: width as u16,
+            ..inner
+        },
+        caret,
     }
 }

@@ -33,6 +33,26 @@ impl LineInput {
         self.cursor += text.len();
     }
 
+    pub fn before_cursor(&self) -> &str {
+        &self.text[..self.cursor]
+    }
+
+    pub fn after_cursor(&self) -> &str {
+        &self.text[self.cursor..]
+    }
+
+    pub fn replace(&mut self, start: usize, end: usize, text: &str) {
+        let byte = |column: usize| {
+            self.text
+                .char_indices()
+                .nth(column)
+                .map_or(self.text.len(), |(index, _)| index)
+        };
+        let (from, to) = (byte(start), byte(end));
+        self.text.replace_range(from..to, text);
+        self.cursor = from + text.len();
+    }
+
     pub fn cursor_column(&self) -> u16 {
         self.text[..self.cursor].width() as u16
     }

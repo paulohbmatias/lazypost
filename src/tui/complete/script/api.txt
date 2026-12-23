@@ -1,0 +1,492 @@
+[Global]
+pm: Pm | The Postman API: variables, request, response and tests.
+console: Console | Writes to the Console section of the response.
+require("module"): Any | Load a bundled library.
+expect(value): Expectation | Chai assertion, the same as pm.expect.
+assert(condition, message): Any | Chai assert style, like assert.equal.
+_: Lodash | lodash, without require.
+CryptoJS: CryptoJS | crypto-js, without require.
+JSON: JSON | Read and write JSON.
+Math: Math | Mathematical functions.
+Object: ObjectStatic | Keys, values and entries of an object.
+Array: ArrayStatic | Array helpers.
+Date: DateStatic | Dates; Date.now() gives milliseconds.
+Number(value): Number | Convert to a number.
+String(value): String | Convert to text.
+Boolean(value): Any | Convert to true or false.
+Promise: PromiseStatic | Promises.
+parseInt(text, radix): Number = parseInt($, 10) | Read an integer.
+parseFloat(text): Number | Read a decimal number.
+isNaN(value): Any | Whether the value is not a number.
+encodeURIComponent(text): String | Escape text for a URL.
+decodeURIComponent(text): String | Undo encodeURIComponent.
+atob(text): String | Decode Base64.
+btoa(text): String | Encode as Base64.
+setTimeout(callback, milliseconds): Any = setTimeout(() => $, 1000) | Run later; the script waits for it.
+postman: Postman | The old Postman API.
+tests: Any | Old style tests: tests["name"] = true.
+request: Any | The request, as the old Postman API shows it.
+responseBody: String | Body of the response, as text.
+responseCode: ResponseCode | Status of the response: code and name.
+responseHeaders: Any | Headers of the response, by name.
+responseTime: Number | Milliseconds until the response.
+responseCookies: Array | Cookies set by the response.
+iteration: Number | Number of the current iteration, from 0.
+data: Any | Current row of the data file.
+
+[Pm]
+test("name", callback): Pm = test("$", () => {\n  \n}) | Record a test. It fails when the function throws; the function may be async.
+expect(value): Expectation | Start a chai assertion.
+response: Response | The response.
+request: Request | The request; in pre scripts you can change it.
+environment: Environment | Variables of the active environment.
+variables: Variables | Every variable; set only lasts for this request.
+collectionVariables: Collection | Variables of the collection.
+globals: Globals | Global variables.
+vault: Vault | Secrets, all asynchronous.
+sendRequest(request, callback): Promise<Reply> | Send another request. Without a callback it returns a promise.
+cookies: Cookies | Cookies set by the response.
+info: Info | Name of the request, event and iteration.
+iterationData: Row | Current row of the data file.
+execution: Execution | Control the runner.
+visualizer: Visualizer | Show a page made with Handlebars.
+
+[Scope]
+get("variable"): String | Value of a variable.
+set("variable", value): Any = set("$", ) | Save a variable. It stays for the next runs.
+unset("variable"): Any | Remove a saved variable.
+has("variable"): Any | Whether the variable exists.
+clear(): Any | Remove every saved variable of this scope.
+toObject(): Any | Every variable, as an object.
+replaceIn("template"): String | Fill the {{variables}} of a text.
+
+[Environment < Scope]
+
+[Variables < Scope]
+
+[Collection < Scope]
+
+[Globals < Scope]
+
+[Vault]
+get("variable"): Promise<String> | Read a secret; use await.
+set("variable", value): Promise<Any> = set("$", ) | Save a secret; use await.
+unset("variable"): Promise<Any> | Remove a secret; use await.
+
+[Response]
+code: Number | Status code, like 200.
+status: String | Reason phrase, like Not Found.
+json(): Json | Body as an object.
+text(): String | Body as text.
+headers: ResponseHeaders | Headers, in any case.
+cookies: Cookies | Cookies set by the response.
+responseTime: Number | Milliseconds until the response.
+responseSize: Number | Size of the body in bytes.
+size(): Any | Size of the body and the headers.
+reason(): String | Reason phrase.
+messages: Array<Message> | Messages of a WebSocket, SSE or gRPC stream.
+to: ResponseExpectation | Start an assertion about the response.
+
+[Reply < Response]
+json(): Any | Body as an object.
+
+[Message]
+type: String | sent or received.
+event: String | Name of the event, in SSE.
+data: String | Content of the message, as text.
+time: Number | Milliseconds since the start.
+
+[ResponseCode]
+code: Number | Status code, like 200.
+name: String | Reason phrase, like Not Found.
+
+[Request]
+method: String | HTTP method; assignable in pre scripts.
+url: Url | Address of the request.
+headers: RequestHeaders | Headers, in any case.
+body: Body | Body of the request.
+name: String | Name of the request.
+addHeader({ key, value }): Any = addHeader({ key: "$", value: "" }) | Add a header.
+upsertHeader({ key, value }): Any = upsertHeader({ key: "$", value: "" }) | Add a header or replace it.
+removeHeader("header"): Any | Remove a header.
+getHeaders(): Any | Every header, as an object.
+
+[Url]
+toString(): String | The whole address.
+getHost(): String | Host name.
+getPath(): String | Path, without the query.
+getPathWithQuery(): String | Path and query.
+getQueryString(): String | Query string.
+query: List | Query parameters.
+update(text): Any | Change the address.
+addQueryParams(params): Any = addQueryParams([{ key: "$", value: "" }]) | Add query parameters.
+removeQueryParams(names): Any | Remove query parameters.
+protocol: String | http or https.
+host: Array | Parts of the host name.
+path: Array | Parts of the path.
+
+[Body]
+raw: String | Body as text; assignable in pre scripts.
+mode: String | raw, or undefined without a body.
+update(text): Any | Change the body.
+isEmpty(): Any | Whether there is no body.
+toString(): String | Body as text.
+
+[List]
+get(name): String = get("$") | Value of an item.
+has(name): Any = has("$") | Whether the item exists.
+one(name): Any = one("$") | The item, with key and value.
+all(): Array | Every item.
+toObject(): Any | Every item, as an object.
+count(): Number | How many items.
+each(callback): Any = each((item) => $) | Run for each item.
+map(callback): Array = map((item) => $) | Change each item.
+filter(callback): Array = filter((item) => $) | Keep some items.
+find(callback): Any = find((item) => $) | First item that matches.
+add({ key, value }): Any = add({ key: "$", value: "" }) | Add an item.
+upsert({ key, value }): Any = upsert({ key: "$", value: "" }) | Add an item or replace it.
+remove(name): Any = remove("$") | Remove an item.
+clear(): Any | Remove every item.
+
+[ResponseHeaders < List]
+get("response header"): String | Value of a header.
+has("response header"): Any | Whether the header exists.
+
+[RequestHeaders < List]
+get("header"): String | Value of a header.
+has("header"): Any | Whether the header exists.
+remove("header"): Any | Remove a header.
+
+[Cookies < List]
+get("cookie"): String | Value of a cookie.
+has("cookie"): Any | Whether the cookie exists.
+
+[Info]
+requestName: String | Name of the request.
+requestId: String | Id of the request.
+eventName: String | prerequest or test.
+iteration: Number | Number of the current iteration, from 0.
+iterationCount: Number | How many iterations will run.
+
+[Row]
+get(column): String = get("$") | Value of a column.
+has(column): Any = has("$") | Whether the column exists.
+toObject(): Any | The whole row, as an object.
+
+[Execution]
+setNextRequest("request"): Any | Request the runner sends next; null stops it.
+skipRequest(): Any | In a pre script, do not send the request.
+
+[Visualizer]
+set(template, data): Any = set(`$`, { response: pm.response.json() }) | Show a page made with a Handlebars template.
+clear(): Any | Show nothing.
+
+[Postman]
+setEnvironmentVariable("variable", value): Any = setEnvironmentVariable("$", ) | Old form of pm.environment.set.
+getEnvironmentVariable("variable"): String | Old form of pm.environment.get.
+clearEnvironmentVariable("variable"): Any | Old form of pm.environment.unset.
+setGlobalVariable("variable", value): Any = setGlobalVariable("$", ) | Old form of pm.globals.set.
+getGlobalVariable("variable"): String | Old form of pm.globals.get.
+clearGlobalVariable("variable"): Any | Old form of pm.globals.unset.
+setNextRequest("request"): Any | Old form of pm.execution.setNextRequest.
+getResponseHeader("response header"): String | Old form of pm.response.headers.get.
+getResponseCookie("cookie"): Any | Old form of pm.cookies.one.
+
+[Chain]
+to: @ | Reads better.
+be: @ | Reads better.
+been: @ | Reads better.
+is: @ | Reads better.
+that: @ | Reads better.
+which: @ | Reads better.
+and: @ | Chain another assertion.
+has: @ | Reads better.
+have: @ | Reads better.
+with: @ | Reads better.
+at: @ | Reads better.
+of: @ | Reads better.
+same: @ | Reads better.
+not: @ | The opposite of what follows.
+deep: @ | Compare the content of objects and arrays.
+nested: @ | Accept paths like user.address.city.
+own: @ | Only properties of the object itself.
+any: @ | At least one of the keys.
+all: @ | Every key.
+ordered: @ | Members in the same order.
+
+[Expectation < Chain]
+equal(value): @ | Strictly equal, as ===.
+eql(value): @ | Same content, for objects and arrays.
+a("type"): @ | Check the type.
+an("type"): @ | Check the type.
+include(value): @ | Contains a text, an item or these properties.
+contain(value): @ | The same as include.
+property("property"): @ | Has a property; the chain continues with its value.
+nestedProperty("path"): @ | Has a property at a path like user.city.
+ownProperty("property"): @ | Has its own property.
+keys("property"): @ | Has exactly these keys.
+members(list): @ = members([$]) | Has exactly these items.
+oneOf(list): @ = oneOf([$]) | Is one of these values.
+lengthOf(count): @ | Has this many characters, items or keys.
+length: @ | Compare the length, as in length.above(2).
+above(number): @ | Greater than.
+least(number): @ | Greater than or equal to, as in at.least(1).
+below(number): @ | Less than.
+most(number): @ | Less than or equal to, as in at.most(10).
+within(low, high): @ | Between two numbers.
+closeTo(number, delta): @ | Close to a number.
+match(pattern): @ = match(/$/) | Matches a regular expression.
+string(text): @ | Contains this text.
+instanceOf(constructor): @ | Is an instance of a class.
+satisfy(callback): @ = satisfy((value) => $) | The function returns true.
+throw(message): @ | The function throws.
+respondTo(method): @ | Has this method.
+ok: @ | Is truthy.
+true: @ | Is true.
+false: @ | Is false.
+null: @ | Is null.
+undefined: @ | Is undefined.
+NaN: @ | Is not a number.
+exist: @ | Is neither null nor undefined.
+empty: @ | Has no characters, items or keys.
+finite: @ | Is a finite number.
+
+[ResponseExpectation < Chain]
+status(code): @ | Status code, or reason phrase as text.
+header("response header", value): @ = header("$") | Has a header, with a value if given.
+body(text): @ | Has this body, as text, object or regular expression.
+jsonBody("path", value): @ = jsonBody("$") | Has a value at this path of the JSON.
+jsonSchema(schema): @ | Matches a JSON Schema.
+responseTime: Expectation | Compare the time, as in responseTime.below(500).
+ok: @ | Status 200.
+success: @ | Status 2xx.
+redirection: @ | Status 3xx.
+clientError: @ | Status 4xx.
+serverError: @ | Status 5xx.
+error: @ | Status 4xx or 5xx.
+info: @ | Status 1xx.
+accepted: @ | Status 202.
+withoutContent: @ | Status 204.
+badRequest: @ | Status 400.
+unauthorized: @ | Status 401.
+forbidden: @ | Status 403.
+notFound: @ | Status 404.
+notAcceptable: @ | Status 406.
+rateLimited: @ | Status 429.
+json: @ | The body is JSON.
+withBody: @ | There is a body.
+
+[Assert]
+equal(actual, expected): Any | Equal, as ==.
+strictEqual(actual, expected): Any | Equal, as ===.
+deepEqual(actual, expected): Any | Same content.
+notEqual(actual, expected): Any | Different, as !=.
+isTrue(value): Any | Is true.
+isFalse(value): Any | Is false.
+isNull(value): Any | Is null.
+isDefined(value): Any | Is not undefined.
+exists(value): Any | Is neither null nor undefined.
+isArray(value): Any | Is an array.
+isObject(value): Any | Is an object.
+isString(value): Any | Is text.
+isNumber(value): Any | Is a number.
+include(whole, part): Any | Contains a text or an item.
+match(text, pattern): Any | Matches a regular expression.
+property(object, name): Any | Has a property.
+lengthOf(value, count): Any | Has this length.
+isAbove(value, bound): Any | Greater than.
+isBelow(value, bound): Any | Less than.
+isEmpty(value): Any | Has no content.
+oneOf(value, list): Any | Is one of these values.
+throws(callback): Any = throws(() => $) | The function throws.
+fail(message): Any | Fail now.
+
+[Console]
+log(value): Any | Write to the Console section.
+info(value): Any | Write as information.
+warn(value): Any | Write as a warning.
+error(value): Any | Write as an error.
+debug(value): Any | Write as debug.
+
+[JSON]
+parse(text): Any | Read JSON text.
+stringify(value): String | Write a value as JSON text.
+
+[Math]
+round(number): Number | Nearest integer.
+floor(number): Number | Round down.
+ceil(number): Number | Round up.
+max(a, b): Number | The greatest.
+min(a, b): Number | The smallest.
+abs(number): Number | Without the sign.
+random(): Number | Between 0 and 1.
+
+[ObjectStatic]
+keys(object): Array<String> | Names of the properties.
+values(object): Array | Values of the properties.
+entries(object): Array | Pairs of name and value.
+assign(target, source): Any | Copy properties.
+fromEntries(pairs): Any | Object from pairs of name and value.
+
+[ArrayStatic]
+isArray(value): Any | Whether it is an array.
+from(value): Array | Array from something iterable.
+
+[DateStatic]
+now(): Number | Milliseconds since 1970.
+parse(text): Number | Milliseconds of a date.
+
+[Date]
+toISOString(): String | Date as 2026-01-31T12:00:00.000Z.
+getTime(): Number | Milliseconds since 1970.
+getFullYear(): Number | Year.
+getMonth(): Number | Month, from 0.
+getDate(): Number | Day of the month.
+getHours(): Number | Hour.
+setDate(day): Number | Change the day of the month.
+toString(): String | Date as text.
+
+[PromiseStatic]
+all(promises): Any | Wait for all of them.
+resolve(value): Any | A promise already done.
+
+[Promise]
+then(callback): Any = then((result) => $) | Continue when it is done.
+catch(callback): Any = catch((error) => $) | Handle the error.
+
+[String]
+length: Number | How many characters.
+includes(text): Any | Whether it contains a text.
+startsWith(text): Any | Whether it starts with a text.
+endsWith(text): Any | Whether it ends with a text.
+split(separator): Array<String> = split("$") | Cut into a list.
+replace(search, text): String | Replace the first match.
+replaceAll(search, text): String | Replace every match.
+slice(start, end): String | Part of the text.
+substring(start, end): String | Part of the text.
+trim(): String | Without spaces around.
+toLowerCase(): String | In lower case.
+toUpperCase(): String | In upper case.
+indexOf(text): Number | Position of a text, or -1.
+match(pattern): Array = match(/$/) | Matches of a regular expression.
+padStart(length, text): String | Fill at the start.
+
+[Number]
+toFixed(digits): String | Text with this many decimals.
+toString(): String | As text.
+
+[Array]
+length: Number | How many items.
+map(callback): Array = map((item) => $) | Change each item.
+filter(callback): Same = filter((item) => $) | Keep some items.
+find(callback): Item = find((item) => $) | First item that matches.
+findIndex(callback): Number = findIndex((item) => $) | Position of the first match, or -1.
+forEach(callback): Any = forEach((item) => {\n  $\n}) | Run for each item.
+some(callback): Any = some((item) => $) | Whether at least one matches.
+every(callback): Any = every((item) => $) | Whether all match.
+includes(value): Any | Whether it contains a value.
+join(separator): String = join("$") | One text with every item.
+reduce(callback, initial): Any = reduce((total, item) => $, 0) | Combine every item.
+slice(start, end): Same | Part of the list.
+sort(callback): Same = sort((a, b) => $) | Sort the list.
+reverse(): Same | In the opposite order.
+concat(list): Same | Join two lists.
+flatMap(callback): Array = flatMap((item) => $) | Change each item and flatten.
+at(index): Item | Item at a position; -1 is the last.
+push(value): Number | Add to the end.
+pop(): Item | Remove the last one.
+shift(): Item | Remove the first one.
+indexOf(value): Number | Position of a value, or -1.
+
+[Lodash]
+get(object, path): Any = get($, "") | Value at a path, without errors.
+find(list, match): Any | First item that matches.
+filter(list, match): Array | Items that match.
+map(list, field): Array | One field of each item.
+sortBy(list, field): Array | Sort by a field.
+orderBy(list, fields, orders): Array | Sort by fields, asc or desc.
+groupBy(list, field): Any | Group by a field.
+keyBy(list, field): Any | Object by a field.
+countBy(list, field): Any | Count by a field.
+uniq(list): Array | Without repeated items.
+uniqBy(list, field): Array | Without repeated fields.
+difference(list, other): Array | Items that are not in the other list.
+intersection(list, other): Array | Items in both lists.
+chunk(list, size): Array | Cut into lists of this size.
+flatten(list): Array | Remove one level.
+compact(list): Array | Without empty values.
+first(list): Any | First item.
+last(list): Any | Last item.
+sample(list): Any | A random item.
+shuffle(list): Array | Random order.
+random(low, high): Number | A random number.
+range(start, end): Array | List of numbers.
+times(count, callback): Array = times($, (index) => index) | Run several times.
+sum(list): Number | Add every number.
+sumBy(list, field): Number | Add a field.
+meanBy(list, field): Number | Average of a field.
+maxBy(list, field): Any | Item with the greatest field.
+minBy(list, field): Any | Item with the smallest field.
+pick(object, names): Any | Only these properties.
+omit(object, names): Any | Without these properties.
+merge(object, other): Any | Merge deeply.
+cloneDeep(value): Any | Deep copy.
+isEqual(value, other): Any | Same content.
+isEmpty(value): Any | Has no content.
+has(object, path): Any | Whether the path exists.
+set(object, path, value): Any | Change the value at a path.
+each(list, callback): Any = each($, (item) => {}) | Run for each item.
+camelCase(text): String | As camelCase.
+kebabCase(text): String | As kebab-case.
+snakeCase(text): String | As snake_case.
+capitalize(text): String | First letter in upper case.
+padStart(text, length, fill): String | Fill at the start.
+
+[CryptoJS]
+SHA256(message): WordArray | SHA-256 hash.
+SHA1(message): WordArray | SHA-1 hash.
+SHA512(message): WordArray | SHA-512 hash.
+MD5(message): WordArray | MD5 hash.
+HmacSHA256(message, key): WordArray | Signature with HMAC SHA-256.
+HmacSHA1(message, key): WordArray | Signature with HMAC SHA-1.
+HmacSHA512(message, key): WordArray | Signature with HMAC SHA-512.
+HmacMD5(message, key): WordArray | Signature with HMAC MD5.
+AES: Cipher | AES encryption.
+enc: Encodings | Hex, Base64 and Utf8.
+PBKDF2(password, salt, options): WordArray | Key from a password.
+
+[WordArray]
+toString(encoder): String = toString($) | As text: hexadecimal, or CryptoJS.enc.Base64.
+
+[Cipher]
+encrypt(message, key): Any | Encrypt.
+decrypt(text, key): WordArray | Decrypt.
+
+[Encodings]
+Hex: Encoding | Hexadecimal.
+Base64: Encoding | Base64.
+Utf8: Encoding | UTF-8 text.
+
+[Encoding]
+parse(text): WordArray | Read the text.
+stringify(words): String | Write as text.
+
+[MomentStatic]
+utc(): Moment | Now, in UTC.
+unix(seconds): Moment | From seconds since 1970.
+
+[Moment]
+format(pattern): String = format("$") | As text, like YYYY-MM-DD.
+add(amount, unit): Moment = add($, "days") | Move forward.
+subtract(amount, unit): Moment = subtract($, "days") | Move back.
+toISOString(): String | Date as 2026-01-31T12:00:00.000Z.
+unix(): Number | Seconds since 1970.
+valueOf(): Number | Milliseconds since 1970.
+diff(other, unit): Number = diff($, "minutes") | Difference between two dates.
+startOf(unit): Moment = startOf("$") | Start of the day, month or other unit.
+endOf(unit): Moment = endOf("$") | End of the day, month or other unit.
+isBefore(other): Any | Whether it is before.
+isAfter(other): Any | Whether it is after.
+
+[Uuid]
+v4(): String | A random UUID.

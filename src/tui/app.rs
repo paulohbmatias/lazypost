@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::text::Line;
 
+use super::actions::Assist;
 use super::clipboard::Clipboard;
 use super::editor::Editor;
 use super::hits::Hits;
@@ -70,6 +71,7 @@ pub struct App {
     pub hits: Hits,
     pub sizes: Sizes,
     pub mouse: bool,
+    pub assist: Assist,
     pub(super) dragging: Option<Drag>,
     pub(super) last_click: Option<Click>,
 }
@@ -119,6 +121,7 @@ impl App {
             hits: Hits::default(),
             sizes: Sizes::default(),
             mouse: true,
+            assist: Assist::default(),
             dragging: None,
             last_click: None,
         };

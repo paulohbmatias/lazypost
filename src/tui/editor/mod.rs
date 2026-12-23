@@ -1,5 +1,6 @@
 mod buffer;
 mod command;
+mod complete;
 mod fold;
 mod history;
 mod hover;

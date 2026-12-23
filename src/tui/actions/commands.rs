@@ -50,6 +50,9 @@ impl App {
             "duplicate" | "copy" => self.duplicate_request(),
             "mkdir" => self.create_folder(argument),
             "set" if matches!(argument, "mouse" | "nomouse") => self.set_mouse(argument == "mouse"),
+            "set" if matches!(argument, "complete" | "nocomplete") => {
+                self.set_complete(argument == "complete")
+            }
             "theme" | "colorscheme" | "colo" => self.theme_command(argument),
             "workspace" | "ws" => self.workspace_command(argument),
             "bd" | "bdelete" => self.close_tab(),
@@ -276,6 +279,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     (
         ":set mouse, :set nomouse",
         "use the mouse, or leave it to the terminal",
+    ),
+    (
+        ":set complete, :set nocomplete",
+        "suggest while you type, or only with <C-Space>",
     ),
     (":menu", "open the main menu"),
     (

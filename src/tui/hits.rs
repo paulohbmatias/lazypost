@@ -30,6 +30,7 @@ pub enum Target {
     Dismiss,
     Popup,
     PopupRow(usize),
+    Suggestion(usize),
 }
 
 #[derive(Debug, Default)]

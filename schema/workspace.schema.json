@@ -6,28 +6,36 @@
   "additionalProperties": false,
   "properties": {
     "name": {
-      "type": "string"
+      "type": "string",
+      "description": "Name of the collection."
     },
     "default_env": {
-      "type": "string"
+      "type": "string",
+      "description": "Environment used the first time the workspace is opened."
     },
     "vars": {
-      "$ref": "request.schema.json#/$defs/keyValues"
+      "$ref": "request.schema.json#/$defs/keyValues",
+      "description": "Variables of the collection."
     },
     "headers": {
-      "$ref": "request.schema.json#/$defs/keyValues"
+      "$ref": "request.schema.json#/$defs/keyValues",
+      "description": "Headers sent with every request."
     },
     "auth": {
-      "$ref": "request.schema.json#/$defs/auth"
+      "$ref": "request.schema.json#/$defs/auth",
+      "description": "Auth inherited by every request."
     },
     "scripts": {
-      "$ref": "request.schema.json#/$defs/scripts"
+      "$ref": "request.schema.json#/$defs/scripts",
+      "description": "JavaScript run for every request."
     },
     "options": {
-      "$ref": "request.schema.json#/$defs/options"
+      "$ref": "request.schema.json#/$defs/options",
+      "description": "Options for every request."
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "Notes about the collection, in Markdown."
     },
     "postman": {
       "description": "Postman collection fields kept for a lossless export."

@@ -1,5 +1,6 @@
 mod action;
 mod commands;
+mod completing;
 mod cookies;
 mod editing;
 mod files;
@@ -21,6 +22,7 @@ mod yank;
 
 pub use action::Action;
 pub use commands::COMMANDS;
+pub use completing::Assist;
 pub use tabs::OpenTab;
 
 use super::app::App;

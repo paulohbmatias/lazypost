@@ -39,6 +39,9 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
   Edit them right inside lazypost with a built-in Vim editor (`i`) that validates the YAML
   as you type, in your own `$EDITOR` (`e`) or in another window: the workspace reloads by
   itself when files change.
+- **Smart autocomplete.** Fields, values, headers, variables, files and the whole Postman API,
+  plus the real fields of the last response inside your scripts. See
+  [Autocomplete](docs/completion.md).
 - **Variables everywhere.** `{{name}}` works in the URL, query, headers, auth and body,
   resolved from the collection, the active environment, runtime values set by scripts and
   request-local `vars`. Dynamic values like `{{$uuid}}` and `{{$env.TOKEN}}` are built in.
@@ -204,6 +207,7 @@ scripts:
 | [Scripting](docs/scripting.md) | the Postman `pm` API, tests, libraries, differences |
 | [Streaming](docs/streaming.md) | server-sent events, WebSocket and gRPC |
 | [Keys and commands](docs/keys.md) | full keymap, leader menu, `:` commands |
+| [Autocomplete](docs/completion.md) | keys, what is suggested and where |
 | [Import and export](docs/import-export.md) | Postman, OpenAPI, Insomnia, curl, code in 12 formats |
 | [Workspaces, tabs and sessions](docs/workspaces.md) | open tabs, recent workspaces, what is saved |
 | [Themes](docs/themes.md) | color themes, live preview, where the choice is saved |

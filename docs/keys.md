@@ -257,6 +257,9 @@ indentation and indent after `key:`, `- key:` and block markers such as `|`, `<T
 two spaces and `<BS>` removes them together, `<C-w>` deletes a word and `<C-u>` the line.
 Text pasted from the terminal is inserted as it is, without re-indenting.
 
+Suggestions appear while you type: `<Tab>` accepts, `<C-n>`/`<C-p>` choose, `<C-e>` closes and
+`<C-Space>` opens. See [Autocomplete](completion.md).
+
 Yanks and deletes go to the system clipboard, and `p` pastes what you copied elsewhere,
 like `clipboard=unnamedplus` in Neovim.
 

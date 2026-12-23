@@ -1,4 +1,5 @@
 pub mod buffer;
+mod completion;
 mod editor;
 mod explorer;
 pub mod frame;
@@ -25,6 +26,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         frame.area(),
     );
     app.hits.clear();
+    app.assist.anchor(None);
     let areas = Areas::compute(frame.area(), app.show_explorer, &app.sizes);
     header::render(frame, areas.header, app);
     header::render_tabs(frame, areas.tabs, app);
@@ -37,6 +39,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     statusline::render_status(frame, areas.status, app);
     statusline::render_command_line(frame, areas.command, app);
     overlays::render(frame, frame.area(), app);
+    completion::render(frame, frame.area(), app);
 }
 
 fn register_edges(app: &App, areas: &Areas) {

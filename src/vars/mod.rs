@@ -5,6 +5,7 @@ mod template;
 
 use indexmap::IndexMap;
 
+pub use dynamic::{names as dynamic_names, resolve as dynamic_value};
 #[cfg(test)]
 use scope::RUNTIME_LAYER;
 pub use scope::{Scope, COLLECTION_LAYER, GLOBALS_LAYER, VAULT_PREFIX};

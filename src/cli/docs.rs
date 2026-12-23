@@ -35,6 +35,7 @@ macro_rules! guide {
 pub const GUIDES: &[Guide] = &[
     guide!("readme", "README.md"),
     guide!("keys", "docs/keys.md"),
+    guide!("completion", "docs/completion.md"),
     guide!("format", "docs/format.md"),
     guide!("variables", "docs/variables.md"),
     guide!("scripting", "docs/scripting.md"),

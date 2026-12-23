@@ -78,6 +78,7 @@ impl App {
 
     pub fn handle_paste(&mut self, text: &str) {
         self.ensure_settled();
+        self.assist.close();
         match self.mode {
             Mode::Command | Mode::Search | Mode::Prompt(_) => self.line.insert_str(text),
             Mode::Normal if self.editor_has_focus() => self.editor_paste(text),
@@ -96,6 +97,7 @@ impl App {
         }
         self.ensure_settled();
         self.dispatch_key(key);
+        self.drop_stale_suggestions();
         self.track_location();
     }
 

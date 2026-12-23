@@ -64,6 +64,7 @@ impl App {
         let env = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         let settings = Settings::load(self.settings_path.as_ref());
         self.mouse = settings.mouse.unwrap_or(true);
+        self.assist.automatic = settings.complete.unwrap_or(true);
         let wanted = env(icons::ICONS_VARIABLE).or(settings.icons);
         match wanted.as_deref().map(IconSet::named) {
             Some(Some(set)) => icons::set_icons(set),
@@ -124,6 +125,18 @@ impl App {
         self.mouse = enabled;
         let text = if enabled { "mouse on" } else { "mouse off" };
         self.remember_setting(text.to_string(), |settings| settings.mouse = Some(enabled));
+    }
+
+    pub fn set_complete(&mut self, enabled: bool) {
+        self.assist.automatic = enabled;
+        let text = if enabled {
+            "suggestions while you type"
+        } else {
+            "suggestions only with <C-Space>"
+        };
+        self.remember_setting(text.to_string(), |settings| {
+            settings.complete = Some(enabled)
+        });
     }
 
     fn remember_setting(&mut self, text: String, change: impl FnOnce(&mut Settings)) {

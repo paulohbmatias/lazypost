@@ -130,7 +130,9 @@ pub fn render_command_line(frame: &mut Frame, area: Rect, app: &App) {
     ]);
     frame.render_widget(Paragraph::new(line), area);
     let x = area.x + 1 + app.line.cursor_column();
-    frame.set_cursor_position(Position::new(x.min(area.right().saturating_sub(1)), area.y));
+    let caret = Position::new(x.min(area.right().saturating_sub(1)), area.y);
+    app.assist.anchor(Some(caret));
+    frame.set_cursor_position(caret);
 }
 
 fn notice_line(app: &App) -> Line<'static> {
@@ -148,7 +150,13 @@ fn notice_line(app: &App) -> Line<'static> {
 }
 
 fn hints(app: &App) -> Line<'static> {
-    let pairs: &[(&str, &str)] = if app.editor_has_focus() {
+    let pairs: &[(&str, &str)] = if app.assist.popup().is_some() {
+        &[
+            ("tab ⏎", "accept"),
+            ("<C-n> <C-p>", "choose"),
+            ("<C-e>", "close"),
+        ]
+    } else if app.editor_has_focus() {
         &[
             ("<C-s>", "save"),
             (":q", "close"),

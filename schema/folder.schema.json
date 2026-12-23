@@ -10,10 +10,12 @@
       "description": "Name shown in the explorer and exported to Postman."
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "Notes about the folder, in Markdown."
     },
     "vars": {
-      "$ref": "request.schema.json#/$defs/keyValues"
+      "$ref": "request.schema.json#/$defs/keyValues",
+      "description": "Variables for the requests in this folder."
     },
     "auth": {
       "$ref": "request.schema.json#/$defs/auth",

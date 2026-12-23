@@ -23,33 +23,40 @@
         "DELETE",
         "HEAD",
         "OPTIONS"
-      ]
+      ],
+      "description": "HTTP method. WebSocket and gRPC are recognized by the URL."
     },
     "url": {
       "type": "string",
-      "description": "Request URL. Supports {{variables}}."
+      "description": "Request URL: http, https, ws, wss, grpc or grpcs. Supports {{variables}} and :path segments."
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "Notes about the request, in Markdown."
     },
     "vars": {
-      "$ref": "#/$defs/keyValues"
+      "$ref": "#/$defs/keyValues",
+      "description": "Variables of this request only; they win over the environment."
     },
     "path_vars": {
       "$ref": "#/$defs/keyValues",
       "description": "Values for :name segments in the URL path, as in Postman."
     },
     "query": {
-      "$ref": "#/$defs/keyValues"
+      "$ref": "#/$defs/keyValues",
+      "description": "Query string parameters."
     },
     "headers": {
-      "$ref": "#/$defs/keyValues"
+      "$ref": "#/$defs/keyValues",
+      "description": "Headers to send."
     },
     "auth": {
-      "$ref": "#/$defs/auth"
+      "$ref": "#/$defs/auth",
+      "description": "How to authenticate. Without it, the closest folder.yaml or lazypost.yaml decides."
     },
     "body": {
-      "$ref": "#/$defs/body"
+      "$ref": "#/$defs/body",
+      "description": "Body to send: one of json, raw, form, multipart, file or graphql."
     },
     "messages": {
       "type": "array",
@@ -77,10 +84,12 @@
       }
     },
     "scripts": {
-      "$ref": "#/$defs/scripts"
+      "$ref": "#/$defs/scripts",
+      "description": "JavaScript run before the request and after the response."
     },
     "options": {
-      "$ref": "#/$defs/options"
+      "$ref": "#/$defs/options",
+      "description": "Timeout, redirects, TLS and proxy."
     },
     "postman": {
       "description": "Postman fields lazypost keeps for a lossless export: ids, saved responses, extra settings."
@@ -106,7 +115,8 @@
       "additionalProperties": false,
       "properties": {
         "bearer": {
-          "type": "string"
+          "type": "string",
+          "description": "Token sent as Authorization: Bearer."
         },
         "basic": {
           "type": "object",
@@ -116,12 +126,15 @@
           ],
           "properties": {
             "username": {
-              "type": "string"
+              "type": "string",
+              "description": "User name."
             },
             "password": {
-              "type": "string"
+              "type": "string",
+              "description": "Password."
             }
-          }
+          },
+          "description": "User name and password sent with HTTP Basic."
         },
         "apikey": {
           "type": "object",
@@ -132,19 +145,26 @@
           ],
           "properties": {
             "name": {
-              "type": "string"
+              "type": "string",
+              "description": "Header or parameter name.",
+              "examples": [
+                "X-Api-Key"
+              ]
             },
             "value": {
-              "type": "string"
+              "type": "string",
+              "description": "The key."
             },
             "in": {
               "enum": [
                 "header",
                 "query"
               ],
-              "default": "header"
+              "default": "header",
+              "description": "Where the key goes."
             }
-          }
+          },
+          "description": "A key sent in a header or in the query string."
         },
         "none": {
           "type": "boolean",
@@ -152,47 +172,477 @@
         },
         "oauth2": {
           "type": "object",
-          "description": "accessToken, or grant_type, accessTokenUrl, authUrl, clientId, clientSecret, scope, username, password, redirect_uri to fetch one; addTokenTo (header|queryParams), headerPrefix",
+          "description": "OAuth 2: a token you already have, or how to fetch one.",
+          "properties": {
+            "grant_type": {
+              "type": "string",
+              "description": "How the token is obtained.",
+              "enum": [
+                "client_credentials",
+                "password_credentials",
+                "authorization_code",
+                "authorization_code_with_pkce",
+                "implicit"
+              ]
+            },
+            "accessTokenUrl": {
+              "type": "string",
+              "description": "Address that returns the token."
+            },
+            "authUrl": {
+              "type": "string",
+              "description": "Sign-in page, for the flows that open the browser."
+            },
+            "clientId": {
+              "type": "string",
+              "description": "Client id registered with the provider."
+            },
+            "clientSecret": {
+              "type": "string",
+              "description": "Client secret registered with the provider."
+            },
+            "scope": {
+              "type": "string",
+              "description": "Permissions to ask for, separated by spaces."
+            },
+            "username": {
+              "type": "string",
+              "description": "User name, for password_credentials."
+            },
+            "password": {
+              "type": "string",
+              "description": "Password, for password_credentials."
+            },
+            "redirect_uri": {
+              "type": "string",
+              "description": "Callback address on this computer.",
+              "default": "http://localhost:8765/callback",
+              "examples": [
+                "http://localhost:8765/callback"
+              ]
+            },
+            "client_authentication": {
+              "type": "string",
+              "description": "How the client id and secret are sent.",
+              "enum": [
+                "header",
+                "body"
+              ],
+              "default": "header"
+            },
+            "challengeAlgorithm": {
+              "type": "string",
+              "description": "PKCE challenge.",
+              "enum": [
+                "S-256",
+                "plain"
+              ],
+              "default": "S-256"
+            },
+            "audience": {
+              "type": "string",
+              "description": "API the token is for, when the provider asks for it."
+            },
+            "resource": {
+              "type": "string",
+              "description": "Resource the token is for, when the provider asks for it."
+            },
+            "state": {
+              "type": "string",
+              "description": "Value checked when the browser comes back."
+            },
+            "refreshTokenUrl": {
+              "type": "string",
+              "description": "Address that renews the token, if it is another one."
+            },
+            "accessToken": {
+              "type": "string",
+              "description": "A token you already have; nothing is fetched."
+            },
+            "addTokenTo": {
+              "type": "string",
+              "description": "Where the token goes.",
+              "enum": [
+                "header",
+                "queryParams"
+              ],
+              "default": "header"
+            },
+            "headerPrefix": {
+              "type": "string",
+              "description": "Word before the token.",
+              "default": "Bearer",
+              "examples": [
+                "Bearer"
+              ]
+            },
+            "authRequestParams": {
+              "type": "array",
+              "description": "Extra parameters of the sign-in page, as Postman stores them."
+            },
+            "tokenRequestParams": {
+              "type": "array",
+              "description": "Extra parameters of the token request, as Postman stores them."
+            },
+            "refreshRequestParams": {
+              "type": "array",
+              "description": "Extra parameters of the renewal, as Postman stores them."
+            }
+          },
           "additionalProperties": {}
         },
         "digest": {
           "type": "object",
-          "description": "username, password, and optional realm, nonce, algorithm, qop, opaque",
+          "description": "HTTP Digest: the challenge is answered automatically.",
+          "properties": {
+            "username": {
+              "type": "string",
+              "description": "User name."
+            },
+            "password": {
+              "type": "string",
+              "description": "Password."
+            },
+            "realm": {
+              "type": "string",
+              "description": "Realm, to skip the challenge."
+            },
+            "nonce": {
+              "type": "string",
+              "description": "Nonce, to skip the challenge."
+            },
+            "algorithm": {
+              "type": "string",
+              "description": "Hash of the answer.",
+              "enum": [
+                "MD5",
+                "MD5-sess",
+                "SHA-256",
+                "SHA-256-sess"
+              ],
+              "default": "MD5"
+            },
+            "qop": {
+              "type": "string",
+              "description": "Quality of protection.",
+              "examples": [
+                "auth",
+                "auth-int"
+              ]
+            },
+            "opaque": {
+              "type": "string",
+              "description": "Opaque value from the challenge."
+            }
+          },
           "additionalProperties": {}
         },
         "awsv4": {
           "type": "object",
-          "description": "accessKey, secretKey, region, service, sessionToken",
+          "description": "AWS Signature Version 4.",
+          "properties": {
+            "accessKey": {
+              "type": "string",
+              "description": "Access key id."
+            },
+            "secretKey": {
+              "type": "string",
+              "description": "Secret access key."
+            },
+            "region": {
+              "type": "string",
+              "description": "AWS region.",
+              "examples": [
+                "us-east-1",
+                "us-west-2",
+                "sa-east-1",
+                "eu-west-1",
+                "eu-central-1"
+              ]
+            },
+            "service": {
+              "type": "string",
+              "description": "AWS service.",
+              "examples": [
+                "execute-api",
+                "s3",
+                "lambda",
+                "sqs",
+                "sns",
+                "dynamodb"
+              ]
+            },
+            "sessionToken": {
+              "type": "string",
+              "description": "Token of temporary credentials."
+            },
+            "addAuthDataToQuery": {
+              "type": "boolean",
+              "description": "Sign the query string instead of the headers.",
+              "default": false
+            }
+          },
           "additionalProperties": {}
         },
         "jwt": {
           "type": "object",
-          "description": "algorithm, secret or privateKey, payload, header, addTokenTo, headerPrefix, queryParamKey",
+          "description": "A JSON Web Token signed on every request.",
+          "properties": {
+            "algorithm": {
+              "type": "string",
+              "description": "Signature algorithm.",
+              "enum": [
+                "HS256",
+                "HS384",
+                "HS512",
+                "RS256",
+                "RS384",
+                "RS512",
+                "PS256",
+                "PS384",
+                "PS512",
+                "ES256",
+                "ES384",
+                "ES512"
+              ]
+            },
+            "secret": {
+              "type": "string",
+              "description": "Secret, for the HS algorithms."
+            },
+            "privateKey": {
+              "type": "string",
+              "description": "Private key in PEM, for the other algorithms."
+            },
+            "payload": {
+              "description": "Claims of the token."
+            },
+            "header": {
+              "description": "Extra fields of the token header."
+            },
+            "addTokenTo": {
+              "type": "string",
+              "description": "Where the token goes.",
+              "enum": [
+                "header",
+                "queryParam"
+              ],
+              "default": "header"
+            },
+            "headerPrefix": {
+              "type": "string",
+              "description": "Word before the token.",
+              "default": "Bearer",
+              "examples": [
+                "Bearer"
+              ]
+            },
+            "queryParamKey": {
+              "type": "string",
+              "description": "Parameter name when the token goes in the query.",
+              "default": "token"
+            }
+          },
           "additionalProperties": {}
         },
         "oauth1": {
           "type": "object",
-          "description": "consumerKey, consumerSecret, token, tokenSecret, signatureMethod, addParamsToHeader, ...",
+          "description": "OAuth 1.0a.",
+          "properties": {
+            "consumerKey": {
+              "type": "string",
+              "description": "Consumer key."
+            },
+            "consumerSecret": {
+              "type": "string",
+              "description": "Consumer secret."
+            },
+            "token": {
+              "type": "string",
+              "description": "Access token."
+            },
+            "tokenSecret": {
+              "type": "string",
+              "description": "Access token secret."
+            },
+            "signatureMethod": {
+              "type": "string",
+              "description": "Signature method.",
+              "enum": [
+                "HMAC-SHA1",
+                "HMAC-SHA256",
+                "HMAC-SHA512",
+                "RSA-SHA1",
+                "RSA-SHA256",
+                "RSA-SHA512",
+                "PLAINTEXT"
+              ],
+              "default": "HMAC-SHA1"
+            },
+            "privateKey": {
+              "type": "string",
+              "description": "Private key in PEM, for the RSA methods."
+            },
+            "addParamsToHeader": {
+              "type": "boolean",
+              "description": "Send the parameters in the Authorization header."
+            },
+            "realm": {
+              "type": "string",
+              "description": "Realm of the header."
+            }
+          },
           "additionalProperties": {}
         },
         "hawk": {
           "type": "object",
-          "description": "authId, authKey, algorithm, user, nonce, extraData, app, delegation",
+          "description": "Hawk authentication.",
+          "properties": {
+            "authId": {
+              "type": "string",
+              "description": "Hawk id."
+            },
+            "authKey": {
+              "type": "string",
+              "description": "Hawk key."
+            },
+            "algorithm": {
+              "type": "string",
+              "description": "Hash algorithm.",
+              "enum": [
+                "sha256",
+                "sha1"
+              ],
+              "default": "sha256"
+            },
+            "user": {
+              "type": "string",
+              "description": "User name."
+            },
+            "nonce": {
+              "type": "string",
+              "description": "Fixed nonce instead of a random one."
+            },
+            "extraData": {
+              "type": "string",
+              "description": "The ext field."
+            },
+            "app": {
+              "type": "string",
+              "description": "Application id."
+            },
+            "delegation": {
+              "type": "string",
+              "description": "The dlg field."
+            }
+          },
           "additionalProperties": {}
         },
         "edgegrid": {
           "type": "object",
-          "description": "accessToken, clientToken, clientSecret, baseURL, headersToSign, maxBodySize",
+          "description": "Akamai EdgeGrid.",
+          "properties": {
+            "accessToken": {
+              "type": "string",
+              "description": "Access token."
+            },
+            "clientToken": {
+              "type": "string",
+              "description": "Client token."
+            },
+            "clientSecret": {
+              "type": "string",
+              "description": "Client secret."
+            },
+            "baseURL": {
+              "type": "string",
+              "description": "Host used in the signature."
+            },
+            "headersToSign": {
+              "type": "string",
+              "description": "Header names, separated by commas."
+            },
+            "maxBodySize": {
+              "type": "string",
+              "description": "Bytes of the body to sign."
+            }
+          },
           "additionalProperties": {}
         },
         "ntlm": {
           "type": "object",
-          "description": "username, password, domain, workstation (kept for export, not sent yet)",
+          "description": "Windows NTLMv2.",
+          "properties": {
+            "username": {
+              "type": "string",
+              "description": "User name; DOMAIN\\user works too."
+            },
+            "password": {
+              "type": "string",
+              "description": "Password."
+            },
+            "domain": {
+              "type": "string",
+              "description": "Windows domain."
+            },
+            "workstation": {
+              "type": "string",
+              "description": "Name of this computer."
+            }
+          },
           "additionalProperties": {}
         },
         "asap": {
           "type": "object",
-          "description": "alg, kid, iss, aud, sub, privateKey, claims, exp",
+          "description": "Atlassian ASAP: a short-lived signed token.",
+          "properties": {
+            "alg": {
+              "type": "string",
+              "description": "Signature algorithm.",
+              "enum": [
+                "RS256",
+                "RS384",
+                "RS512",
+                "PS256",
+                "PS384",
+                "PS512",
+                "ES256",
+                "ES384",
+                "ES512"
+              ],
+              "default": "RS256"
+            },
+            "kid": {
+              "type": "string",
+              "description": "Key id."
+            },
+            "iss": {
+              "type": "string",
+              "description": "Issuer."
+            },
+            "aud": {
+              "type": "string",
+              "description": "Audience."
+            },
+            "sub": {
+              "type": "string",
+              "description": "Subject."
+            },
+            "privateKey": {
+              "type": "string",
+              "description": "Private key in PEM."
+            },
+            "claims": {
+              "description": "Extra claims."
+            },
+            "exp": {
+              "type": "string",
+              "description": "Seconds the token is valid for.",
+              "examples": [
+                "3600"
+              ]
+            }
+          },
           "additionalProperties": {}
         },
         "postman": {
@@ -208,10 +658,12 @@
           "description": "Any YAML value, sent as JSON."
         },
         "raw": {
-          "type": "string"
+          "type": "string",
+          "description": "Body as text."
         },
         "form": {
-          "$ref": "#/$defs/keyValues"
+          "$ref": "#/$defs/keyValues",
+          "description": "Form fields, sent as application/x-www-form-urlencoded."
         },
         "multipart": {
           "$ref": "#/$defs/keyValues",
@@ -229,18 +681,22 @@
           ],
           "properties": {
             "query": {
-              "type": "string"
+              "type": "string",
+              "description": "Query or mutation."
             },
             "variables": {
               "description": "An object, or JSON text as Postman stores it."
             },
             "operation_name": {
-              "type": "string"
+              "type": "string",
+              "description": "Operation to run when the query has several."
             }
-          }
+          },
+          "description": "GraphQL query with its variables."
         },
         "content_type": {
-          "type": "string"
+          "type": "string",
+          "description": "Content-Type of the body, instead of the default one."
         },
         "language": {
           "enum": [
@@ -285,7 +741,8 @@
         },
         "follow_redirects": {
           "type": "boolean",
-          "default": true
+          "default": true,
+          "description": "Follow 3xx answers."
         },
         "insecure": {
           "type": "boolean",
@@ -297,11 +754,15 @@
           "description": "PEM file with extra certificate authorities, relative to this file."
         },
         "certificate": {
-          "$ref": "#/$defs/clientCertificate"
+          "$ref": "#/$defs/clientCertificate",
+          "description": "Client certificate (mTLS)."
         },
         "proxy": {
           "type": "string",
-          "description": "http://, https:// or socks5:// address, or none to ignore the system proxy."
+          "description": "http://, https:// or socks5:// address, or none to ignore the system proxy.",
+          "examples": [
+            "none"
+          ]
         },
         "max_messages": {
           "type": "integer",
@@ -318,18 +779,27 @@
       "additionalProperties": false,
       "properties": {
         "key": {
-          "type": "string"
+          "type": "string",
+          "description": "Name of the item."
         },
-        "value": {},
+        "value": {
+          "description": "Value of the item."
+        },
         "disabled": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Keep the item but do not send it."
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "description": "Notes about the item."
         },
         "type": {
           "type": "string",
-          "description": "Postman item type: file for multipart files, number/boolean/any for typed variables."
+          "description": "Postman item type: file for multipart files, number/boolean/any for typed variables.",
+          "examples": [
+            "text",
+            "file"
+          ]
         },
         "content_type": {
           "type": "string",
@@ -360,16 +830,20 @@
       "description": "Client certificate (mTLS): cert and key in PEM, or a pfx/p12 file.",
       "properties": {
         "cert": {
-          "type": "string"
+          "type": "string",
+          "description": "Certificate in PEM, relative to this file."
         },
         "key": {
-          "type": "string"
+          "type": "string",
+          "description": "Private key in PEM, relative to this file."
         },
         "pfx": {
-          "type": "string"
+          "type": "string",
+          "description": "A pfx or p12 file with both, relative to this file."
         },
         "passphrase": {
-          "type": "string"
+          "type": "string",
+          "description": "Password of the pfx file or key."
         },
         "hosts": {
           "type": "array",

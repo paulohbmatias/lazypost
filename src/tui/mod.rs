@@ -2,6 +2,7 @@ mod actions;
 mod app;
 mod browser;
 mod clipboard;
+mod complete;
 mod content;
 mod editor;
 mod external;

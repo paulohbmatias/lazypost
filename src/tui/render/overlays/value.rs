@@ -85,6 +85,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: &ValueView) {
             line: &line,
         },
         &view.editor,
-    );
+    )
+    .text;
     app.hits.add(text, Target::Text(Surface::Value));
 }

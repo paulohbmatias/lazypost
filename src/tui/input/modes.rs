@@ -6,13 +6,16 @@ use crate::tui::mode::{Mode, Prompt};
 
 impl App {
     pub(super) fn command_key(&mut self, key: &KeyEvent) {
+        if self.assist_key(key) {
+            return;
+        }
         match self.line.handle(key) {
             LineEvent::Submit(text) => {
                 self.mode = Mode::Normal;
                 self.execute_command(&text);
             }
             LineEvent::Cancel => self.mode = Mode::Normal,
-            LineEvent::Changed | LineEvent::Ignored => {}
+            LineEvent::Changed | LineEvent::Ignored => self.follow_typing(key),
         }
     }
 
@@ -48,13 +51,14 @@ impl App {
                     self.delete_request(&path);
                 }
             }
+            _ if self.assist_key(key) => {}
             prompt => match self.line.handle(key) {
                 LineEvent::Submit(text) => {
                     self.mode = Mode::Normal;
                     self.answer_prompt(prompt, &text);
                 }
                 LineEvent::Cancel => self.mode = Mode::Normal,
-                LineEvent::Changed | LineEvent::Ignored => {}
+                LineEvent::Changed | LineEvent::Ignored => self.follow_typing(key),
             },
         }
     }

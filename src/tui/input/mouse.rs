@@ -55,6 +55,9 @@ impl App {
         } else {
             match event.kind {
                 MouseEventKind::Down(button) => {
+                    if self.press_suggestion(at) {
+                        return self.track_location();
+                    }
                     if matches!(self.mode, Mode::Prompt(_)) {
                         return self.press_dialog(at);
                     }
@@ -119,7 +122,7 @@ impl App {
             Target::ExplorerEdge => self.dragging = Some(Drag::ExplorerEdge),
             Target::SplitEdge => self.dragging = Some(Drag::SplitEdge),
             Target::Outside | Target::Dismiss => self.handle_key(key(KeyCode::Esc)),
-            Target::Popup | Target::Accept => {}
+            Target::Popup | Target::Accept | Target::Suggestion(_) => {}
             Target::PopupRow(row) => self.press_popup_row(row, count),
         }
     }
@@ -262,6 +265,10 @@ impl App {
             KeyCode::Up
         };
         let target = self.hits.at(at).map(|(_, target)| target);
+        if let Some(Target::Suggestion(_)) = target {
+            return self.assist.move_by(direction);
+        }
+        self.assist.close();
         if let Some(Target::Text(surface)) = target {
             let lines = direction * WHEEL_LINES as isize;
             self.with_editor(surface, |editor, _| editor.scroll_lines(lines));

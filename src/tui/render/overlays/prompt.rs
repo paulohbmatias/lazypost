@@ -131,7 +131,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, prompt: &Prompt) {
             .style(Style::new().bg(palette().surface)),
             field,
         );
-        frame.set_cursor_position(Position::new(field.x + 1 + cursor as u16, field.y));
+        let caret = Position::new(field.x + 1 + cursor as u16, field.y);
+        app.assist.anchor(Some(caret));
+        frame.set_cursor_position(caret);
     }
     let (color, accept_key, dismiss_key) = if dialog.asks_text {
         (palette().accent, "⏎", "esc")
