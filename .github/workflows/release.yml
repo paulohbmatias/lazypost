@@ -10,81 +10,25 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-musl
-            runner: ubuntu-24.04
-          - target: aarch64-unknown-linux-musl
-            runner: ubuntu-24.04-arm
-          - target: x86_64-apple-darwin
-            runner: macos-15
-          - target: aarch64-apple-darwin
-            runner: macos-15
-          - target: x86_64-pc-windows-msvc
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-      - name: Prepare the system
-        run: |
-          case "${{ matrix.target }}" in
-            *-linux-musl)
-              sudo apt-get update && sudo apt-get install -y musl-tools
-              echo "CC=musl-gcc" >> "$GITHUB_ENV" ;;
-            *-windows-msvc)
-              echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV" ;;
-            x86_64-apple-darwin)
-              softwareupdate --install-rosetta --agree-to-license || true ;;
-          esac
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Check the binary
-        run: |
-          bin=target/${{ matrix.target }}/release/lazypost
-          file "$bin"
-          if [ "$RUNNER_OS" = Linux ] && ldd "$bin" 2>&1 | grep -q "=>"; then exit 1; fi
-          "$bin" --version
-          "$bin" init smoke >/dev/null
-          test -f smoke/lazypost.yaml
-          "$bin" docs keys | grep -q "^# Keys"
-      - name: Package
-        run: |
-          name=lazypost-${{ matrix.target }}
-          exe=""
-          if [ "$RUNNER_OS" = Windows ]; then exe=".exe"; fi
-          mkdir -p "dist/$name"
-          cp "target/${{ matrix.target }}/release/lazypost$exe" README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
-          cp -R docs "dist/$name/docs"
-          cd dist
-          if [ "$RUNNER_OS" = Windows ]; then
-            asset="$name.zip"
-            7z a -tzip "$asset" "$name" >/dev/null
-          else
-            asset="$name.tar.gz"
-            tar -czf "$asset" "$name"
-          fi
-          if command -v sha256sum >/dev/null; then
-            sha256sum "$asset" > "$asset.sha256"
-          else
-            shasum -a 256 "$asset" > "$asset.sha256"
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lazypost-${{ matrix.target }}
-          path: |
-            dist/*.tar.gz
-            dist/*.zip
-            dist/*.sha256
+    uses: ./.github/workflows/build.yml
+    with:
+      group: main
+      targets: >-
+        [
+          {"target": "x86_64-unknown-linux-musl", "runner": "ubuntu-24.04"},
+          {"target": "aarch64-unknown-linux-musl", "runner": "ubuntu-24.04-arm"},
+          {"target": "x86_64-pc-windows-msvc", "runner": "windows-2025"}
+        ]
+
+  build-macos:
+    uses: ./.github/workflows/build.yml
+    with:
+      group: macos
+      targets: >-
+        [
+          {"target": "x86_64-apple-darwin", "runner": "macos-15"},
+          {"target": "aarch64-apple-darwin", "runner": "macos-15"}
+        ]
 
   publish:
     needs: build
@@ -94,9 +38,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: main-*
           path: dist
           merge-multiple: true
       - run: cp install.sh install.ps1 dist/
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  publish-macos:
+    needs: [publish, build-macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*
+          path: dist
+          merge-multiple: true
+      - run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
