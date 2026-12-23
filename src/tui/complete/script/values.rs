@@ -48,6 +48,7 @@ fn clipped(limit: usize, write: impl FnOnce(&mut Clipped) -> serde_json::Result<
 
 pub fn preview(value: &Value) -> String {
     match value {
+        Value::Array(items) if items.len() == 1 => "[1 item]".to_string(),
         Value::Array(items) => format!("[{} items]", items.len()),
         Value::Object(fields) if fields.len() > MOST_FIELDS => {
             format!("{{{} fields}}", fields.len())
@@ -84,6 +85,7 @@ mod tests {
     fn small_values_are_shown_whole() {
         assert_eq!(preview(&json!("maria")), "\"maria\"");
         assert_eq!(preview(&json!({ "id": 7 })), "{\"id\":7}");
+        assert_eq!(preview(&json!([1])), "[1 item]");
         assert_eq!(preview(&json!([1, 2])), "[2 items]");
         assert_eq!(
             preview(&json!({ "a": 1, "b": 2, "c": 3, "d": 4 })),

@@ -14,11 +14,44 @@ use ratatui::crossterm::terminal::{
 use ratatui::DefaultTerminal;
 
 use super::app::App;
-use super::input::CursorShape;
+use super::input::{CursorShape, Flood};
 use super::{external, render};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(80);
+const STRAGGLER_WAIT: Duration = Duration::from_millis(40);
 const MAX_BATCH: usize = 4096;
+
+struct Batch {
+    events: Vec<Event>,
+    span: Duration,
+}
+
+impl Batch {
+    fn read(quiet_since: Instant) -> Result<Batch> {
+        let mut events = Vec::new();
+        let mut flood = Flood::default();
+        loop {
+            let event = event::read()?;
+            let span = quiet_since.elapsed();
+            let is_pasting = match &event {
+                Event::Key(key) => {
+                    flood.add(key);
+                    flood.is_faster_than_typing(span)
+                }
+                _ => false,
+            };
+            events.push(event);
+            let is_over = if is_pasting {
+                !event::poll(STRAGGLER_WAIT)?
+            } else {
+                events.len() >= MAX_BATCH || !event::poll(Duration::ZERO)?
+            };
+            if is_over {
+                return Ok(Batch { events, span });
+            }
+        }
+    }
+}
 
 fn release_mouse_on_panic() {
     let previous = std::panic::take_hook();
@@ -60,17 +93,10 @@ fn apply_cursor_shape(shape: CursorShape) {
     let _ = execute!(stdout(), style);
 }
 
-fn read_batch() -> Result<Vec<Event>> {
-    let mut events = vec![event::read()?];
-    while events.len() < MAX_BATCH && event::poll(Duration::ZERO)? {
-        events.push(event::read()?);
-    }
-    Ok(events)
-}
-
-fn dispatch(app: &mut App, events: Vec<Event>, span: Duration) {
+fn dispatch(app: &mut App, batch: Batch) {
+    let span = batch.span;
     let mut keys: Vec<KeyEvent> = Vec::new();
-    for event in events {
+    for event in batch.events {
         match event {
             Event::Key(key) => keys.push(key),
             Event::Paste(text) => {
@@ -103,10 +129,9 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
             apply_cursor_shape(shape);
         }
         if event::poll(FRAME_INTERVAL)? {
-            let events = read_batch()?;
-            let span = quiet_since.elapsed();
+            let batch = Batch::read(quiet_since)?;
             quiet_since = Instant::now();
-            dispatch(app, events, span);
+            dispatch(app, batch);
         } else {
             quiet_since = Instant::now();
         }

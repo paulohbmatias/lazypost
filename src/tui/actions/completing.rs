@@ -17,6 +17,8 @@ use crate::tui::mode::{Mode, Prompt};
 use crate::vars::{Scope, VAULT_PREFIX};
 use crate::workspace::FileKind;
 
+const SAME_AS_CTRL_SPACE: [char; 3] = [' ', '@', '2'];
+
 pub struct Assist {
     popup: Option<Popup>,
     anchor: Cell<Option<Position>>,
@@ -88,7 +90,11 @@ fn is_ctrl(key: &KeyEvent) -> bool {
 }
 
 fn asks_for_suggestions(key: &KeyEvent) -> bool {
-    key.code == KeyCode::Null || (is_ctrl(key) && key.code == KeyCode::Char(' '))
+    match key.code {
+        KeyCode::Null => true,
+        KeyCode::Char(c) => is_ctrl(key) && SAME_AS_CTRL_SPACE.contains(&c),
+        _ => false,
+    }
 }
 
 fn continues(inserted: &str) -> bool {
@@ -101,7 +107,7 @@ impl App {
         matches!(self.mode, Mode::Command | Mode::Prompt(_))
     }
 
-    fn is_inserting(&self) -> bool {
+    pub fn is_inserting(&self) -> bool {
         self.mode == Mode::Normal
             && self.overlay.is_none()
             && self.editor_has_focus()

@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{
 use ratatui::Terminal;
 
 use super::app::App;
-use super::mode::Overlay;
+use super::mode::{Mode, Overlay};
 use super::pane::{Focus, RequestTab};
 use super::render;
 use crate::workspace::scaffold;
@@ -46,7 +46,8 @@ impl Harness {
     }
 
     fn press(&mut self, code: KeyCode, modifiers: KeyModifiers) -> &mut Harness {
-        self.app.handle_key(KeyEvent::new(code, modifiers));
+        self.app
+            .handle_keys(vec![KeyEvent::new(code, modifiers)], Duration::ZERO);
         self
     }
 
@@ -398,6 +399,74 @@ fn suggestions_can_be_closed_and_turned_off() {
     assert!(h.app.assist.popup().is_some());
     let settings = std::fs::read_to_string(h.app.settings_path.as_ref().unwrap()).unwrap();
     assert!(settings.contains("complete: false"), "{settings}");
+}
+
+#[test]
+fn every_form_of_ctrl_space_opens_the_list() {
+    let shift = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+    for (code, modifiers) in [
+        (KeyCode::Char(' '), KeyModifiers::CONTROL),
+        (KeyCode::Char('2'), shift),
+        (KeyCode::Char('@'), shift),
+        (KeyCode::Null, KeyModifiers::NONE),
+    ] {
+        let mut h = Harness::new();
+        h.keys("iGo");
+        assert!(h.app.assist.popup().is_none());
+        h.press(code, modifiers);
+        assert!(h.app.assist.popup().is_some(), "{code:?} {modifiers:?}");
+        assert!(lines(&h).last().unwrap().trim().is_empty());
+    }
+}
+
+#[test]
+fn symbols_typed_with_alt_gr_are_text() {
+    let alt_gr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    let mut h = Harness::new();
+    h.press(KeyCode::Char('/'), alt_gr);
+    assert!(matches!(h.app.overlay, Some(Overlay::Picker(_))));
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    h.keys(":");
+    h.press(KeyCode::Char('@'), alt_gr);
+    assert_eq!(h.app.line.text(), "@");
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    h.keys("iccurl: ");
+    for symbol in ['{', '{', 'w'] {
+        h.press(KeyCode::Char(symbol), alt_gr);
+    }
+    assert_eq!(lines(&h)[0], "url: {{");
+    assert!(h.app.assist.popup().is_some());
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    h.keys("cc");
+    let mut pasted = burst("vars:\n  a: [1]");
+    for key in &mut pasted {
+        if matches!(key.code, KeyCode::Char('[' | ']')) {
+            key.modifiers = alt_gr;
+        }
+    }
+    h.app.handle_keys(pasted, Duration::from_millis(5));
+    assert_eq!(lines(&h)[..2], ["vars:", "  a: [1]"]);
+}
+
+#[test]
+fn a_paste_that_arrives_as_keys_never_runs_as_commands() {
+    let at_once = Duration::from_millis(5);
+    let mut h = Harness::new();
+    let before = h.app.workspace.requests.len();
+    h.app
+        .handle_keys(burst("curl https://example.com/pasted"), at_once);
+    assert_eq!(h.app.workspace.requests.len(), before + 1);
+    assert!(h.selected().contains("pasted"), "{}", h.selected());
+    h.app.handle_keys(burst("dydydydydydy"), at_once);
+    h.keys("d");
+    h.app.handle_keys(burst("yes, delete it"), at_once);
+    assert_eq!(h.app.workspace.requests.len(), before + 1);
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    h.keys(":");
+    h.app
+        .handle_keys(burst("theme nord\ntheme dracula\n"), at_once);
+    assert_eq!(h.app.mode, Mode::Command);
+    assert_eq!(h.app.line.text(), "theme nordtheme dracula");
 }
 
 #[test]
@@ -1290,10 +1359,10 @@ scripts:
         h.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
         let post = h.root.join("01-basics/post-json.yaml");
         h.app.select(&post);
-        h.keys("iGopo");
+        h.keys("iggohe");
         h.snapshot("18-fields");
         esc(&mut h);
-        h.keys("ccscripts:");
+        h.keys("uGoscripts:");
         enter(&mut h);
         h.keys("post: |");
         enter(&mut h);
@@ -1313,6 +1382,28 @@ scripts:
         h.keys(":th");
         h.snapshot("22-command");
         esc(&mut h);
+        h.press(KeyCode::Char('h'), KeyModifiers::CONTROL);
+        h.keys("a");
+        h.snapshot("23-new-request");
+        esc(&mut h);
+        h.app.select(&post);
+        h.keys("iggoheaders:");
+        enter(&mut h);
+        h.keys("Authorization: Bearer {{");
+        h.snapshot("24-variables");
+        h.terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        h.snapshot("25-small");
+        h.terminal = Terminal::new(TestBackend::new(120, 36)).unwrap();
+        crate::tui::theme::set_theme("catppuccin-latte");
+        crate::tui::icons::set_icons(crate::tui::icons::IconSet::Nerd);
+        esc(&mut h);
+        h.keys("ggomethod: ");
+        h.snapshot("26-light-nerd");
+        crate::tui::icons::set_icons(crate::tui::icons::IconSet::Unicode);
+        crate::tui::theme::set_theme(crate::tui::theme::DEFAULT_THEME);
+        esc(&mut h);
+        h.keys(":q!");
+        enter(&mut h);
         h.app.select(&h.root.join("01-basics"));
         h.keys("d");
         h.snapshot("15-delete");

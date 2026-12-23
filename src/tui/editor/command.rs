@@ -91,9 +91,11 @@ pub enum Parsed<T> {
 }
 
 pub fn plain_char(key: &KeyEvent) -> Option<char> {
-    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    let is_shortcut = key
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
     match key.code {
-        KeyCode::Char(c) if ctrl(key) == alt => Some(c),
+        KeyCode::Char(c) if !is_shortcut => Some(c),
         _ => None,
     }
 }
