@@ -32,9 +32,13 @@ impl Flood {
         self.is_varied |= previous.is_some_and(|code| code != key.code);
     }
 
+    pub fn could_be_a_paste(&self) -> bool {
+        self.is_varied && self.keys >= FEWEST_KEYS
+    }
+
     pub fn is_faster_than_typing(&self, span: Duration) -> bool {
         let typing = FASTEST_TYPING * u32::try_from(self.keys).unwrap_or(u32::MAX);
-        self.is_varied && self.keys >= FEWEST_KEYS && span < typing
+        self.could_be_a_paste() && span < typing
     }
 }
 

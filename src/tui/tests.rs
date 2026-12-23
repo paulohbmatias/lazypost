@@ -470,6 +470,21 @@ fn a_paste_that_arrives_as_keys_never_runs_as_commands() {
 }
 
 #[test]
+fn a_paste_slowed_down_by_a_busy_computer_is_recognized_by_the_clipboard() {
+    let slow = Duration::from_secs(3);
+    let text = "vars:\n  a: 1\n  b: 2";
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.app.clipboard.copy(text.replace('\n', "\r\n")).unwrap();
+    h.app.handle_keys(burst(text), slow);
+    assert_eq!(lines(&h), ["vars:", "  a: 1", "  b: 2"]);
+    h.app.clipboard.copy("something else".into()).unwrap();
+    h.press(KeyCode::Enter, KeyModifiers::NONE);
+    h.app.handle_keys(burst("c:\nd: 3"), slow);
+    assert_eq!(lines(&h)[3..], ["  c:", "    d: 3"]);
+}
+
+#[test]
 fn an_accepted_suggestion_repeats_with_dot() {
     let mut h = Harness::new();
     h.keys("iggdGi");

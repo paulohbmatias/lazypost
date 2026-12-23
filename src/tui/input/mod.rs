@@ -49,10 +49,12 @@ impl App {
             .filter(|key| key.kind != KeyEventKind::Release)
             .map(without_alt_gr)
             .collect();
-        if Flood::of(&keys).is_faster_than_typing(span) {
-            if let Some(text) = paste::text_of(&keys).filter(|text| self.takes_as_paste(text)) {
-                return self.handle_paste(&text);
-            }
+        let flood = Flood::of(&keys);
+        let pasted = paste::text_of(&keys)
+            .filter(|text| flood.could_be_a_paste() && self.takes_as_paste(text))
+            .filter(|text| flood.is_faster_than_typing(span) || self.clipboard.holds(text));
+        if let Some(text) = pasted {
+            return self.handle_paste(&text);
         }
         for key in keys {
             self.handle_key(key);

@@ -135,6 +135,11 @@ impl Clipboard {
         })
     }
 
+    pub fn holds(&mut self, text: &str) -> bool {
+        self.paste()
+            .is_ok_and(|held| held.replace("\r\n", "\n").contains(text))
+    }
+
     fn system(&mut self) -> Result<&mut arboard::Clipboard, String> {
         if self.system.is_none() {
             self.system = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
