@@ -111,8 +111,8 @@ impl<'a> Inference<'a> {
 
     fn close_of(&self, open: usize) -> usize {
         let mut depth = 0;
-        for index in open..self.tokens.len() {
-            match &self.tokens[index] {
+        for (index, token) in self.tokens.iter().enumerate().skip(open) {
+            match token {
                 Token::Symbol("(" | "[" | "{") => depth += 1,
                 Token::Symbol(")" | "]" | "}") => {
                     depth -= 1;
