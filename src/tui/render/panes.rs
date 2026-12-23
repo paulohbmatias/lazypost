@@ -176,7 +176,7 @@ fn empty_response(frame: &mut Frame, area: Rect, app: &App, block: Block) {
                 Span::styled(" edit   ", fg(palette().subtle)),
                 key_hint("space m"),
                 Span::styled(" menu   ", fg(palette().subtle)),
-                key_hint("?"),
+                key_hint(app.help_key()),
                 Span::styled(" keys", fg(palette().subtle)),
             ]),
             Line::default(),

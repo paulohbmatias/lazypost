@@ -200,6 +200,21 @@ fn help_lists_every_keymap() {
 }
 
 #[test]
+fn the_help_key_on_the_screen_is_the_one_that_works() {
+    let mut h = Harness::new();
+    assert!(!h.screen().contains("space ? help"));
+    h.press(KeyCode::Char('k'), KeyModifiers::CONTROL);
+    assert!(h.screen().contains("space ? help"));
+    h.keys("?");
+    let screen = h.screen();
+    assert!(screen.trim_end().ends_with("\n?"), "{screen}");
+    h.press(KeyCode::Esc, KeyModifiers::NONE).keys("/");
+    assert!(h.screen().trim_end().ends_with("\n/"));
+    h.press(KeyCode::Esc, KeyModifiers::NONE).keys(" ?");
+    assert!(matches!(h.app.overlay, Some(Overlay::Help { .. })));
+}
+
+#[test]
 fn new_request_is_created_from_template() {
     let mut h = Harness::new();
     h.keys("a");

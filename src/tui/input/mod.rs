@@ -42,6 +42,14 @@ impl App {
         }
     }
 
+    pub fn help_key(&self) -> &'static str {
+        if self.editor_has_focus() || self.reader_has_focus() {
+            "space ?"
+        } else {
+            "?"
+        }
+    }
+
     fn handle_key(&mut self, key: KeyEvent) {
         if key.code == KeyCode::Char('i') && key.modifiers == KeyModifiers::CONTROL {
             self.jumps.saw_ctrl_i();

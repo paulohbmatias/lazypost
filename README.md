@@ -29,7 +29,7 @@ which-key popup, a Telescope-like fuzzy finder and a `:` command line.
 │                                  ││                                                              │
 │                                  ││                                                              │
 ╰ 6 requests ──────────────────────╯╰──────────────────────────────────────────────────── 21:27:13 ╯
- NORMAL   httpbin demo › 01-basics › form.yaml                                       2 vars  ? help
+ NORMAL   httpbin demo › 01-basics › form.yaml                                 2 vars  space ? help
 ⏎ send   v y copy   s jump   K full value   za fold   space w wrap   i edit   space ? help
 ```
 

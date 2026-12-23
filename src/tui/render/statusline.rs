@@ -92,7 +92,10 @@ pub fn render_status(frame: &mut Frame, area: Rect, app: &App) {
         )
         .target(
             Target::Perform(Action::Help),
-            vec![Span::styled(" ? help ", badge(color))],
+            vec![Span::styled(
+                format!(" {} help ", app.help_key()),
+                badge(color),
+            )],
         );
     strip.render_right(frame, app, area);
 }
@@ -119,6 +122,7 @@ fn mode_badge(app: &App) -> (&'static str, ratatui::style::Color) {
 pub fn render_command_line(frame: &mut Frame, area: Rect, app: &App) {
     let prefix = match &app.mode {
         Mode::Command => ":",
+        Mode::Search if app.search.editor_forward == Some(false) => "?",
         Mode::Search => "/",
         Mode::Prompt(_) | Mode::Normal => {
             return frame.render_widget(Paragraph::new(notice_line(app)), area)
