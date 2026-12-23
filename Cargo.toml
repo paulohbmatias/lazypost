@@ -67,6 +67,9 @@ protox = "0.10"
 prost-reflect = { version = "0.16.5", features = ["serde"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
+[target.'cfg(windows)'.dependencies]
+crossterm_winapi = "0.9"
+
 [profile.release]
 lto = true
 strip = true

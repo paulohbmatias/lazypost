@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use ratatui::crossterm::cursor::SetCursorStyle;
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-    Event, KeyEvent,
+    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event,
+    KeyEvent, MouseEventKind,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
@@ -14,44 +14,10 @@ use ratatui::crossterm::terminal::{
 use ratatui::DefaultTerminal;
 
 use super::app::App;
-use super::input::{CursorShape, Flood};
+use super::input::{Batch, CursorShape, EventSource, TerminalEvents};
 use super::{external, render};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(80);
-const STRAGGLER_WAIT: Duration = Duration::from_millis(40);
-const MAX_BATCH: usize = 4096;
-
-struct Batch {
-    events: Vec<Event>,
-    span: Duration,
-}
-
-impl Batch {
-    fn read(quiet_since: Instant) -> Result<Batch> {
-        let mut events = Vec::new();
-        let mut flood = Flood::default();
-        loop {
-            let event = event::read()?;
-            let span = quiet_since.elapsed();
-            let is_pasting = match &event {
-                Event::Key(key) => {
-                    flood.add(key);
-                    flood.is_faster_than_typing(span)
-                }
-                _ => false,
-            };
-            events.push(event);
-            let is_over = if is_pasting {
-                !event::poll(STRAGGLER_WAIT)?
-            } else {
-                events.len() >= MAX_BATCH || !event::poll(Duration::ZERO)?
-            };
-            if is_over {
-                return Ok(Batch { events, span });
-            }
-        }
-    }
-}
 
 fn release_mouse_on_panic() {
     let previous = std::panic::take_hook();
@@ -100,22 +66,25 @@ fn dispatch(app: &mut App, batch: Batch) {
         match event {
             Event::Key(key) => keys.push(key),
             Event::Paste(text) => {
-                app.handle_keys(std::mem::take(&mut keys), span);
+                app.handle_keys(&std::mem::take(&mut keys), span);
                 app.handle_paste(&text);
             }
             Event::Mouse(mouse) => {
-                app.handle_keys(std::mem::take(&mut keys), span);
+                if mouse.kind != MouseEventKind::Moved {
+                    app.handle_keys(&std::mem::take(&mut keys), span);
+                }
                 app.handle_mouse(mouse);
             }
             _ => {}
         }
     }
-    app.handle_keys(keys, span);
+    app.handle_keys(&keys, span);
 }
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
     let mut shape = CursorShape::Default;
     let mut mouse = false;
+    let mut source = TerminalEvents;
     let mut quiet_since = Instant::now();
     let neovim = external::Neovim::detect();
     while !app.should_quit {
@@ -128,8 +97,10 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
             shape = app.cursor_shape();
             apply_cursor_shape(shape);
         }
-        if event::poll(FRAME_INTERVAL)? {
-            let batch = Batch::read(quiet_since)?;
+        if source.poll(FRAME_INTERVAL)? {
+            let batch = Batch::read(&mut source, quiet_since, |keys, span| {
+                app.patience(keys, span)
+            })?;
             quiet_since = Instant::now();
             dispatch(app, batch);
         } else {

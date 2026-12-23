@@ -47,7 +47,7 @@ impl Harness {
 
     fn press(&mut self, code: KeyCode, modifiers: KeyModifiers) -> &mut Harness {
         self.app
-            .handle_keys(vec![KeyEvent::new(code, modifiers)], Duration::ZERO);
+            .handle_keys(&[KeyEvent::new(code, modifiers)], Duration::ZERO);
         self
     }
 
@@ -444,7 +444,7 @@ fn symbols_typed_with_alt_gr_are_text() {
             key.modifiers = alt_gr;
         }
     }
-    h.app.handle_keys(pasted, Duration::from_millis(5));
+    h.app.handle_keys(&pasted, Duration::from_millis(5));
     assert_eq!(lines(&h)[..2], ["vars:", "  a: [1]"]);
 }
 
@@ -454,17 +454,17 @@ fn a_paste_that_arrives_as_keys_never_runs_as_commands() {
     let mut h = Harness::new();
     let before = h.app.workspace.requests.len();
     h.app
-        .handle_keys(burst("curl https://example.com/pasted"), at_once);
+        .handle_keys(&burst("curl https://example.com/pasted"), at_once);
     assert_eq!(h.app.workspace.requests.len(), before + 1);
     assert!(h.selected().contains("pasted"), "{}", h.selected());
-    h.app.handle_keys(burst("dydydydydydy"), at_once);
+    h.app.handle_keys(&burst("dydydydydydy"), at_once);
     h.keys("d");
-    h.app.handle_keys(burst("yes, delete it"), at_once);
+    h.app.handle_keys(&burst("yes, delete it"), at_once);
     assert_eq!(h.app.workspace.requests.len(), before + 1);
     h.press(KeyCode::Esc, KeyModifiers::NONE);
     h.keys(":");
     h.app
-        .handle_keys(burst("theme nord\ntheme dracula\n"), at_once);
+        .handle_keys(&burst("theme nord\ntheme dracula\n"), at_once);
     assert_eq!(h.app.mode, Mode::Command);
     assert_eq!(h.app.line.text(), "theme nordtheme dracula");
 }
@@ -476,12 +476,71 @@ fn a_paste_slowed_down_by_a_busy_computer_is_recognized_by_the_clipboard() {
     let mut h = Harness::new();
     h.keys("iggdGi");
     h.app.clipboard.copy(text.replace('\n', "\r\n")).unwrap();
-    h.app.handle_keys(burst(text), slow);
+    h.app.handle_keys(&burst(text), slow);
     assert_eq!(lines(&h), ["vars:", "  a: 1", "  b: 2"]);
     h.app.clipboard.copy("something else".into()).unwrap();
     h.press(KeyCode::Enter, KeyModifiers::NONE);
-    h.app.handle_keys(burst("c:\nd: 3"), slow);
+    h.app.handle_keys(&burst("c:\nd: 3"), slow);
     assert_eq!(lines(&h)[3..], ["  c:", "    d: 3"]);
+}
+
+#[test]
+fn a_paste_comes_from_the_clipboard_when_the_keys_match_it() {
+    let slow = Duration::from_secs(3);
+    let mut h = Harness::new();
+    h.keys("iggdG");
+    let text = "vars:\n  mood: 😀 ok →\n  b: 2\n";
+    h.app.clipboard.copy(text.into()).unwrap();
+    let mut keys = burst("ivars:\n  mood:  ok \n  b: 2\n");
+    keys.push(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    keys.extend(burst("gg"));
+    h.app.handle_keys(&keys, slow);
+    assert_eq!(lines(&h), ["vars:", "  mood: 😀 ok →", "  b: 2", ""]);
+    let editor = h.app.editor.as_ref().unwrap();
+    assert_eq!(editor.mode(), crate::tui::editor::EditorMode::Normal);
+    assert_eq!(editor.cursor().row, 0);
+}
+
+#[test]
+fn a_paste_with_its_last_newline_is_imported_and_not_sent() {
+    let slow = Duration::from_secs(3);
+    let mut h = Harness::new();
+    let curl = "curl https://example.com/again";
+    h.app.clipboard.copy(format!("{curl}\r\n")).unwrap();
+    h.app.handle_keys(&burst(&format!("{curl}\n")), slow);
+    assert!(h.selected().contains("again"), "{}", h.selected());
+    assert!(h.app.running.is_empty());
+}
+
+#[test]
+fn a_deletion_is_only_confirmed_by_a_key_on_its_own() {
+    let slow = Duration::from_secs(3);
+    let mut h = Harness::new();
+    let before = h.app.workspace.requests.len();
+    h.app.clipboard.copy("body".into()).unwrap();
+    h.app.handle_keys(&burst("body"), slow);
+    assert_eq!(h.app.mode, Mode::Normal);
+    h.app.handle_keys(&burst("dy"), slow);
+    assert!(matches!(h.app.mode, Mode::Prompt(_)));
+    assert_eq!(h.app.workspace.requests.len(), before);
+    h.keys("y");
+    assert_eq!(h.app.workspace.requests.len(), before - 1);
+}
+
+#[test]
+fn a_paste_fills_the_search_and_the_finder() {
+    let mut h = Harness::new();
+    h.keys("  ");
+    h.app.handle_paste("user\n");
+    let Some(Overlay::Picker(picker)) = &h.app.overlay else {
+        panic!("the finder is closed");
+    };
+    assert_eq!(picker.query.text(), "user");
+    h.press(KeyCode::Esc, KeyModifiers::NONE);
+    h.press(KeyCode::Char('j'), KeyModifiers::CONTROL);
+    h.keys("/");
+    h.app.handle_paste("token");
+    assert_eq!(h.app.search.query, "token");
 }
 
 #[test]
@@ -559,7 +618,7 @@ fn keys_that_pile_up_on_a_busy_computer_are_not_a_paste() {
     let mut h = Harness::new();
     h.keys("iggdGi");
     h.app
-        .handle_keys(burst("scripts:\npo\t"), Duration::from_millis(900));
+        .handle_keys(&burst("scripts:\npo\t"), Duration::from_millis(900));
     assert_eq!(lines(&h), ["scripts:", "  post: |", "    "]);
 }
 
@@ -595,7 +654,7 @@ fn pasted_bursts_keep_their_indentation() {
     let mut h = Harness::new();
     h.keys("iGo");
     h.app
-        .handle_keys(burst("vars:\n  a: 1\n  b: 2"), Duration::from_millis(5));
+        .handle_keys(&burst("vars:\n  a: 1\n  b: 2"), Duration::from_millis(5));
     esc(&mut h);
     let text = h.app.editor.as_ref().unwrap().text();
     assert!(text.ends_with("vars:\n  a: 1\n  b: 2\n"), "{text}");

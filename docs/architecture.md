@@ -44,7 +44,7 @@ src/
     ├── tree.rs        explorer rows and folding
     ├── content.rs     what each pane shows, shared by rendering, search and copy
     ├── actions/       Action enum and everything an action can do
-    ├── input/         key handling per mode, keymaps, line editor
+    ├── input/         batches and pastes, key handling per mode, keymaps, line editor
     ├── render/        drawing: layout, explorer, panes, status line, popups
     ├── highlight/     JSON, YAML, JavaScript and search highlighting
     ├── theme/         palettes and the styles built from the current one
@@ -74,6 +74,24 @@ Every key is declared once in `tui/input/keymap.rs` as a `Binding` from keys to 
 `App::perform` in `tui/actions/mod.rs` is the single place where actions are executed.
 Explorer and pane bindings are looked up before the global ones, which is how `h` and `l`
 fold folders in the explorer but scroll in the panes.
+
+## Batches and pastes
+
+`tui/input/batch.rs` reads everything that is already waiting as one `Batch`, so a slow
+frame never leaves keys behind. Terminals that mark a paste deliver it as one event. The
+Windows console does not: the text comes as key presses, mixed with records that crossterm
+drops (a lone Shift, half an emoji), and a poll that does not wait gives up on the first of
+those. A batch therefore ends only when the console queue is empty, and measures when the
+keys arrived instead of when they were read, which matters on a busy computer.
+
+`tui/input/paste.rs` splits a batch into runs of text and decides what was pasted:
+
+1. The clipboard is searched for in the keys (`held.rs`). What is found is replaced by the
+   clipboard's own text, which brings back the characters the console lost.
+2. Otherwise, text that came faster than anyone types is a paste.
+
+While the keys match the beginning of the clipboard, the batch waits for the rest. A
+deletion is only confirmed by a key that arrives on its own.
 
 ## Mouse
 
@@ -125,3 +143,4 @@ vectors (AWS, OAuth 1, Hawk, EdgeGrid, Digest RFCs, MS-NLMP for NTLMv2, jwt.io),
 Postman round trip validated with the official v2.1 schema, fuzzy matching, search, line
 editing and the interface. Interface tests render into ratatui's `TestBackend`, press
 real keys and assert on the screen; the live ones start a small HTTP server on localhost.
+Batches are read from a scripted event source with its own clock, so timing is exact.

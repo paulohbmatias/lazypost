@@ -41,6 +41,18 @@ impl App {
         };
     }
 
+    pub(super) fn paste_in_overlay(&mut self, text: &str) {
+        self.overlay = match self.overlay.take() {
+            Some(Overlay::Picker(mut picker)) => {
+                picker.query.insert_str(text);
+                picker.refilter();
+                self.preview_theme(&picker);
+                Some(Overlay::Picker(picker))
+            }
+            other => other,
+        };
+    }
+
     fn remove_variable(&mut self, entry: &ResolvedVar) {
         let Some(scope) = Scope::stored_in(&entry.source) else {
             return self.fail(format!(

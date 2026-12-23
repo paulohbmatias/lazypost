@@ -341,8 +341,9 @@ last text copied inside lazypost. To bring text from elsewhere, paste it with th
 terminal (`Ctrl+Shift+V` or the right button): in the editor it is inserted, and anywhere
 else a curl command or Postman JSON is imported, like `<space>i`.
 
-On Windows a paste reaches programs as keystrokes. lazypost tells it from typing by how
-fast the keys arrive, so pasted text is never run as commands.
+On Windows a paste reaches programs as keystrokes. lazypost tells it from typing by
+comparing the keys with the clipboard and by how fast they arrive, so pasted text is not
+run as commands and keeps its shape, emoji included.
 
 `LAZYPOST_CLIPBOARD=system` or `LAZYPOST_CLIPBOARD=osc52` overrides the choice.
 
