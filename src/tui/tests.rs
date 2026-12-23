@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{
@@ -346,6 +347,7 @@ fn suggestions_fill_a_new_request() {
     accept(&mut h);
     assert!(h.app.assist.popup().is_some());
     h.keys("po");
+    h.screen();
     enter(&mut h);
     enter(&mut h);
     h.keys("ur");
@@ -454,18 +456,62 @@ fn a_click_accepts_a_suggestion() {
     assert_eq!(h.app.editor.as_ref().unwrap().lines()[0], "method: ");
 }
 
+fn burst(text: &str) -> Vec<KeyEvent> {
+    text.chars()
+        .map(|c| match c {
+            '\n' => KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            '\t' => KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE),
+            c => KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+        })
+        .collect()
+}
+
+fn lines(h: &Harness) -> Vec<String> {
+    h.app.editor.as_ref().unwrap().lines().to_vec()
+}
+
+#[test]
+fn keys_that_pile_up_on_a_busy_computer_are_not_a_paste() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.app
+        .handle_keys(burst("scripts:\npo\t"), Duration::from_millis(900));
+    assert_eq!(lines(&h), ["scripts:", "  post: |", "    "]);
+}
+
+#[test]
+fn enter_accepts_only_what_was_on_the_screen() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("meth");
+    enter(&mut h);
+    assert_eq!(lines(&h), ["meth", ""]);
+    h.keys("meth");
+    h.screen();
+    enter(&mut h);
+    assert_eq!(lines(&h), ["meth", "method: "]);
+    h.keys("po");
+    enter(&mut h);
+    assert_eq!(lines(&h), ["meth", "method: po", ""]);
+}
+
+#[test]
+fn an_item_chosen_with_the_keys_is_accepted_even_before_it_is_drawn() {
+    let mut h = Harness::new();
+    h.keys("iggdGi");
+    h.keys("meth");
+    h.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    h.press(KeyCode::Char('p'), KeyModifiers::CONTROL);
+    enter(&mut h);
+    assert_eq!(lines(&h), ["method: "]);
+}
+
 #[test]
 fn pasted_bursts_keep_their_indentation() {
     let mut h = Harness::new();
     h.keys("iGo");
-    let burst: Vec<KeyEvent> = "vars:\n  a: 1\n  b: 2"
-        .chars()
-        .map(|c| match c {
-            '\n' => KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
-            c => KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
-        })
-        .collect();
-    h.app.handle_keys(burst);
+    h.app
+        .handle_keys(burst("vars:\n  a: 1\n  b: 2"), Duration::from_millis(5));
     esc(&mut h);
     let text = h.app.editor.as_ref().unwrap().text();
     assert!(text.ends_with("vars:\n  a: 1\n  b: 2\n"), "{text}");

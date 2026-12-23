@@ -20,6 +20,7 @@ use crate::workspace::FileKind;
 pub struct Assist {
     popup: Option<Popup>,
     anchor: Cell<Option<Position>>,
+    seen: Cell<bool>,
     learned: Option<(u64, Rc<Learned>)>,
     pub automatic: bool,
 }
@@ -29,6 +30,7 @@ impl Default for Assist {
         Assist {
             popup: None,
             anchor: Cell::new(None),
+            seen: Cell::new(false),
             learned: None,
             automatic: true,
         }
@@ -41,7 +43,29 @@ impl Assist {
     }
 
     pub fn close(&mut self) {
-        self.popup = None;
+        self.show(None);
+    }
+
+    fn show(&mut self, popup: Option<Popup>) {
+        if popup.is_none() {
+            self.seen.set(false);
+        }
+        self.popup = popup;
+    }
+
+    fn take(&mut self) -> Option<Popup> {
+        self.seen.set(false);
+        self.popup.take()
+    }
+
+    pub fn mark_seen(&self) {
+        self.seen.set(true);
+    }
+
+    fn accepts_enter(&self) -> bool {
+        self.popup
+            .as_ref()
+            .is_some_and(|popup| popup.is_moved() || (popup.accepts_enter() && self.seen.get()))
     }
 
     pub fn move_by(&mut self, delta: isize) {
@@ -94,6 +118,7 @@ impl App {
         }
         let in_line = self.in_line();
         let ctrl = is_ctrl(key);
+        let accepts_enter = self.assist.accepts_enter();
         let Some(popup) = self.assist.popup.as_mut() else {
             let opens = match key.code {
                 KeyCode::Tab => in_line,
@@ -113,7 +138,7 @@ impl App {
             KeyCode::Char('e') if ctrl => self.assist.close(),
             KeyCode::Tab => self.accept_suggestion(),
             KeyCode::Char('y') if ctrl => self.accept_suggestion(),
-            KeyCode::Enter if popup.accepts_enter() => {
+            KeyCode::Enter if accepts_enter => {
                 self.accept_suggestion();
                 return !in_line;
             }
@@ -156,7 +181,7 @@ impl App {
     }
 
     fn accept_suggestion(&mut self) {
-        let Some(popup) = self.assist.popup.take() else {
+        let Some(popup) = self.assist.take() else {
             return;
         };
         let choice = popup.choice();
@@ -189,16 +214,19 @@ impl App {
             None
         };
         let keeps_typed = manual || self.in_line();
-        self.assist.popup = found.and_then(|found| Popup::new(found, keeps_typed));
+        self.assist
+            .show(found.and_then(|found| Popup::new(found, keeps_typed)));
     }
 
     fn learned(&mut self) -> Rc<Learned> {
-        if let Some((generation, learned)) = &self.assist.learned {
-            if *generation == self.generation {
-                return Rc::clone(learned);
+        let previous = match &self.assist.learned {
+            Some((generation, learned)) if *generation == self.generation => {
+                return Rc::clone(learned)
             }
-        }
-        let learned = Rc::new(Learned::from(&self.workspace));
+            Some((_, learned)) => Rc::clone(learned),
+            None => Rc::default(),
+        };
+        let learned = Rc::new(previous.updated(&self.workspace));
         self.assist.learned = Some((self.generation, Rc::clone(&learned)));
         learned
     }

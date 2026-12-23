@@ -186,6 +186,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     if list.height <= FRAME {
         return;
     }
+    app.assist.mark_seen();
     frame.render_widget(Clear, list);
     let block = block();
     let inner = block.inner(list);

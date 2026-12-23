@@ -1,3 +1,6 @@
+use std::collections::HashSet;
+
+use super::fuzzy::matched;
 use super::headers::{self, HEADERS, MEDIA_TYPES};
 use super::schema::{self, Node, Shape};
 use super::variables;
@@ -81,14 +84,14 @@ fn describe(node: &Node, values: &[String]) -> String {
 }
 
 fn add_missing(items: &mut Vec<Suggestion>, more: impl IntoIterator<Item = Suggestion>) {
-    for item in more {
-        let known = items
-            .iter()
-            .any(|other| other.label.eq_ignore_ascii_case(&item.label));
-        if !known {
-            items.push(item);
-        }
-    }
+    let mut known: HashSet<String> = items
+        .iter()
+        .map(|item| item.label.to_ascii_lowercase())
+        .collect();
+    items.extend(
+        more.into_iter()
+            .filter(|item| known.insert(item.label.to_ascii_lowercase())),
+    );
 }
 
 impl Spot<'_> {
@@ -375,10 +378,12 @@ impl Spot<'_> {
         } else {
             Kind::Learned
         };
+        let typed = self.typed();
         self.scene
             .learned
             .values(path, self.scene.path)
             .into_iter()
+            .filter(|(text, _)| matched(text, &typed).is_some())
             .map(|(text, from)| {
                 self.value(kind, &text)
                     .detail(shorten(&from, DETAIL_WIDTH))

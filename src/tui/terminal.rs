@@ -1,5 +1,5 @@
 use std::io::stdout;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use ratatui::crossterm::cursor::SetCursorStyle;
@@ -68,28 +68,29 @@ fn read_batch() -> Result<Vec<Event>> {
     Ok(events)
 }
 
-fn dispatch(app: &mut App, events: Vec<Event>) {
+fn dispatch(app: &mut App, events: Vec<Event>, span: Duration) {
     let mut keys: Vec<KeyEvent> = Vec::new();
     for event in events {
         match event {
             Event::Key(key) => keys.push(key),
             Event::Paste(text) => {
-                app.handle_keys(std::mem::take(&mut keys));
+                app.handle_keys(std::mem::take(&mut keys), span);
                 app.handle_paste(&text);
             }
             Event::Mouse(mouse) => {
-                app.handle_keys(std::mem::take(&mut keys));
+                app.handle_keys(std::mem::take(&mut keys), span);
                 app.handle_mouse(mouse);
             }
             _ => {}
         }
     }
-    app.handle_keys(keys);
+    app.handle_keys(keys, span);
 }
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
     let mut shape = CursorShape::Default;
     let mut mouse = false;
+    let mut quiet_since = Instant::now();
     let neovim = external::Neovim::detect();
     while !app.should_quit {
         if app.mouse != mouse {
@@ -102,7 +103,12 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
             apply_cursor_shape(shape);
         }
         if event::poll(FRAME_INTERVAL)? {
-            dispatch(app, read_batch()?);
+            let events = read_batch()?;
+            let span = quiet_since.elapsed();
+            quiet_since = Instant::now();
+            dispatch(app, events, span);
+        } else {
+            quiet_since = Instant::now();
         }
         app.process_worker_events();
         app.tick();

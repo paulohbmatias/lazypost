@@ -6,6 +6,8 @@ mod mouse;
 mod normal;
 mod overlay;
 
+use std::time::Duration;
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 pub use line::{LineEvent, LineInput};
@@ -15,6 +17,7 @@ use super::app::App;
 use super::mode::Mode;
 
 const PASTE_BURST: usize = 3;
+const FASTEST_TYPING: Duration = Duration::from_millis(25);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CursorShape {
@@ -27,6 +30,10 @@ pub fn is_window_key(key: &KeyEvent) -> bool {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
         || (ctrl && matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l' | 'o' | 'i')))
+}
+
+fn is_faster_than_typing(keys: usize, span: Duration) -> bool {
+    keys >= PASTE_BURST && span < FASTEST_TYPING * keys as u32
 }
 
 fn burst_text(keys: &[KeyEvent]) -> Option<String> {
@@ -45,7 +52,7 @@ fn burst_text(keys: &[KeyEvent]) -> Option<String> {
 }
 
 impl App {
-    pub fn handle_keys(&mut self, keys: Vec<KeyEvent>) {
+    pub fn handle_keys(&mut self, keys: Vec<KeyEvent>, span: Duration) {
         let keys: Vec<KeyEvent> = keys
             .into_iter()
             .filter(|key| key.kind != KeyEventKind::Release)
@@ -56,7 +63,7 @@ impl App {
                 .editor
                 .as_ref()
                 .is_some_and(|e| e.mode() == crate::tui::editor::EditorMode::Insert);
-        if inserting && keys.len() >= PASTE_BURST {
+        if inserting && is_faster_than_typing(keys.len(), span) {
             if let Some(text) = burst_text(&keys).filter(|text| text.contains('\n')) {
                 return self.handle_paste(&text);
             }

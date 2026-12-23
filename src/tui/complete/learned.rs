@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use indexmap::IndexMap;
 use serde_yaml::Value;
@@ -11,7 +13,8 @@ const LONGEST_VALUE: usize = 200;
 struct Source {
     path: PathBuf,
     name: String,
-    document: Value,
+    text: String,
+    document: Rc<Value>,
 }
 
 #[derive(Default)]
@@ -52,15 +55,28 @@ fn scalar(value: &Value) -> Option<String> {
 }
 
 impl Learned {
-    pub fn from(workspace: &Workspace) -> Learned {
+    pub fn updated(&self, workspace: &Workspace) -> Learned {
+        let known: HashMap<&Path, &Source> = self
+            .sources
+            .iter()
+            .map(|source| (source.path.as_path(), source))
+            .collect();
         let sources = workspace
             .requests
             .iter()
             .filter_map(|(path, loaded)| {
+                let same = known
+                    .get(path.as_path())
+                    .filter(|source| source.text == loaded.source);
+                let document = match same {
+                    Some(source) => Rc::clone(&source.document),
+                    None => Rc::new(serde_yaml::from_str(&loaded.source).ok()?),
+                };
                 Some(Source {
                     path: path.clone(),
                     name: workspace.request_name(path),
-                    document: serde_yaml::from_str(&loaded.source).ok()?,
+                    text: loaded.source.clone(),
+                    document,
                 })
             })
             .collect();

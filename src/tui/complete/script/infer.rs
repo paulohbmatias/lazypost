@@ -17,17 +17,17 @@ const ITEM_CALLBACKS: [&str; 9] = [
 ];
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Type {
+pub enum Type<'a> {
     Api(String),
-    Json(Value),
+    Json(&'a Value),
 }
 
-impl Type {
-    pub fn any() -> Type {
+impl<'a> Type<'a> {
+    pub fn any() -> Type<'a> {
         Type::Api(ANY.to_string())
     }
 
-    fn api(name: &str) -> Type {
+    fn api(name: &str) -> Type<'a> {
         Type::Api(name.to_string())
     }
 
@@ -41,7 +41,7 @@ impl Type {
         }
     }
 
-    fn inner(&self) -> Type {
+    fn inner(&self) -> Type<'a> {
         match self {
             Type::Api(name) => name
                 .split_once('<')
@@ -51,7 +51,7 @@ impl Type {
         }
     }
 
-    fn awaited(self) -> Type {
+    fn awaited(self) -> Type<'a> {
         if self.section() == "Promise" {
             self.inner()
         } else {
@@ -59,11 +59,9 @@ impl Type {
         }
     }
 
-    fn item(&self) -> Type {
+    fn item(&self) -> Type<'a> {
         match self {
-            Type::Json(Value::Array(items)) => items
-                .first()
-                .map_or_else(Type::any, |item| Type::Json(item.clone())),
+            Type::Json(Value::Array(items)) => items.first().map_or_else(Type::any, Type::Json),
             Type::Api(_) if self.section() == "Array" => self.inner(),
             _ => Type::any(),
         }
@@ -191,11 +189,11 @@ impl<'a> Inference<'a> {
         at
     }
 
-    pub fn receiver(&self, end: usize) -> Type {
+    pub fn receiver(&self, end: usize) -> Type<'a> {
         self.expression(self.chain_start(end), end, 0).0
     }
 
-    pub fn callee(&self, open: usize) -> Option<(Type, &'a str)> {
+    pub fn callee(&self, open: usize) -> Option<(Type<'a>, &'a str)> {
         let name = word(self.before(open, 1))?;
         let owner = if is_dot(self.before(open, 2)) {
             self.receiver(open - 2)
@@ -205,7 +203,7 @@ impl<'a> Inference<'a> {
         Some((owner, name))
     }
 
-    fn expression(&self, start: usize, limit: usize, depth: usize) -> (Type, usize) {
+    fn expression(&self, start: usize, limit: usize, depth: usize) -> (Type<'a>, usize) {
         if depth > MAX_DEPTH || start >= limit {
             return (Type::any(), limit);
         }
@@ -274,11 +272,9 @@ impl<'a> Inference<'a> {
         (value, at)
     }
 
-    fn property(&self, owner: &Type, name: &str) -> Type {
+    fn property(&self, owner: &Type<'a>, name: &str) -> Type<'a> {
         if let Type::Json(Value::Object(map)) = owner {
-            return map
-                .get(name)
-                .map_or_else(Type::any, |value| Type::Json(value.clone()));
+            return map.get(name).map_or_else(Type::any, Type::Json);
         }
         let section = owner.section();
         if (section, name) == (GLOBAL, "assert") {
@@ -289,7 +285,7 @@ impl<'a> Inference<'a> {
         })
     }
 
-    fn call(&self, owner: &Type, name: &str, open: usize, depth: usize) -> Type {
+    fn call(&self, owner: &Type<'a>, name: &str, open: usize, depth: usize) -> Type<'a> {
         let section = owner.section();
         let first = || {
             let close = self.close_of(open);
@@ -308,7 +304,7 @@ impl<'a> Inference<'a> {
             ("JSON", "parse") => {
                 let is_body = word(self.token(open + 1)) == Some("responseBody");
                 return match self.json {
-                    Some(json) if is_body => Type::Json(json.clone()),
+                    Some(json) if is_body => Type::Json(json),
                     _ => Type::any(),
                 };
             }
@@ -318,16 +314,14 @@ impl<'a> Inference<'a> {
             return Type::any();
         };
         match api::returned(section, member) {
-            "Json" => self
-                .json
-                .map_or_else(Type::any, |json| Type::Json(json.clone())),
+            "Json" => self.json.map_or_else(Type::any, Type::Json),
             "Same" => owner.clone(),
             "Item" => owner.item(),
             other => Type::api(other),
         }
     }
 
-    fn module(&self, open: usize) -> Type {
+    fn module(&self, open: usize) -> Type<'a> {
         let Some(Token::Text(name)) = self.token(open + 1) else {
             return Type::any();
         };
@@ -340,7 +334,7 @@ impl<'a> Inference<'a> {
         })
     }
 
-    pub fn subject(&self, end: usize) -> Option<Type> {
+    pub fn subject(&self, end: usize) -> Option<Type<'a>> {
         let start = self.chain_start(end);
         (start..end).find_map(|index| {
             let is_expect = word(self.token(index)) == Some("expect")
@@ -353,7 +347,7 @@ impl<'a> Inference<'a> {
         })
     }
 
-    fn declared(&self, name: &str, before: usize, depth: usize) -> Option<Type> {
+    fn declared(&self, name: &str, before: usize, depth: usize) -> Option<Type<'a>> {
         if depth > MAX_DEPTH {
             return Some(Type::any());
         }
@@ -364,7 +358,7 @@ impl<'a> Inference<'a> {
             .find_map(|index| self.declaration(index, depth))
     }
 
-    pub fn declaration(&self, index: usize, depth: usize) -> Option<Type> {
+    pub fn declaration(&self, index: usize, depth: usize) -> Option<Type<'a>> {
         let limit = self.tokens.len();
         if is_declaration(self.before(index, 1)) {
             return Some(if symbol(self.token(index + 1), "=") {
@@ -382,7 +376,7 @@ impl<'a> Inference<'a> {
             .or_else(|| self.parameter(index, depth))
     }
 
-    fn unpacked(&self, index: usize, depth: usize) -> Option<Type> {
+    fn unpacked(&self, index: usize, depth: usize) -> Option<Type<'a>> {
         let group = self.enclosing(index)?;
         let is_object = symbol(self.token(group.open), "{");
         let is_list = symbol(self.token(group.open), "[");
@@ -410,7 +404,7 @@ impl<'a> Inference<'a> {
         Some(self.property(&source, name))
     }
 
-    fn parameter(&self, index: usize, depth: usize) -> Option<Type> {
+    fn parameter(&self, index: usize, depth: usize) -> Option<Type<'a>> {
         let (start, position) = if symbol(self.token(index + 1), "=>") {
             (index, 0)
         } else {
@@ -430,7 +424,7 @@ impl<'a> Inference<'a> {
         Some(self.passed(start, position, depth))
     }
 
-    fn passed(&self, start: usize, position: usize, depth: usize) -> Type {
+    fn passed(&self, start: usize, position: usize, depth: usize) -> Type<'a> {
         let Some(call) = self.enclosing(start) else {
             return Type::any();
         };
@@ -455,8 +449,8 @@ impl<'a> Inference<'a> {
         }
     }
 
-    pub fn locals(&self) -> Vec<(String, Type)> {
-        let mut found: Vec<(String, Type)> = Vec::new();
+    pub fn locals(&self) -> Vec<(String, Type<'a>)> {
+        let mut found: Vec<(String, Type<'a>)> = Vec::new();
         for index in (0..self.tokens.len()).rev() {
             let Some(name) = word(self.token(index)) else {
                 continue;
@@ -480,18 +474,25 @@ mod tests {
     use super::super::lexer::lex;
     use super::*;
 
-    fn infer(code: &str) -> Type {
+    fn infer<T>(code: &str, read: impl FnOnce(Type) -> T) -> T {
         let lexed = lex(code);
         let json = json!({ "user": { "name": "Ana" }, "items": [{ "id": 7 }], "total": 3 });
         let inference = Inference {
             tokens: &lexed.tokens,
             json: Some(&json),
         };
-        inference.receiver(lexed.tokens.len())
+        read(inference.receiver(lexed.tokens.len()))
     }
 
     fn section(code: &str) -> String {
-        infer(code).section().to_string()
+        infer(code, |found| found.section().to_string())
+    }
+
+    fn value(code: &str) -> Value {
+        infer(code, |found| match found {
+            Type::Json(value) => value.clone(),
+            Type::Api(name) => panic!("{code} is {name}"),
+        })
     }
 
     #[test]
@@ -516,25 +517,25 @@ mod tests {
 
     #[test]
     fn follows_the_real_response() {
-        let user = Type::Json(json!({ "name": "Ana" }));
-        let item = Type::Json(json!({ "id": 7 }));
-        assert_eq!(infer("pm.response.json().user"), user);
-        assert_eq!(infer("JSON.parse(responseBody)[\"user\"]"), user);
-        assert_eq!(infer("const body = pm.response.json();\nbody.user"), user);
-        assert_eq!(infer("const { user } = pm.response.json(); user"), user);
-        assert_eq!(infer("const { user: u } = pm.response.json(); u"), user);
-        assert_eq!(infer("const b = pm.response.json(); b.items[0]"), item);
-        assert_eq!(infer("pm.response.json().items.map((it) => it"), item);
-        assert_eq!(infer("pm.response.json().items.forEach(it => { it"), item);
+        let user = json!({ "name": "Ana" });
+        let item = json!({ "id": 7 });
+        assert_eq!(value("pm.response.json().user"), user);
+        assert_eq!(value("JSON.parse(responseBody)[\"user\"]"), user);
+        assert_eq!(value("const body = pm.response.json();\nbody.user"), user);
+        assert_eq!(value("const { user } = pm.response.json(); user"), user);
+        assert_eq!(value("const { user: u } = pm.response.json(); u"), user);
+        assert_eq!(value("const b = pm.response.json(); b.items[0]"), item);
+        assert_eq!(value("pm.response.json().items.map((it) => it"), item);
+        assert_eq!(value("pm.response.json().items.forEach(it => { it"), item);
         assert_eq!(
-            infer("for (const it of pm.response.json().items) { it"),
+            value("for (const it of pm.response.json().items) { it"),
             item
         );
-        assert_eq!(infer("_.each(pm.response.json().items, (it) => it"), item);
+        assert_eq!(value("_.each(pm.response.json().items, (it) => it"), item);
         assert_eq!(
-            infer("pm.response.json().items.filter((a) => a.id).at(0)"),
+            value("pm.response.json().items.filter((a) => a.id).at(0)"),
             item
         );
-        assert_eq!(infer("let a = a; a"), Type::any());
+        assert_eq!(section("let a = a; a"), "Any");
     }
 }

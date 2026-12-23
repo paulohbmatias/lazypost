@@ -229,11 +229,15 @@ cargo run -- init demo
 cargo run -- demo
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the static Linux
-binaries and publishes them with `install.sh`.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds and checks the binaries,
+publishes the Linux and Windows ones with `install.sh` and `install.ps1`, and adds the macOS ones
+to the same release as soon as they are ready. Running the workflow by hand builds everything
+without publishing.
 
-`src/script/tests.rs` runs Postman-style scripts against the sandbox. The interface tests render the app into an in-memory terminal and drive it with real key
-events, including requests sent to a local HTTP server, so they need no network.
+`src/script/tests.rs` runs Postman-style scripts against the sandbox, and
+`src/tui/complete/script/tests.rs` checks that every suggested member exists in it. The interface
+tests render the app into an in-memory terminal and drive it with real key events, including
+requests sent to a local HTTP server, so they need no network.
 
 ## License
 

@@ -4,20 +4,20 @@ mod lexer;
 mod snippets;
 #[cfg(test)]
 mod tests;
+mod values;
 
 use serde_json::Value;
 
 use self::api::{Member, ANY, GLOBAL};
 use self::infer::{Inference, Type};
 use self::lexer::{is_word, lex, End, Token};
+use self::values::{describe, excerpt, preview, PREVIEW_WIDTH};
 use super::headers::{HEADERS, MEDIA_TYPES};
 use super::variables;
 use super::{shorten, Found, Kind, Scene, Suggestion, CARET};
 use crate::tui::editor::Pos;
 use crate::vars::{Scope, Vars};
 
-const PREVIEW_WIDTH: usize = 40;
-const DOC_WIDTH: usize = 400;
 const DEEPEST_PATH: usize = 5;
 const MOST_PATHS: usize = 300;
 const KEYWORDS: [&str; 14] = [
@@ -143,30 +143,6 @@ fn is_identifier(name: &str) -> bool {
     name.chars().all(is_word) && !name.starts_with(|c: char| c.is_ascii_digit())
 }
 
-fn preview(value: &Value) -> String {
-    match value {
-        Value::Array(items) => format!("[{} items]", items.len()),
-        Value::Object(fields) if fields.len() > 3 => format!("{{{} fields}}", fields.len()),
-        other => shorten(&other.to_string(), PREVIEW_WIDTH),
-    }
-}
-
-fn pretty(value: &Value) -> String {
-    let text = serde_json::to_string_pretty(value).unwrap_or_default();
-    match text.char_indices().nth(DOC_WIDTH) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text,
-    }
-}
-
-fn describe_type(value: &Type) -> String {
-    match value {
-        Type::Json(value) => preview(value),
-        Type::Api(name) if name == ANY => String::new(),
-        Type::Api(name) => name.clone(),
-    }
-}
-
 fn paths(value: &Value, prefix: &str, depth: usize, found: &mut Vec<Suggestion>) {
     let children: Vec<(String, &Value)> = match value {
         Value::Object(fields) => fields
@@ -195,7 +171,7 @@ fn paths(value: &Value, prefix: &str, depth: usize, found: &mut Vec<Suggestion>)
 fn json_item(label: String, value: &Value) -> Suggestion {
     Suggestion::new(Kind::Property, label)
         .detail(preview(value))
-        .doc(format!("In the last response:\n{}", pretty(value)))
+        .doc(excerpt(value))
 }
 
 fn keys_of(value: Option<Type>) -> Vec<Suggestion> {
@@ -337,11 +313,11 @@ impl Cursor<'_> {
             .into_iter()
             .map(|(name, value)| {
                 let doc = match &value {
-                    Type::Json(value) => format!("In the last response:\n{}", pretty(value)),
+                    Type::Json(value) => excerpt(value),
                     Type::Api(_) => "Declared in this script.".to_string(),
                 };
                 Suggestion::new(Kind::Local, name)
-                    .detail(describe_type(&value))
+                    .detail(describe(&value))
                     .doc(doc)
             })
             .collect();
@@ -454,13 +430,13 @@ impl Cursor<'_> {
             "property" => keys_of(subject()),
             "path" => {
                 let root = if section == "ResponseExpectation" {
-                    self.inference.json.cloned().map(Type::Json)
+                    self.inference.json.map(Type::Json)
                 } else {
                     subject()
                 };
                 let mut found = Vec::new();
                 if let Some(Type::Json(value)) = root {
-                    paths(&value, "", 0, &mut found);
+                    paths(value, "", 0, &mut found);
                 }
                 found
             }

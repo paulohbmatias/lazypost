@@ -88,7 +88,7 @@ impl Desk {
             path: &path,
             kind: FileKind::of(&self.root, &path),
             vars: vars(),
-            learned: Rc::new(Learned::from(&self.workspace)),
+            learned: Rc::new(Learned::default().updated(&self.workspace)),
             response: Some(&self.response),
         };
         let found = suggest_document(&scene, &lines, cursor, manual)?;

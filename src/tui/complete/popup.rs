@@ -51,6 +51,10 @@ impl Popup {
         self.accepts_enter().then_some(self.cursor)
     }
 
+    pub fn is_moved(&self) -> bool {
+        self.moved
+    }
+
     pub fn accepts_enter(&self) -> bool {
         self.moved || !self.found.passive
     }
